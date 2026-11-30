@@ -1,9 +1,0 @@
-.usb-status{position:absolute;left:196px;top:6px;display:flex;gap:8px;width:80px;height:48px}
-.usb-port{width:36px;flex:none;text-align:center;color:#83a6b9}
-.usb-icon{display:block;width:36px;height:30px}
-.usb-icon svg{display:block;width:36px;height:30px}
-.usb-port-label{display:block;margin-top:2px;font:600 8px/11px 'Segoe UI',Arial,sans-serif;letter-spacing:.5px;color:#9fbece}
-.usb-port[data-state=flash]{color:#53e3af}
-.usb-port[data-state=barcode]{color:#51d7f3}
-.usb-port[data-state=unknown]{color:#718e9f}
-.preview-controls select{max-width:115px;padding:4px;border:1px solid #2b4c60;border-radius:5px;background:#10212d;color:#daf2ff;font:11px 'Segoe UI',Arial,sans-serif}

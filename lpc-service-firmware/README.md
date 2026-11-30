@@ -1,6 +1,6 @@
 # LPC Service Mode Firmware (`LPC1758 / LPC1768`)
 
-Standalone PlatformIO firmware dedicated to running **Service Mode** on the Nextion HMI (`may-ra-dong-v2`, pages `14..16: svc_out / svc_sens / svc_bus`) over **UART1 (`P0.15 TXD1`, `P0.16 RXD1`, `115200 8N1`)**.
+Standalone PlatformIO firmware dedicated to running **Service Mode** on the Nextion HMI (`Radio-Meter-style`, pages `14..16: svc_out / svc_sens / svc_bus`) over **UART1 (`P0.15 TXD1`, `P0.16 RXD1`, `115200 8N1`)**.
 
 All hardware drivers and the 11 test modules are derived from `test1`:
 1. 5 Circulation Pumps (`P2.1..P2.4, P2.6`)
