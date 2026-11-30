@@ -262,18 +262,52 @@ function Draw-WaterLevelIcon($g, [single]$x, [single]$y, [single]$w, [single]$h,
     $g.Restore($st)
 }
 
+function Draw-StatusLed($g, [single]$x, [single]$y, [single]$size, [string]$tone) {
+    $pal = switch ($tone) {
+        'green'  { @([Drawing.Color]::FromArgb(95, 76, 217, 100),  '#7CF291', '#2ECC57', '#147A32') }
+        'yellow' { @([Drawing.Color]::FromArgb(95, 245, 183, 49),  '#FFE082', '#F5B731', '#99650B') }
+        'red'    { @([Drawing.Color]::FromArgb(100, 255, 77, 94),  '#FF949E', '#F03E4E', '#8F1622') }
+        default  { @([Drawing.Color]::FromArgb(0, 0, 0, 0),        '#4E6684', '#2A3F5B', '#18273C') }
+    }
+    if ($tone -ne 'dim') {
+        $glow = [Drawing.SolidBrush]::new($pal[0])
+        $g.FillEllipse($glow, $x + 1, $y + 1, $size - 2, $size - 2)
+        $glow.Dispose()
+    }
+    $ring = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#162438'))
+    $g.FillEllipse($ring, $x + 3, $y + 3, $size - 6, $size - 6)
+    $ring.Dispose()
+
+    $ringPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#7D97B8'), 1.2)
+    $g.DrawEllipse($ringPen, $x + 3.5, $y + 3.5, $size - 7, $size - 7)
+    $ringPen.Dispose()
+
+    $dome = [Drawing.Drawing2D.LinearGradientBrush]::new(
+        [Drawing.PointF]::new($x + 5, $y + 5),
+        [Drawing.PointF]::new($x + 5, $y + $size - 5),
+        [Drawing.ColorTranslator]::FromHtml($pal[1]),
+        [Drawing.ColorTranslator]::FromHtml($pal[3])
+    )
+    $g.FillEllipse($dome, $x + 5, $y + 5, $size - 10, $size - 10)
+    $dome.Dispose()
+
+    $hi = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(165, 255, 255, 255))
+    $g.FillEllipse($hi, $x + 7.5, $y + 6.5, 5, 3.2)
+    $hi.Dispose()
+}
+
 function Draw-Chrome($g, [string]$footPrimLabel, [string]$footPrimIcon, [string]$footSecLabel, [string]$footSecIcon, [bool]$withSampleText, [bool]$isHistoryActive = $false) {
-    # Workspace Canvas
+    # Workspace Canvas (y: 44..430, green strip removed)
     $wsBrush = [Drawing.Drawing2D.LinearGradientBrush]::new(
-        [Drawing.PointF]::new(0, 52),
+        [Drawing.PointF]::new(0, 44),
         [Drawing.PointF]::new(0, 430),
         [Drawing.ColorTranslator]::FromHtml('#9EB0C6'),
         [Drawing.ColorTranslator]::FromHtml('#8D9FB6')
     )
-    $g.FillRectangle($wsBrush, 0, 52, 800, 378)
+    $g.FillRectangle($wsBrush, 0, 44, 800, 386)
     $wsBrush.Dispose()
 
-    # Top Header Bar (y: 0..44) — Data logs button kept, Analyzer status removed
+    # Top Header Bar (y: 0..44) — Data logs button kept, Analyzer status & green strip removed
     $barBrush = [Drawing.Drawing2D.LinearGradientBrush]::new(
         [Drawing.PointF]::new(0, 0),
         [Drawing.PointF]::new(0, 44),
@@ -282,6 +316,10 @@ function Draw-Chrome($g, [string]$footPrimLabel, [string]$footPrimIcon, [string]
     )
     $g.FillRectangle($barBrush, 0, 0, 800, 44)
     $barBrush.Dispose()
+
+    $hdrBorder = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#16263F'), 1.5)
+    $g.DrawLine($hdrBorder, 0, 43.5, 800, 43.5)
+    $hdrBorder.Dispose()
 
     Draw-MedButton $g 464 6 118 32 'Data logs' 'folder' $isHistoryActive
 
@@ -292,16 +330,6 @@ function Draw-Chrome($g, [string]$footPrimLabel, [string]$footPrimIcon, [string]
     $g.DrawString('USB 1', $uFont, $uBrush, [Drawing.RectangleF]::new(648, 31, 42, 12), $uSf)
     $g.DrawString('USB 2', $uFont, $uBrush, [Drawing.RectangleF]::new(694, 31, 42, 12), $uSf)
     $uFont.Dispose(); $uBrush.Dispose(); $uSf.Dispose()
-
-    # Signature Green Strip (y: 44..52)
-    $stripBg = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#1A2C47'))
-    $g.FillRectangle($stripBg, 0, 44, 800, 8)
-    $stripBg.Dispose()
-    $segBrush = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#4EC64E'))
-    for ($i = 0; $i -lt 16; $i++) {
-        $g.FillRectangle($segBrush, 4 + $i * 49.5, 45, 47.0, 6)
-    }
-    $segBrush.Dispose()
 
     # Bottom Action & Status Bar (y: 430..480)
     $botBrush = [Drawing.Drawing2D.LinearGradientBrush]::new(
@@ -322,12 +350,10 @@ function Draw-Chrome($g, [string]$footPrimLabel, [string]$footPrimIcon, [string]
     }
 
     if ($withSampleText) {
-        $ledBrush = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#4CD964'))
-        $g.FillEllipse($ledBrush, 16, 16, 12, 12)
-        $ledBrush.Dispose()
+        Draw-StatusLed $g 10 10 24 'green'
 
         $stFont = [Drawing.Font]::new('Segoe UI', 20, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-        $g.DrawString('Ready', $stFont, [Drawing.Brushes]::White, 34, 9)
+        $g.DrawString('Ready', $stFont, [Drawing.Brushes]::White, 38, 9)
         $stFont.Dispose()
 
         # Sample header icons (Water Level beaker, USB 1 flash, USB 2 scanner, Wi-Fi online)
@@ -1116,6 +1142,10 @@ function Render-HeaderIcons {
             Save-HeaderSprite 36 30 7 "wl_${lvl}_${tone}.png" { param($g) Draw-WaterLevelIcon $g 0 0 36 30 $ll $tt }
         }
     }
+    foreach ($tone in @('dim', 'green', 'yellow', 'red')) {
+        $tt = $tone
+        Save-HeaderSprite 24 24 10 "led_${tone}.png" { param($g) Draw-StatusLed $g 0 0 24 $tt }
+    }
 }
 
 function Render-History([bool]$withSampleText, [string]$outFile) {
@@ -1419,4 +1449,4 @@ Render-History $false 'history.png';   Render-History $true 'history-preview.png
 Render-SvcOut $false 'svc_out.png';    Render-SvcOut $true 'svc_out-preview.png'
 Render-SvcSens $false 'svc_sens.png';  Render-SvcSens $true 'svc_sens-preview.png'
 Render-SvcBus $false 'svc_bus.png';    Render-SvcBus $true 'svc_bus-preview.png'
-Write-Output 'Rendered 17 production PNGs + 17 previews + 31 sprites.'
+Write-Output 'Rendered 17 production PNGs + 17 previews + 35 sprites.'

@@ -77,10 +77,21 @@ body {
   display: flex; align-items: center; justify-content: space-between;
   padding: 0 14px; color: #f4f8ff;
 }
-.header-left { display: flex; align-items: center; gap: 8px; cursor: pointer; min-width: 160px; }
-.status-led { width: 12px; height: 12px; border-radius: 50%; background: #4cd964; box-shadow: 0 0 8px #4cd964; }
-.status-led[data-state="warming"] { background: #f5b731; box-shadow: 0 0 8px #f5b731; }
-.status-led[data-state="error"] { background: #ff4d5e; box-shadow: 0 0 8px #ff4d5e; }
+.header-left { display: flex; align-items: center; gap: 10px; cursor: pointer; min-width: 170px; }
+.status-led {
+  width: 16px; height: 16px; border-radius: 50%;
+  border: 2px solid #7d97b8;
+  background: radial-gradient(circle at 35% 30%, #9ff7ae 0%, #2ecc57 55%, #147a32 100%);
+  box-shadow: 0 0 10px rgba(76, 217, 100, 0.85), inset 0 1px 2px rgba(255, 255, 255, 0.7);
+}
+.status-led[data-state="warming"] {
+  background: radial-gradient(circle at 35% 30%, #ffe696 0%, #f5b731 55%, #99650b 100%);
+  box-shadow: 0 0 10px rgba(245, 183, 49, 0.85), inset 0 1px 2px rgba(255, 255, 255, 0.7);
+}
+.status-led[data-state="error"] {
+  background: radial-gradient(circle at 35% 30%, #ffa8b1 0%, #f03e4e 55%, #8f1622 100%);
+  box-shadow: 0 0 10px rgba(255, 77, 94, 0.9), inset 0 1px 2px rgba(255, 255, 255, 0.7);
+}
 .status-text { font-size: 20px; font-weight: 600; }
 .header-right-group { display: flex; align-items: center; gap: 14px; }
 .header-logs-btn { height: 30px; padding: 0 10px; font-size: 12px; }
@@ -121,17 +132,7 @@ body {
   box-shadow: inset 2px 2px 4px rgba(7, 17, 32, 0.68), inset -1px -1px 0 rgba(107, 160, 219, 0.45);
 }
 
-/* GREEN STATUS STRIP (8px) */
-.green-status-strip {
-  height: 8px; background: #1a2c47;
-  display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px;
-  padding: 1px 4px; border-bottom: 1px solid #536988;
-}
-.green-status-strip span {
-  background: linear-gradient(180deg, #63d45c 0%, #44ad42 100%); border-radius: 1px;
-}
-
-/* MAIN WORKSPACE (378px) */
+/* MAIN WORKSPACE (386px, green strip removed) */
 .hmi-workspace {
   flex: 1; position: relative;
   background: linear-gradient(180deg, #9eb0c6 0%, #8d9fb6 100%);
@@ -455,7 +456,7 @@ body {
 
 /* SCREEN MODALS (CAL KEYPAD & RTC EDITOR) */
 .hmi-modal {
-  position: absolute; inset: 52px 0 50px 0; z-index: 20;
+  position: absolute; inset: 44px 0 50px 0; z-index: 20;
   background: rgba(18, 34, 58, 0.72); display: grid; place-items: center; padding: 14px 22px;
 }
 .modal-card {

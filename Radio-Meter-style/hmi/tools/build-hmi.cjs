@@ -114,6 +114,7 @@ const USB_BASE = 25;  // 25..28: usb_unknown, usb_0, usb_1, usb_2
 const WL_BASE = 29;   // 29: unknown; 30..33 neutral; 34..37 blue; 38..41 green; 42..45 yellow; 46..49 red
 const START_UP_PIC = 50;
 const START_DOWN_PIC = 51;
+const LED_BASE = 52;  // 52: dim, 53: green, 54: yellow, 55: red
 
 const txFixed = (fc, pay) => [
   `${HT('cfgTx')}="${proto.encode(fc, pay).slice(0, -2)}"`,
@@ -159,6 +160,15 @@ function pressHotspot(picId, name, x, y, w, h, lines, mode = 'rect') {
   return c;
 }
 
+function ledColorPicLines() {
+  return [
+    `stLed.pic=${LED_BASE + 3}`,
+    `if(${H('gState')}==0||${H('gState')}==2)`, `{`, `stLed.pic=${LED_BASE + 1}`, `}`,
+    `if(${H('gState')}==4)`, `{`, `stLed.pic=${LED_BASE + 1}`, `}`,
+    `if(${H('gState')}==1||${H('gState')}==5)`, `{`, `stLed.pic=${LED_BASE + 2}`, `}`
+  ];
+}
+
 function renderHeaderLines() {
   return [
     `stDev.txt="Error"`,
@@ -166,6 +176,7 @@ function renderHeaderLines() {
     `if(${H('gState')}==1)`, `{`, `stDev.txt="Initializing"`, `}`,
     `if(${H('gState')}==2)`, `{`, `stDev.txt="Running"`, `}`,
     `if(${H('gState')}==5)`, `{`, `stDev.txt="Warming"`, `}`,
+    ...ledColorPicLines(),
     // Wi-Fi sprite & footer Cloud label (W20 persisted once received -> Waiting when unseen)
     `wifi.pic=${WIFI_BASE}`,
     `fNet.txt="Cloud: Waiting"`,
@@ -846,7 +857,8 @@ function buildUartParserLines(pageRenderLines) {
 
 function sharedChromeComponents(picId, includeLogsBtn = true) {
   return [
-    apply(text('stDev', 34, 8, 180, 30, 'Error', picId, FONT_24), { xcen: 0, pco: COL_WHITE, vscope: 0 }),
+    apply(picture(LED_BASE + 3), { objname: 'stLed', x: 10, y: 10, w: 24, h: 24, endx: 33, endy: 33, vscope: 0 }),
+    apply(text('stDev', 38, 8, 180, 30, 'Error', picId, FONT_24), { xcen: 0, pco: COL_WHITE, vscope: 0 }),
     ...(includeLogsBtn ? [pressHotspot(picId, 'btnLogs', 464, 6, 118, 32, ['page 13'])] : []),
     apply(picture(WL_BASE),   { objname: 'wl',   x: 598, y: 7, w: 36, h: 30, endx: 633, endy: 36, vscope: 0 }),
     apply(picture(USB_BASE),  { objname: 'usba', x: 652, y: 4, w: 34, h: 26, endx: 685, endy: 29, vscope: 0 }),
@@ -862,14 +874,10 @@ function sharedChromeComponents(picId, includeLogsBtn = true) {
 function buildLedTimer() {
   return timer('tmLed', 600, [
     `if(vLed.val==0)`, `{`,
-    `if(${H('gState')}==0||${H('gState')}==2)`, `{`, `cirs 22,22,6,20172`, `}`,
-    `if(${H('gState')}==4)`, `{`, `cirs 22,22,6,20172`, `}`,
-    `if(${H('gState')}==1||${H('gState')}==5)`, `{`, `cirs 22,22,6,62886`, `}`,
-    `if(${H('gState')}<0||${H('gState')}==3)`, `{`, `cirs 22,22,6,64107`, `}`,
-    `if(${H('gState')}>5)`, `{`, `cirs 22,22,6,64107`, `}`,
+    ...ledColorPicLines(),
     `vLed.val=1`,
     `}else`, `{`,
-    `cirs 22,22,6,8651`,
+    `stLed.pic=${LED_BASE}`,
     `vLed.val=0`,
     `}`
   ]);
@@ -1269,7 +1277,6 @@ const homeComps = [
 
 event(homeComps[0], 'codesloadend', [
   'recmod=1',
-  'cirs 22,22,6,64107',
   ...clockLines,
   ...formatTimerLines('gZoneA', 'tmA'),
   ...formatTimerLines('gZoneB', 'tmB'),
@@ -1291,7 +1298,7 @@ const menuComps = [
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderHeaderLines())]),
   timer('tmUart', 50, buildUartParserLines(renderHeaderLines()))
 ];
-event(menuComps[0], 'codesloadend', ['cirs 22,22,6,64107', ...clockLines, ...renderHeaderLines()]);
+event(menuComps[0], 'codesloadend', [...clockLines, ...renderHeaderLines()]);
 
 // ==================== PAGE 2: NETWORK (pic = 6) ====================
 const netComps = [
@@ -1313,7 +1320,7 @@ const netComps = [
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderNetworkLines())]),
   timer('tmUart', 50, buildUartParserLines(renderNetworkLines()))
 ];
-event(netComps[0], 'codesloadend', ['cirs 22,22,6,64107', ...clockLines, ...renderNetworkLines()]);
+event(netComps[0], 'codesloadend', [...clockLines, ...renderNetworkLines()]);
 
 // ==================== PAGE 3: DATE & TIME (pic = 7) ====================
 const dtComps = [
@@ -1331,7 +1338,7 @@ const dtComps = [
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderDatetimeLines())]),
   timer('tmUart', 50, buildUartParserLines(renderDatetimeLines()))
 ];
-event(dtComps[0], 'codesloadend', ['cirs 22,22,6,64107', ...clockLines, ...renderDatetimeLines()]);
+event(dtComps[0], 'codesloadend', [...clockLines, ...renderDatetimeLines()]);
 
 // ==================== PAGE 4: CAL OPERATING (pic = 8) ====================
 const operCoords = [
@@ -1353,7 +1360,7 @@ const calOperComps = [
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderCalOperLines())]),
   timer('tmUart', 50, buildUartParserLines(renderCalOperLines()))
 ];
-event(calOperComps[0], 'codesloadend', ['cirs 22,22,6,64107', ...clockLines, ...renderCalOperLines()]);
+event(calOperComps[0], 'codesloadend', [...clockLines, ...renderCalOperLines()]);
 
 // ==================== PAGE 5: CAL SENSORS 1-4 (pic = 9) ====================
 const calSensComps = [
@@ -1373,7 +1380,7 @@ const calSensComps = [
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderCalSensLines())]),
   timer('tmUart', 50, buildUartParserLines(renderCalSensLines()))
 ];
-event(calSensComps[0], 'codesloadend', ['cirs 22,22,6,64107', ...clockLines, ...renderCalSensLines()]);
+event(calSensComps[0], 'codesloadend', [...clockLines, ...renderCalSensLines()]);
 
 // ==================== PAGE 6: CAL PID (pic = 10) ====================
 const calPidComps = [
@@ -1392,7 +1399,7 @@ const calPidComps = [
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderCalPidLines())]),
   timer('tmUart', 50, buildUartParserLines(renderCalPidLines()))
 ];
-event(calPidComps[0], 'codesloadend', ['cirs 22,22,6,64107', ...clockLines, ...renderCalPidLines()]);
+event(calPidComps[0], 'codesloadend', [...clockLines, ...renderCalPidLines()]);
 
 // ==================== PAGE 7: BARCODES (pic = 11) ====================
 const barcodeComps = [
@@ -1415,7 +1422,7 @@ const barcodeComps = [
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderBarcodeLines())]),
   timer('tmUart', 50, buildUartParserLines(renderBarcodeLines()))
 ];
-event(barcodeComps[0], 'codesloadend', ['cirs 22,22,6,64107', ...clockLines, ...renderBarcodeLines()]);
+event(barcodeComps[0], 'codesloadend', [...clockLines, ...renderBarcodeLines()]);
 
 // ==================== PAGE 8: CAL EDIT KEYPAD (pic = 12) ====================
 const resetFreshBlock = [
@@ -1497,7 +1504,7 @@ const calEditComps = [
   timer('tmUart', 50, buildUartParserLines(renderCalEditMetaLines()))
 ];
 event(calEditComps[0], 'codesloadend', [
-  'cirs 22,22,6,64107', ...clockLines, ...renderCalEditEntryLines(), ...renderCalEditMetaLines()
+  ...clockLines, ...renderCalEditEntryLines(), ...renderCalEditMetaLines()
 ]);
 
 // ==================== PAGES 9 & 10: RTC TIME / DATE (pic = 13, 14) ====================
@@ -1547,7 +1554,7 @@ function buildRtcEditorComps(name, picId, kind) {
     timer('tmUart', 50, buildUartParserLines(renderHeaderLines()))
   ];
   event(comps[0], 'codesloadend', [
-    'cirs 22,22,6,64107', ...clockLines, ...renderHeaderLines(), ...renderRtcValuesLines(kind)
+    ...clockLines, ...renderHeaderLines(), ...renderRtcValuesLines(kind)
   ]);
   return comps;
 }
@@ -1609,7 +1616,7 @@ const rtcKeyComps = [
   timer('tmUart', 50, buildUartParserLines(renderHeaderLines()))
 ];
 event(rtcKeyComps[0], 'codesloadend', [
-  'cirs 22,22,6,64107', ...clockLines, ...renderHeaderLines(), `cov ${H('edKey')},keyVal.txt,0`
+  ...clockLines, ...renderHeaderLines(), `cov ${H('edKey')},keyVal.txt,0`
 ]);
 
 // ==================== PAGE 12: INFORMATION (pic = 16, opened via Home 'i') ====================
@@ -1636,7 +1643,7 @@ const infoComps = [
   timer('tmUart', 50, buildUartParserLines(renderInfoDisplaysLines()))
 ];
 event(infoComps[0], 'codesloadend', [
-  'cirs 22,22,6,64107', ...clockLines, ...renderInfoDisplaysLines()
+  ...clockLines, ...renderInfoDisplaysLines()
 ]);
 
 // ==================== PAGE 13: HISTORY / DATA LOGS (pic = 17, via Header Data logs) ====================
@@ -1680,7 +1687,7 @@ const histComps = [
   timer('tmUart', 50, buildUartParserLines(renderHistoryLines()))
 ];
 event(histComps[0], 'codesloadend', [
-  'cirs 22,22,6,64107', ...clockLines, ...renderHistoryLines()
+  ...clockLines, ...renderHistoryLines()
 ]);
 
 // ==================== PAGES 14..16: SERVICE MODE (pic = 18..20) ====================
@@ -1880,7 +1887,7 @@ const svcOutComps = [
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderSvcOutLines())]),
   timer('tmUart', 50, buildUartParserLines(renderSvcOutLines()))
 ];
-event(svcOutComps[0], 'codesloadend', ['cirs 22,22,6,64107', ...clockLines, ...renderSvcOutLines()]);
+event(svcOutComps[0], 'codesloadend', [...clockLines, ...renderSvcOutLines()]);
 
 function renderSvcSensLines() {
   return [
@@ -1919,7 +1926,7 @@ const svcSensComps = [
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderSvcSensLines())]),
   timer('tmUart', 50, buildUartParserLines(renderSvcSensLines()))
 ];
-event(svcSensComps[0], 'codesloadend', ['cirs 22,22,6,64107', ...clockLines, ...renderSvcSensLines()]);
+event(svcSensComps[0], 'codesloadend', [...clockLines, ...renderSvcSensLines()]);
 
 function renderSvcBusLines() {
   return [
@@ -1956,9 +1963,9 @@ const svcBusComps = [
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderSvcBusLines())]),
   timer('tmUart', 50, buildUartParserLines(renderSvcBusLines()))
 ];
-event(svcBusComps[0], 'codesloadend', ['cirs 22,22,6,64107', ...clockLines, ...renderSvcBusLines()]);
+event(svcBusComps[0], 'codesloadend', [...clockLines, ...renderSvcBusLines()]);
 
-// ==================== SERIALIZE & SEAL (17 PAGES + 31 ICON SPRITES) ====================
+// ==================== SERIALIZE & SEAL (17 PAGES + 35 ICON SPRITES) ====================
 const pageDefs = [
   ['home', homeComps],
   ['menu', menuComps],
@@ -1999,7 +2006,8 @@ const iconFiles = [
     [0, 1, 2, 3].map(lvl => `wl_${lvl}_${tone}.png`)
   ),
   'start_up.png',
-  'start_down.png'
+  'start_down.png',
+  'led_dim.png', 'led_green.png', 'led_yellow.png', 'led_red.png'
 ];
 const iconAssets = iconFiles.map((f, idx) => ({
   picId: WIFI_BASE + idx,

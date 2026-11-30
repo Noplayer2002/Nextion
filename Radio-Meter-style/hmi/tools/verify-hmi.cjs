@@ -15,6 +15,7 @@ const USB_BASE = 25;
 const WL_BASE = 29;
 const START_UP_PIC = 50;
 const START_DOWN_PIC = 51;
+const LED_BASE = 52;
 
 const defaultPrimary = path.join(v2Root, 'hmi/build/may_ra_dong_v2.HMI');
 const defaultFallback = path.join(v2Root, 'hmi/build/may_ra_dong_v2_updated.HMI');
@@ -115,6 +116,8 @@ assert.equal(findComp(0, 'btnSet'), undefined, 'btnSet (S) must be removed from 
 assert.equal(findComp(0, 'btnStatus'), undefined, 'btnStatus must be removed from home');
 assert.ok(findComp(0, 'btnInfo'), 'btnInfo (i) must exist on home');
 assert.ok(findComp(0, 'btnLogs'), 'btnLogs (Data logs) must exist on header');
+assert.ok(findComp(0, 'stLed'), 'stLed status lamp widget must exist next to stDev');
+assert.equal(vm.context.stLed.pic, LED_BASE + 3, 'Initial Error state must show red status LED');
 assert.equal(vm.context.tempMain.txt, '--');
 assert.equal(vm.context.tempZoneA.txt, '--');
 assert.equal(vm.context.tempZoneB.txt, '--');
@@ -168,6 +171,11 @@ assert.equal(vm.context.wifi.pic, WIFI_BASE + 3, 'Wi-Fi sprite should be Online'
 assert.equal(vm.context.usba.pic, USB_BASE + 2, 'USB 1 sprite should be Flash (usb_1)');
 assert.equal(vm.context.usbb.pic, USB_BASE + 3, 'USB 2 sprite should be Scanner (usb_2)');
 assert.equal(vm.context.wl.pic, WL_BASE + 9 + 3, 'Water level 3 @ 36.8C should use green lvl 3 sprite');
+assert.equal(vm.context.stLed.pic, LED_BASE + 1, 'Ready (W31=0000) must show green status LED');
+runTimer(0, 'tmLed');
+assert.equal(vm.context.stLed.pic, LED_BASE + 1);
+runTimer(0, 'tmLed');
+assert.equal(vm.context.stLed.pic, LED_BASE, 'tmLed blink must alternate to dim LED sprite');
 
 // Test Home Start (W17) -> Stop -> Done (W18), timer expiry -> Done, and W31 lock/unlock
 assert.equal(vm.context.btnStart.touchEnabled, true, 'Start must unlock when W31==0000');
