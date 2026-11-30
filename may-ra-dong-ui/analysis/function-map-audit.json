@@ -1,0 +1,1036 @@
+{
+  "date": "2026-11-18",
+  "hmi": "hmi-export/build/may_ra_dong_ui_function_audit.HMI",
+  "pages": 22,
+  "sha256": "af6d61ffb76687eb8ad5cb3c607c1d6d1ff5111a831d4711e366c87b1fe0a568",
+  "rawBytes": 30127793,
+  "crcValid": true,
+  "proof": "Events and component coordinates decoded from serialized HMI; 7 artifact-binding tests",
+  "rootCause": "W12 cache was correct but visible text required a fresh W31. Freshness is now independent per data function/group.",
+  "headerStartSource": "W31 only",
+  "ttlSeconds": 8,
+  "tests": 91,
+  "domCases": 13,
+  "bindings": [
+    {
+      "fc": "11",
+      "meaning": "Board temperature",
+      "display": "Ignored by current UI"
+    },
+    {
+      "fc": "12",
+      "meaning": "Tank temperature",
+      "age": "waterAge",
+      "bindings": [
+        {
+          "page": "home",
+          "component": "warmingtempera",
+          "x": 224,
+          "y": 176,
+          "w": 145,
+          "h": 88
+        }
+      ]
+    },
+    {
+      "fc": "13",
+      "meaning": "Tank reference",
+      "display": "Temporarily ignored"
+    },
+    {
+      "fc": "14",
+      "meaning": "Zone A temperature",
+      "age": "zoneAAge",
+      "bindings": [
+        {
+          "page": "monitor",
+          "component": "zonetempa",
+          "x": 74,
+          "y": 215,
+          "w": 215,
+          "h": 77
+        },
+        {
+          "page": "detail_a",
+          "component": "detailtemperat",
+          "x": 665,
+          "y": 114,
+          "w": 110,
+          "h": 24
+        }
+      ]
+    },
+    {
+      "fc": "15",
+      "meaning": "Zone B temperature",
+      "age": "zoneBAge",
+      "bindings": [
+        {
+          "page": "monitor",
+          "component": "zonetempb",
+          "x": 456,
+          "y": 215,
+          "w": 215,
+          "h": 77
+        },
+        {
+          "page": "detail_b",
+          "component": "detailtemperat",
+          "x": 665,
+          "y": 114,
+          "w": 110,
+          "h": 24
+        }
+      ]
+    },
+    {
+      "fc": "1A",
+      "meaning": "Local IP",
+      "bindings": [
+        {
+          "page": "network",
+          "component": "localip",
+          "x": 64,
+          "y": 250,
+          "w": 304,
+          "h": 41
+        }
+      ]
+    },
+    {
+      "fc": "1B",
+      "meaning": "Subnet mask",
+      "bindings": [
+        {
+          "page": "network",
+          "component": "subnetmask",
+          "x": 64,
+          "y": 328,
+          "w": 304,
+          "h": 41
+        }
+      ]
+    },
+    {
+      "fc": "1C",
+      "meaning": "TCP server IP",
+      "bindings": [
+        {
+          "page": "network",
+          "component": "serverip",
+          "x": 433,
+          "y": 250,
+          "w": 304,
+          "h": 41
+        }
+      ]
+    },
+    {
+      "fc": "1D",
+      "meaning": "TCP server port",
+      "bindings": [
+        {
+          "page": "network",
+          "component": "serverport",
+          "x": 433,
+          "y": 328,
+          "w": 304,
+          "h": 41
+        }
+      ]
+    },
+    {
+      "fc": "1E",
+      "meaning": "Tank level image",
+      "age": "levelAge",
+      "bindings": [
+        {
+          "page": "home",
+          "component": "tank",
+          "x": 472,
+          "y": 176,
+          "w": 104,
+          "h": 88
+        }
+      ]
+    },
+    {
+      "fc": "20",
+      "meaning": "Network and TCP status",
+      "age": "netAge",
+      "bindings": [
+        {
+          "page": "home",
+          "component": "warminginterne",
+          "x": 41,
+          "y": 219,
+          "w": 126,
+          "h": 22
+        },
+        {
+          "page": "home",
+          "component": "wifi",
+          "x": 756,
+          "y": 14,
+          "w": 28,
+          "h": 24
+        },
+        {
+          "page": "network",
+          "component": "wifistatus",
+          "x": 260,
+          "y": 161,
+          "w": 122,
+          "h": 25
+        },
+        {
+          "page": "network",
+          "component": "tcpstatus",
+          "x": 629,
+          "y": 161,
+          "w": 122,
+          "h": 25
+        },
+        {
+          "page": "network",
+          "component": "cloudstatus",
+          "x": 150,
+          "y": 420,
+          "w": 106,
+          "h": 26
+        },
+        {
+          "page": "network",
+          "component": "clouddescripti",
+          "x": 378,
+          "y": 426,
+          "w": 360,
+          "h": 18
+        }
+      ]
+    },
+    {
+      "fc": "30",
+      "meaning": "USB 1 / USB 2 type",
+      "age": "usbAge",
+      "bindings": [
+        {
+          "page": "home",
+          "component": "usba",
+          "x": 620,
+          "y": 82,
+          "w": 36,
+          "h": 30
+        },
+        {
+          "page": "home",
+          "component": "usbb",
+          "x": 694,
+          "y": 82,
+          "w": 36,
+          "h": 30
+        }
+      ]
+    },
+    {
+      "fc": "31",
+      "meaning": "Process FSM; only 0000 enables Start",
+      "bindings": [
+        {
+          "page": "home",
+          "component": "stDev",
+          "x": 45,
+          "y": 17,
+          "w": 300,
+          "h": 34
+        },
+        {
+          "page": "datetime",
+          "component": "stDev",
+          "x": 45,
+          "y": 17,
+          "w": 300,
+          "h": 34
+        },
+        {
+          "page": "network",
+          "component": "stDev",
+          "x": 45,
+          "y": 17,
+          "w": 300,
+          "h": 34
+        },
+        {
+          "page": "cal_oper",
+          "component": "stDev",
+          "x": 45,
+          "y": 17,
+          "w": 300,
+          "h": 34
+        },
+        {
+          "page": "cal_sens",
+          "component": "stDev",
+          "x": 45,
+          "y": 17,
+          "w": 300,
+          "h": 34
+        },
+        {
+          "page": "cal_pid",
+          "component": "stDev",
+          "x": 45,
+          "y": 17,
+          "w": 300,
+          "h": 34
+        },
+        {
+          "page": "boot",
+          "component": "stDev",
+          "x": 45,
+          "y": 17,
+          "w": 300,
+          "h": 34
+        },
+        {
+          "page": "info",
+          "component": "stDev",
+          "x": 45,
+          "y": 17,
+          "w": 300,
+          "h": 34
+        },
+        {
+          "page": "history",
+          "component": "stDev",
+          "x": 45,
+          "y": 17,
+          "w": 300,
+          "h": 34
+        },
+        {
+          "page": "setup",
+          "component": "stDev",
+          "x": 45,
+          "y": 17,
+          "w": 300,
+          "h": 34
+        },
+        {
+          "page": "setup_t",
+          "component": "stDev",
+          "x": 45,
+          "y": 17,
+          "w": 300,
+          "h": 34
+        },
+        {
+          "page": "barcode",
+          "component": "stDev",
+          "x": 45,
+          "y": 17,
+          "w": 300,
+          "h": 34
+        },
+        {
+          "page": "monitor",
+          "component": "stDev",
+          "x": 45,
+          "y": 17,
+          "w": 300,
+          "h": 34
+        },
+        {
+          "page": "detail_a",
+          "component": "stDev",
+          "x": 45,
+          "y": 17,
+          "w": 300,
+          "h": 34
+        },
+        {
+          "page": "detail_b",
+          "component": "stDev",
+          "x": 45,
+          "y": 17,
+          "w": 300,
+          "h": 34
+        },
+        {
+          "page": "setup_b",
+          "component": "stDev",
+          "x": 45,
+          "y": 17,
+          "w": 300,
+          "h": 34
+        },
+        {
+          "page": "setup_tb",
+          "component": "stDev",
+          "x": 45,
+          "y": 17,
+          "w": 300,
+          "h": 34
+        },
+        {
+          "page": "settings",
+          "component": "stDev",
+          "x": 45,
+          "y": 17,
+          "w": 300,
+          "h": 34
+        },
+        {
+          "page": "rtc_time",
+          "component": "stDev",
+          "x": 45,
+          "y": 17,
+          "w": 300,
+          "h": 34
+        },
+        {
+          "page": "rtc_date",
+          "component": "stDev",
+          "x": 45,
+          "y": 17,
+          "w": 300,
+          "h": 34
+        },
+        {
+          "page": "rtc_key",
+          "component": "stDev",
+          "x": 45,
+          "y": 17,
+          "w": 300,
+          "h": 34
+        },
+        {
+          "page": "cal_edit",
+          "component": "stDev",
+          "x": 45,
+          "y": 17,
+          "w": 300,
+          "h": 34
+        }
+      ],
+      "start": {
+        "page": "home",
+        "component": "startAction",
+        "x": 203,
+        "y": 387,
+        "w": 394,
+        "h": 66
+      }
+    },
+    {
+      "fc": "32",
+      "meaning": "Error diagnostic cache",
+      "display": "No separate error-code widget; cannot override W31"
+    },
+    {
+      "fc": "33",
+      "meaning": "Sensor mask cache",
+      "display": "No separate widget; cannot suppress W12 or override W31"
+    },
+    {
+      "fc": "40",
+      "meaning": "sp_t_operator",
+      "bindings": [
+        {
+          "page": "cal_oper",
+          "component": "sp_t_operator",
+          "x": 79,
+          "y": 274,
+          "w": 140,
+          "h": 32
+        },
+        {
+          "page": "home",
+          "component": "warmingtarget",
+          "x": 445,
+          "y": 273,
+          "w": 110,
+          "h": 30
+        }
+      ],
+      "writeFromHmi": true
+    },
+    {
+      "fc": "41",
+      "meaning": "sp_t_hot",
+      "bindings": [
+        {
+          "page": "cal_oper",
+          "component": "sp_t_hot",
+          "x": 308,
+          "y": 274,
+          "w": 140,
+          "h": 32
+        }
+      ],
+      "writeFromHmi": true
+    },
+    {
+      "fc": "42",
+      "meaning": "sp_fan",
+      "bindings": [
+        {
+          "page": "cal_oper",
+          "component": "sp_fan",
+          "x": 536,
+          "y": 274,
+          "w": 140,
+          "h": 32
+        }
+      ],
+      "writeFromHmi": true
+    },
+    {
+      "fc": "43",
+      "meaning": "t_max",
+      "bindings": [
+        {
+          "page": "cal_oper",
+          "component": "t_max",
+          "x": 422,
+          "y": 372,
+          "w": 140,
+          "h": 32
+        }
+      ],
+      "writeFromHmi": true
+    },
+    {
+      "fc": "44",
+      "meaning": "t_min",
+      "bindings": [
+        {
+          "page": "cal_oper",
+          "component": "t_min",
+          "x": 79,
+          "y": 372,
+          "w": 140,
+          "h": 32
+        }
+      ],
+      "writeFromHmi": true
+    },
+    {
+      "fc": "45",
+      "meaning": "t_offset_1",
+      "bindings": [
+        {
+          "page": "cal_sens",
+          "component": "t_offset_1",
+          "x": 224,
+          "y": 263,
+          "w": 247,
+          "h": 34
+        }
+      ],
+      "writeFromHmi": false
+    },
+    {
+      "fc": "46",
+      "meaning": "r_cal_1",
+      "bindings": [
+        {
+          "page": "cal_sens",
+          "component": "r_cal_1",
+          "x": 484,
+          "y": 263,
+          "w": 254,
+          "h": 34
+        }
+      ],
+      "writeFromHmi": false
+    },
+    {
+      "fc": "47",
+      "meaning": "t_offset_2",
+      "bindings": [
+        {
+          "page": "cal_sens",
+          "component": "t_offset_2",
+          "x": 224,
+          "y": 303,
+          "w": 247,
+          "h": 34
+        }
+      ],
+      "writeFromHmi": false
+    },
+    {
+      "fc": "48",
+      "meaning": "r_cal_2",
+      "bindings": [
+        {
+          "page": "cal_sens",
+          "component": "r_cal_2",
+          "x": 484,
+          "y": 303,
+          "w": 254,
+          "h": 34
+        }
+      ],
+      "writeFromHmi": false
+    },
+    {
+      "fc": "49",
+      "meaning": "t_offset_3",
+      "bindings": [
+        {
+          "page": "cal_sens",
+          "component": "t_offset_3",
+          "x": 224,
+          "y": 343,
+          "w": 247,
+          "h": 34
+        }
+      ],
+      "writeFromHmi": false
+    },
+    {
+      "fc": "4A",
+      "meaning": "r_cal_3",
+      "bindings": [
+        {
+          "page": "cal_sens",
+          "component": "r_cal_3",
+          "x": 484,
+          "y": 343,
+          "w": 254,
+          "h": 34
+        }
+      ],
+      "writeFromHmi": false
+    },
+    {
+      "fc": "4B",
+      "meaning": "t_offset_4",
+      "bindings": [
+        {
+          "page": "cal_sens",
+          "component": "t_offset_4",
+          "x": 224,
+          "y": 383,
+          "w": 247,
+          "h": 34
+        }
+      ],
+      "writeFromHmi": false
+    },
+    {
+      "fc": "4C",
+      "meaning": "r_cal_4",
+      "bindings": [
+        {
+          "page": "cal_sens",
+          "component": "r_cal_4",
+          "x": 484,
+          "y": 383,
+          "w": 254,
+          "h": 34
+        }
+      ],
+      "writeFromHmi": false
+    },
+    {
+      "fc": "4D",
+      "meaning": "pid_kp",
+      "bindings": [
+        {
+          "page": "cal_pid",
+          "component": "pid_kp",
+          "x": 85,
+          "y": 335,
+          "w": 100,
+          "h": 32
+        }
+      ],
+      "writeFromHmi": false
+    },
+    {
+      "fc": "4E",
+      "meaning": "pid_ti",
+      "bindings": [
+        {
+          "page": "cal_pid",
+          "component": "pid_ti",
+          "x": 315,
+          "y": 335,
+          "w": 100,
+          "h": 32
+        }
+      ],
+      "writeFromHmi": false
+    },
+    {
+      "fc": "4F",
+      "meaning": "pid_td",
+      "bindings": [
+        {
+          "page": "cal_pid",
+          "component": "pid_td",
+          "x": 545,
+          "y": 335,
+          "w": 100,
+          "h": 32
+        }
+      ],
+      "writeFromHmi": false
+    },
+    {
+      "fc": "01",
+      "meaning": "Barcode slot 1",
+      "bindings": [
+        {
+          "page": "barcode",
+          "component": "bag0",
+          "x": 62,
+          "y": 199,
+          "w": 290,
+          "h": 24
+        },
+        {
+          "page": "detail_a",
+          "component": "bag0",
+          "x": 119,
+          "y": 160,
+          "w": 610,
+          "h": 26
+        }
+      ]
+    },
+    {
+      "fc": "02",
+      "meaning": "Barcode slot 2",
+      "bindings": [
+        {
+          "page": "barcode",
+          "component": "bag1",
+          "x": 62,
+          "y": 228,
+          "w": 290,
+          "h": 24
+        },
+        {
+          "page": "detail_a",
+          "component": "bag1",
+          "x": 119,
+          "y": 193,
+          "w": 610,
+          "h": 26
+        }
+      ]
+    },
+    {
+      "fc": "03",
+      "meaning": "Barcode slot 3",
+      "bindings": [
+        {
+          "page": "barcode",
+          "component": "bag2",
+          "x": 62,
+          "y": 257,
+          "w": 290,
+          "h": 24
+        },
+        {
+          "page": "detail_a",
+          "component": "bag2",
+          "x": 119,
+          "y": 226,
+          "w": 610,
+          "h": 26
+        }
+      ]
+    },
+    {
+      "fc": "04",
+      "meaning": "Barcode slot 4",
+      "bindings": [
+        {
+          "page": "barcode",
+          "component": "bag3",
+          "x": 62,
+          "y": 286,
+          "w": 290,
+          "h": 24
+        },
+        {
+          "page": "detail_a",
+          "component": "bag3",
+          "x": 119,
+          "y": 259,
+          "w": 610,
+          "h": 26
+        }
+      ]
+    },
+    {
+      "fc": "05",
+      "meaning": "Barcode slot 5",
+      "bindings": [
+        {
+          "page": "barcode",
+          "component": "bag4",
+          "x": 62,
+          "y": 315,
+          "w": 290,
+          "h": 24
+        },
+        {
+          "page": "detail_a",
+          "component": "bag4",
+          "x": 119,
+          "y": 292,
+          "w": 610,
+          "h": 26
+        }
+      ]
+    },
+    {
+      "fc": "06",
+      "meaning": "Barcode slot 6",
+      "bindings": [
+        {
+          "page": "barcode",
+          "component": "bag5",
+          "x": 62,
+          "y": 344,
+          "w": 290,
+          "h": 24
+        },
+        {
+          "page": "detail_a",
+          "component": "bag5",
+          "x": 119,
+          "y": 325,
+          "w": 610,
+          "h": 26
+        }
+      ]
+    },
+    {
+      "fc": "07",
+      "meaning": "Barcode slot 7",
+      "bindings": [
+        {
+          "page": "barcode",
+          "component": "bag6",
+          "x": 62,
+          "y": 373,
+          "w": 290,
+          "h": 24
+        },
+        {
+          "page": "detail_a",
+          "component": "bag6",
+          "x": 119,
+          "y": 358,
+          "w": 610,
+          "h": 26
+        }
+      ]
+    },
+    {
+      "fc": "08",
+      "meaning": "Barcode slot 8",
+      "bindings": [
+        {
+          "page": "barcode",
+          "component": "bag7",
+          "x": 62,
+          "y": 402,
+          "w": 290,
+          "h": 24
+        },
+        {
+          "page": "detail_a",
+          "component": "bag7",
+          "x": 119,
+          "y": 391,
+          "w": 610,
+          "h": 26
+        }
+      ]
+    },
+    {
+      "fc": "09",
+      "meaning": "Barcode slot 9",
+      "bindings": [
+        {
+          "page": "barcode",
+          "component": "bag8",
+          "x": 447,
+          "y": 199,
+          "w": 290,
+          "h": 24
+        },
+        {
+          "page": "detail_b",
+          "component": "bag0",
+          "x": 119,
+          "y": 160,
+          "w": 610,
+          "h": 26
+        }
+      ]
+    },
+    {
+      "fc": "0A",
+      "meaning": "Barcode slot 10",
+      "bindings": [
+        {
+          "page": "barcode",
+          "component": "bag9",
+          "x": 447,
+          "y": 228,
+          "w": 290,
+          "h": 24
+        },
+        {
+          "page": "detail_b",
+          "component": "bag1",
+          "x": 119,
+          "y": 193,
+          "w": 610,
+          "h": 26
+        }
+      ]
+    },
+    {
+      "fc": "0B",
+      "meaning": "Barcode slot 11",
+      "bindings": [
+        {
+          "page": "barcode",
+          "component": "bag10",
+          "x": 447,
+          "y": 257,
+          "w": 290,
+          "h": 24
+        },
+        {
+          "page": "detail_b",
+          "component": "bag2",
+          "x": 119,
+          "y": 226,
+          "w": 610,
+          "h": 26
+        }
+      ]
+    },
+    {
+      "fc": "0C",
+      "meaning": "Barcode slot 12",
+      "bindings": [
+        {
+          "page": "barcode",
+          "component": "bag11",
+          "x": 447,
+          "y": 286,
+          "w": 290,
+          "h": 24
+        },
+        {
+          "page": "detail_b",
+          "component": "bag3",
+          "x": 119,
+          "y": 259,
+          "w": 610,
+          "h": 26
+        }
+      ]
+    },
+    {
+      "fc": "0D",
+      "meaning": "Barcode slot 13",
+      "bindings": [
+        {
+          "page": "barcode",
+          "component": "bag12",
+          "x": 447,
+          "y": 315,
+          "w": 290,
+          "h": 24
+        },
+        {
+          "page": "detail_b",
+          "component": "bag4",
+          "x": 119,
+          "y": 292,
+          "w": 610,
+          "h": 26
+        }
+      ]
+    },
+    {
+      "fc": "0E",
+      "meaning": "Barcode slot 14",
+      "bindings": [
+        {
+          "page": "barcode",
+          "component": "bag13",
+          "x": 447,
+          "y": 344,
+          "w": 290,
+          "h": 24
+        },
+        {
+          "page": "detail_b",
+          "component": "bag5",
+          "x": 119,
+          "y": 325,
+          "w": 610,
+          "h": 26
+        }
+      ]
+    },
+    {
+      "fc": "0F",
+      "meaning": "Barcode slot 15",
+      "bindings": [
+        {
+          "page": "barcode",
+          "component": "bag14",
+          "x": 447,
+          "y": 373,
+          "w": 290,
+          "h": 24
+        },
+        {
+          "page": "detail_b",
+          "component": "bag6",
+          "x": 119,
+          "y": 358,
+          "w": 610,
+          "h": 26
+        }
+      ]
+    },
+    {
+      "fc": "10",
+      "meaning": "Barcode slot 16",
+      "bindings": [
+        {
+          "page": "barcode",
+          "component": "bag15",
+          "x": 447,
+          "y": 402,
+          "w": 290,
+          "h": 24
+        },
+        {
+          "page": "detail_b",
+          "component": "bag7",
+          "x": 119,
+          "y": 391,
+          "w": 610,
+          "h": 26
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "date": "2026-11-18",
+  "target": "may_ra_dong_ui_protocol7.HMI",
+  "pages": 22,
+  "builderCrcValid": true,
+  "rawHmiBytes": 30116544,
+  "compile": {
+    "errors": 0,
+    "warnings": 0,
+    "firmwareBytes": 6937412,
+    "log": "../protocol7-editor.log"
+  },
+  "spec": {
+    "section": 7,
+    "path": "C:/Users/Noplayer/Downloads/Đặc tả Tổng hợp Giao thức Hệ thống Máy Rã Đông (LPC1758_1768 - ESP32-S3 - Nextion HMI).md",
+    "sha256": "85ed280b5ee090532bf5df2d64d94598c9bc80b1029a9b4142e687c6b22efc70"
+  },
+  "verification": {
+    "nodeTests": 84,
+    "domScenarios": 12,
+    "hostBridge": true,
+    "actualTemperatureAndSafetyFunctions": true,
+    "uartFirmware": "build-only; not uploaded/executed",
+    "nodeLog": "../protocol7-tests.log",
+    "domLog": "../protocol7-dom.json"
+  },
+  "mapping": {
+    "zoneA": "14",
+    "zoneB": "15",
+    "target": "40",
+    "disinfection": "41",
+    "tankSafety": "43",
+    "warming": "0005",
+    "ready": "0000",
+    "snapshotSlots": 46,
+    "snapshotMs": 920
+  },
+  "esp32ModifiedByThisTurn": false,
+  "hardwareFlashed": false,
+  "lpcFirmware": {
+    "file": "lpc_protocol7.bin",
+    "bytes": 51904,
+    "sha256": "fe0a4495663051fb1c239a457819b3307748ff7660129a7c8edee6dcf7c4853d",
+    "ram": 2668,
+    "flash": 21648,
+    "productionBuild": "SUCCESS",
+    "log": "../protocol7-lpc-build.log"
+  },
+  "rtcWriteHandlers": 2
+}

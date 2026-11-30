@@ -1,0 +1,25 @@
+{
+  "date": "2026-11-17",
+  "target": "hmi-export/build/may_ra_dong_ui_warming_running.HMI",
+  "pages": 21,
+  "primaryScreens": [
+    "Warming",
+    "Running"
+  ],
+  "compile": {
+    "errors": 0,
+    "warnings": 0,
+    "firmwareBytes": 6797708,
+    "log": "hmi-export/warming-running-editor.log"
+  },
+  "verification": {
+    "nodeTests": 70,
+    "domScenarios": 9,
+    "runtimeErrors": 0,
+    "resourceErrors": 0,
+    "rtcSaveHandlers": 2
+  },
+  "browserVisualQA": "Not run: Edge launch rejected by automatic approval review (blocked by policy; no further reason).",
+  "nativeRendering": "Three main backgrounds/metadata from code-native GDI renderer; helper backgrounds retained.",
+  "hardwareFlashed": false
+}

@@ -1,0 +1,20 @@
+{
+  "passed": 12,
+  "checks": [
+    "Header contains only process status, clock and Wi-Fi; duplicate and bottom strips are absent",
+    "Internet and basic Settings retain their parent navigation",
+    "Peripheral sockets independently become USB flash or barcode readers in the content panel",
+    "Date/time edits still save and return to Settings",
+    "Operating edits send only on Save, keep confirmed values, and require matching LPC readback",
+    "Operating invalid values and missing readback never report a successful save",
+    "W12 temperature controls tank fill at each boundary without creating errors",
+    "W31 Warming is yellow; only Standby/Ready unlocks Start and later states relock it",
+    "Missing or stale temperature uses neutral fill without inferring warming completion",
+    "Run inspection preserves independent zones and guarded launch controls",
+    "LPC status refreshes setup and barcode launch buttons without losing the duration draft",
+    "Section 7 W14/W15 independently drive zones and expire without falling back to W12"
+  ],
+  "runtimeErrors": [],
+  "resourceErrors": [],
+  "method": "jsdom DOM integration; no visual/layout validation"
+}

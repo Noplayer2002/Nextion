@@ -1,0 +1,36 @@
+Processing lpc1768 (platform: nxplpc; board: lpc1768)
+--------------------------------------------------------------------------------
+Verbose mode can be enabled via `-v, --verbose` option
+CONFIGURATION: https://docs.platformio.org/page/boards/nxplpc/lpc1768.html
+PLATFORM: NXP LPC (11.0.0) > NXP mbed LPC1768
+HARDWARE: LPC1768 96MHz, 64KB RAM, 512KB Flash
+DEBUG: Current (custom) On-board (cmsis-dap) External (blackmagic, jlink)
+PACKAGES: 
+ - toolchain-gccarmnoneeabi @ 1.120301.0 (12.3.1)
+LDF: Library Dependency Finder -> https://bit.ly/configure-pio-ldf
+LDF Modes: Finder ~ chain, Compatibility ~ soft
+Found 3 compatible libraries
+Scanning dependencies...
+No dependencies
+Building in release mode
+Compiling .pio\build\lpc1768\src\ds18b20.o
+Compiling .pio\build\lpc1768\src\eeprom_24c256.o
+Compiling .pio\build\lpc1768\src\heater.o
+Compiling .pio\build\lpc1768\src\hmi_bridge.o
+Compiling .pio\build\lpc1768\src\hmi_command.o
+Compiling .pio\build\lpc1768\src\main.o
+Compiling .pio\build\lpc1768\src\max31865.o
+Compiling .pio\build\lpc1768\src\pid_controller.o
+Compiling .pio\build\lpc1768\src\protocol_frame.o
+Compiling .pio\build\lpc1768\src\protocol_lpc.o
+Compiling .pio\build\lpc1768\src\retarget.o
+Compiling .pio\build\lpc1768\src\startup_LPC17xx.o
+Compiling .pio\build\lpc1768\src\system_LPC17xx.o
+Linking .pio\build\lpc1768\firmware.elf
+Checking size .pio\build\lpc1768\firmware.elf
+Advanced Memory Usage is available via "PlatformIO Home > Project Inspect"
+RAM:   [          ]   4.1% (used 2668 bytes from 65536 bytes)
+Flash: [          ]   4.1% (used 21648 bytes from 524288 bytes)
+Building .pio\build\lpc1768\firmware.bin
+Adding checksum to .pio\build\lpc1768\firmware.bin
+========================= [SUCCESS] Took 3.61 seconds =========================

@@ -1,0 +1,2099 @@
+'use strict';
+/**
+ * Nextion HMI Builder for May Ra Dong v2 — 17 Pages (Radiometer Style + Service Mode)
+ * Target: NX8048P050_011 (800x480 Intelligent)
+ *
+ * Pages:
+ *   0:  home      (2-Batch Top Zone A / Bottom Zone B + Center Bath/Setpoint Pillar)
+ *   1:  menu      (System Menu 2x2: Network, Date & Time, Calibration, Service)
+ *   2:  network   (Wi-Fi W1A/W1B, TCP Server W1C/W1D, Cloud W20)
+ *   3:  datetime  (Live RTC display + tap to edit Time/Date)
+ *   4:  cal_oper  (Calibration Tab 1: Operating W40..W44 two-way edit)
+ *   5:  cal_sens  (Calibration Tab 2: Sensors 1-4 W45..W4C read-only)
+ *   6:  cal_pid   (Calibration Tab 3: PID W4D..W4F read-only)
+ *   7:  barcode   (16-Slot Barcode List: Zone A 01-08 / Zone B 09-16)
+ *   8:  cal_edit  (Numeric keypad editor for W40..W44 + 3s readback confirm)
+ *   9:  rtc_time  (RTC Time editor: Hour / Minute / Second -> explicit Save)
+ *   10: rtc_date  (RTC Date editor: Year / Month / Day + leap year -> explicit Save)
+ *   11: rtc_key   (Numeric keypad for RTC Time / Date fields)
+ *   12: info      (System Information via Home 'i')
+ *   13: history   (Data Logs / Run History via Header Data logs)
+ *   14: svc_out   (Service Mode Tab 1: Outputs & Heater PWM W50/W60..W62)
+ *   15: svc_sens  (Service Mode Tab 2: Sensors & Analog W51..W58/W63)
+ *   16: svc_bus   (Service Mode Tab 3: Bus, IRQ & UART W59..W5C/W64..W66)
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+
+const v2Root = path.resolve(__dirname, '../..');
+const nextionRoot = path.resolve(v2Root, '..');
+const toolsRef = path.join(nextionRoot, 'may-ra-dong-ui/hmi-export/tools');
+const fontsRef = path.join(nextionRoot, 'may-ra-dong-ui/hmi-export/fonts');
+
+const proto = require(path.join(nextionRoot, 'may-ra-dong-ui/nextion-html/protocol.js'));
+const crc = require(path.join(toolsRef, 'hmi-crc.cjs'));
+const hmiImages = require(path.join(toolsRef, 'hmi-images.cjs'));
+const {
+  source, entries, blob, apply, event,
+  pageRoot, picture, hotspot, text, timer, variable, buildClock, page
+} = require(path.join(toolsRef, 'hmi-core.cjs'));
+
+const H = n => `home.${n}.val`;
+const HT = n => `home.${n}.txt`;
+const block = (cond, yes, no) => [`if(${cond})`, '{', ...yes, ...(no ? ['}else', '{', ...no, '}'] : ['}'])];
+
+// RGB565 colors
+const COL_DARK = 2245;     // #0C192B
+const COL_SUB = 10829;     // #2F496C
+const COL_WHITE = 65535;   // #FFFFFF
+const COL_BLUE = 2810;     // #0B5ED7
+const COL_GREEN = 7210;    // #198754
+const COL_YELLOW = 45889;  // #B4690E
+const COL_RED = 51525;     // #C92A2A
+const COL_MUTED = 35959;   // Muted grey for locked Start button
+const COL_WELL_OFF = 54939; // #D2DFEE inactive service output toggle
+const COL_PRESS_EDGE = 4359;    // #10233B sunken outer edge
+const COL_PRESS_CAVITY = 10829; // #2F496C sunken top/left inset shadow
+const COL_PRESS_RING = 19249;   // #48648B inner circle ring shadow
+const COL_PRESS_RIM = 59262;    // #E5EEF6 lower/right bevel catchlight
+
+// Font IDs in manifest (after 0.zi, 3.zi, 4.zi): 5->SegoeUI18.. Wait: build order maps IDs 3..8!
+// Wait: existing manifest order: 0.zi(0), 3.zi(1), 4.zi(2), 5.zi(3=18px), 6.zi(4=24px), 7.zi(5=32px), 8.zi(6=72px), 9.zi(7=88px), 10.zi(8=48px)
+const FONT_18 = 3, FONT_24 = 4, FONT_32 = 5, FONT_48 = 8;
+
+function number(name, value = 0, global = false) {
+  return apply(variable(name), { sta: 0, val: value, vscope: global ? 1 : 0 });
+}
+
+function strVar(name, initial = '', maxLen = 48, global = false) {
+  return apply(variable(name), { sta: 1, txt: initial, txt_maxl: maxLen, vscope: global ? 1 : 0 });
+}
+
+function formatTimerLines(globalVarName, textName) {
+  return [
+    `nMin.val=${H(globalVarName)}/60`,
+    `nSec.val=${H(globalVarName)}%60`,
+    `${textName}.txt=""`,
+    `if(nMin.val<10)`, `{`, `${textName}.txt+="0"`, `}`,
+    `cov nMin.val,tmpTime.txt,0`,
+    `${textName}.txt+=tmpTime.txt`,
+    `${textName}.txt+=":"`,
+    `if(nSec.val<10)`, `{`, `${textName}.txt+="0"`, `}`,
+    `cov nSec.val,tmpTime.txt,0`,
+    `${textName}.txt+=tmpTime.txt`
+  ];
+}
+
+function formatTenthsLines(valExpr, textName, prefix = '', suffix = '') {
+  return [
+    `${textName}.txt="${prefix}"`,
+    `nTmp.val=${valExpr}`,
+    `if(nTmp.val<0)`, `{`, `${textName}.txt+="-"`, `nTmp.val=0-nTmp.val`, `}`,
+    `nMin.val=nTmp.val/10`,
+    `cov nMin.val,tmpTime.txt,0`,
+    `${textName}.txt+=tmpTime.txt`,
+    `${textName}.txt+="."`,
+    `nSec.val=nTmp.val%10`,
+    `cov nSec.val,tmpTime.txt,0`,
+    `${textName}.txt+=tmpTime.txt`,
+    ...(suffix ? [`${textName}.txt+="${suffix}"`] : [])
+  ];
+}
+
+function applyTempColorLines(globalValName, targetText) {
+  return [
+    `${targetText}.pco=${COL_BLUE}`,
+    `if(${H(globalValName)}>=350&&${H(globalValName)}<370)`, `{`, `${targetText}.pco=${COL_GREEN}`, `}`,
+    `if(${H(globalValName)}>=370&&${H(globalValName)}<=400)`, `{`, `${targetText}.pco=${COL_YELLOW}`, `}`,
+    `if(${H(globalValName)}>400)`, `{`, `${targetText}.pco=${COL_RED}`, `}`
+  ];
+}
+
+// Header icon sprite base picture IDs (placed right after 17 screen PNGs at picId 4..20)
+const WIFI_BASE = 21; // 21..24: wifi_0..3
+const USB_BASE = 25;  // 25..28: usb_unknown, usb_0, usb_1, usb_2
+const WL_BASE = 29;   // 29: unknown; 30..33 neutral; 34..37 blue; 38..41 green; 42..45 yellow; 46..49 red
+const START_UP_PIC = 50;
+const START_DOWN_PIC = 51;
+
+const txFixed = (fc, pay) => [
+  `${HT('cfgTx')}="${proto.encode(fc, pay).slice(0, -2)}"`,
+  `prints ${HT('cfgTx')},0`,
+  `printh 0D 0A`
+];
+
+function pressHotspot(picId, name, x, y, w, h, lines, mode = 'rect') {
+  const isSimpleJump = lines.length === 1 && /^page\s+\d+$/.test(lines[0].trim());
+  const upLines = isSimpleJump ? lines : [`picq ${x},${y},${w},${h},${picId}`, ...lines];
+  const c = hotspot(name, x, y, w, h, upLines);
+  let downLines;
+  if (mode === 'circle') {
+    const cx = Math.round(x + w / 2);
+    const cy = Math.round(y + h / 2);
+    const r = Math.floor(Math.min(w, h) / 2);
+    const m = Math.round(w * 0.16);
+    downLines = [
+      `xpic ${x + m + 1},${y + m + 1},${w - 2 * m - 1},${h - 2 * m - 1},${x + m - 1},${y + m - 1},${picId}`,
+      `cir ${cx},${cy},${r - 1},${COL_PRESS_EDGE}`,
+      `cir ${cx},${cy},${r - 2},${COL_PRESS_CAVITY}`,
+      `cir ${cx},${cy},${r - 3},${COL_PRESS_RING}`
+    ];
+  } else if (mode === 'frame') {
+    downLines = [
+      `fill ${x},${y},${w},3,${COL_PRESS_CAVITY}`,
+      `fill ${x},${y},3,${h},${COL_PRESS_CAVITY}`,
+      `line ${x + 1},${y + h - 1},${x + w - 1},${y + h - 1},${COL_PRESS_RIM}`,
+      `line ${x + w - 1},${y + 1},${x + w - 1},${y + h - 1},${COL_PRESS_RIM}`,
+      `draw ${x},${y},${x + w - 1},${y + h - 1},${COL_PRESS_EDGE}`
+    ];
+  } else {
+    downLines = [
+      `fill ${x},${y},${w},3,${COL_PRESS_CAVITY}`,
+      `fill ${x},${y},3,${h},${COL_PRESS_CAVITY}`,
+      `xpic ${x + 3},${y + 3},${w - 4},${h - 4},${x + 1},${y + 1},${picId}`,
+      `line ${x + 1},${y + h - 1},${x + w - 1},${y + h - 1},${COL_PRESS_RIM}`,
+      `line ${x + w - 1},${y + 1},${x + w - 1},${y + h - 1},${COL_PRESS_RIM}`,
+      `draw ${x},${y},${x + w - 1},${y + h - 1},${COL_PRESS_EDGE}`
+    ];
+  }
+  event(c, 'codesdown', downLines);
+  return c;
+}
+
+function renderHeaderLines() {
+  return [
+    `stDev.txt="Error"`,
+    `if(${H('gState')}==0||${H('gState')}==4)`, `{`, `stDev.txt="Ready"`, `}`,
+    `if(${H('gState')}==1)`, `{`, `stDev.txt="Initializing"`, `}`,
+    `if(${H('gState')}==2)`, `{`, `stDev.txt="Running"`, `}`,
+    `if(${H('gState')}==5)`, `{`, `stDev.txt="Warming"`, `}`,
+    // Wi-Fi sprite & footer Cloud label (W20 persisted once received -> Waiting when unseen)
+    `wifi.pic=${WIFI_BASE}`,
+    `fNet.txt="Cloud: Waiting"`,
+    `if(${H('seenNet')}==1)`, `{`,
+    `if(${H('netCloud')}==0)`, `{`, `fNet.txt="Cloud: Offline"`, `}`,
+    `if(${H('netCloud')}==1)`, `{`, `wifi.pic=${WIFI_BASE + 1}`, `fNet.txt="Cloud: Wi-Fi"`, `}`,
+    `if(${H('netCloud')}==2)`, `{`, `wifi.pic=${WIFI_BASE + 2}`, `fNet.txt="Cloud: Error"`, `}`,
+    `if(${H('netCloud')}==3)`, `{`, `wifi.pic=${WIFI_BASE + 3}`, `fNet.txt="Cloud: Online"`, `}`,
+    `}`,
+    // USB 1 & USB 2 sprites (W30 persisted once received)
+    `usba.pic=${USB_BASE}`,
+    `usbb.pic=${USB_BASE}`,
+    `if(${H('seenUsb')}==1)`, `{`,
+    ...[0, 1, 2].flatMap(v => [`if(${H('usbNat')}==${v})`, `{`, `usba.pic=${USB_BASE + 1 + v}`, `}`]),
+    ...[0, 1, 2].flatMap(v => [`if(${H('usbCh376')}==${v})`, `{`, `usbb.pic=${USB_BASE + 1 + v}`, `}`]),
+    `}`,
+    // Water Level beaker sprite (W1E + W12 4-band temp color, persisted once received)
+    `wl.pic=${WL_BASE}`,
+    `if(${H('waterLevel')}>=0)`, `{`,
+    ...[0, 1, 2, 3].flatMap(v => [`if(${H('waterLevel')}==${v})`, `{`, `wl.pic=${WL_BASE + 1 + v}`, `}`]),
+    `if(${H('seenWater')}==1)`, `{`,
+    ...[
+      [`${H('tempWater')}<350`, WL_BASE + 5],
+      [`${H('tempWater')}>=350&&${H('tempWater')}<370`, WL_BASE + 9],
+      [`${H('tempWater')}>=370&&${H('tempWater')}<=400`, WL_BASE + 13],
+      [`${H('tempWater')}>400`, WL_BASE + 17]
+    ].flatMap(([cond, bandBase]) => [
+      `if(${cond})`, `{`,
+      ...[0, 1, 2, 3].flatMap(v => [`if(${H('waterLevel')}==${v})`, `{`, `wl.pic=${bandBase + v}`, `}`]),
+      `}`
+    ]),
+    `}`,
+    `}`
+  ];
+}
+
+function bagCountLines(startIdx, outText, suffix) {
+  const lines = [`nTmp.val=0`];
+  for (let i = startIdx; i < startIdx + 8; i++) {
+    lines.push(
+      `strlen ${HT('bc' + i)},nMin.val`,
+      `if(nMin.val>0)`, `{`, `nTmp.val++`, `}`
+    );
+  }
+  lines.push(
+    `cov nTmp.val,tmpTime.txt,0`,
+    `${outText}.txt=tmpTime.txt`,
+    `${outText}.txt+="${suffix}"`
+  );
+  return lines;
+}
+
+function renderHomeDisplaysLines() {
+  return [
+    ...renderHeaderLines(),
+    ...formatTimerLines('gZoneA', 'tmA'),
+    ...formatTimerLines('gZoneB', 'tmB'),
+    ...bagCountLines(0, 'bagsA', ' / 8 bags'),
+    ...bagCountLines(8, 'bagsB', ' / 8 bags'),
+    // 1. Center Bath Temp (W12 — strictly read-only)
+    `tempMain.txt="--"`,
+    `tempMain.pco=${COL_DARK}`,
+    `if(${H('seenWater')}==1)`, `{`,
+    ...formatTenthsLines(H('tempWater'), 'tempMain'),
+    ...applyTempColorLines('tempWater', 'tempMain'),
+    `}`,
+    // 2. Center Setpoint (W40 — dedicated editable well)
+    `if(${H('gEditing')}==1)`, `{`,
+    ...formatTenthsLines(H('gTarget'), 'spVal'),
+    `spVal.pco=${COL_BLUE}`,
+    `}else`, `{`,
+    `spVal.txt="--"`,
+    `spVal.pco=${COL_DARK}`,
+    `if(${H('cfgKnown0')}==1)`, `{`,
+    ...formatTenthsLines(H('cfgRaw0'), 'spVal'),
+    `}`,
+    `}`,
+    // 3. Zone A Temp (W14) — Top Batch, NO fallback to W12
+    `tempZoneA.txt="--"`,
+    `tempZoneA.pco=${COL_DARK}`,
+    `ageZoneA.txt="Waiting"`,
+    `if(${H('seenZoneA')}==1)`, `{`,
+    ...formatTenthsLines(H('tempZoneAVal'), 'tempZoneA'),
+    ...applyTempColorLines('tempZoneAVal', 'tempZoneA'),
+    `ageZoneA.txt="Live (W14)"`,
+    `}`,
+    // 4. Zone B Temp (W15) — Bottom Batch, NO fallback to W12
+    `tempZoneB.txt="--"`,
+    `tempZoneB.pco=${COL_DARK}`,
+    `ageZoneB.txt="Waiting"`,
+    `if(${H('seenZoneB')}==1)`, `{`,
+    ...formatTenthsLines(H('tempZoneBVal'), 'tempZoneB'),
+    ...applyTempColorLines('tempZoneBVal', 'tempZoneB'),
+    `ageZoneB.txt="Live (W15)"`,
+    `}`,
+    // 5. Save notice
+    `saveNotice.txt="W40 Ready"`,
+    `if(${H('gEditing')}==1)`, `{`, `saveNotice.txt="Tap Save"`, `}`,
+    `if(${H('cfgPending')}==1)`, `{`, `saveNotice.txt="Waiting LPC..."`, `}`,
+    `if(${H('cfgResult')}==1)`, `{`, `saveNotice.txt="Confirmed"`, `}`,
+    `if(${H('cfgResult')}==2)`, `{`, `saveNotice.txt="No confirm"`, `}`,
+    `if(${H('cfgResult')}==3)`, `{`, `saveNotice.txt="Out of range"`, `}`,
+    `if(${H('cfgResult')}==4)`, `{`, `saveNotice.txt="Adjust SP first"`, `}`,
+    // 6. Central Start / Stop / Done button (unlocks ONLY when W31 == 0000 per Section 5.1)
+    `if(${H('gRun')}==1)`, `{`,
+    `tsw btnStart,1`,
+    `btnStart.txt="Stop"`, `btnStart.pco=${COL_RED}`,
+    `startHint.txt="Running..."`, `startHint.pco=${COL_RED}`,
+    `}else`, `{`,
+    `if(${H('gRun')}==2)`, `{`,
+    `tsw btnStart,1`,
+    `btnStart.txt="Done"`, `btnStart.pco=${COL_BLUE}`,
+    `startHint.txt="Tap Done (W18)"`, `startHint.pco=${COL_BLUE}`,
+    `}else`, `{`,
+    `if(${H('gState')}==0)`, `{`,
+    `tsw btnStart,1`,
+    `btnStart.txt="Start"`, `btnStart.pco=${COL_GREEN}`,
+    `startHint.txt="Ready to start"`, `startHint.pco=${COL_GREEN}`,
+    `}else`, `{`,
+    `tsw btnStart,0`,
+    `btnStart.txt="Start"`, `btnStart.pco=${COL_MUTED}`,
+    `startHint.txt="Locked (Wait)"`, `startHint.pco=${COL_SUB}`,
+    `if(${H('gState')}==5)`, `{`, `startHint.txt="Locked (Warm)"`, `}`,
+    `if(${H('gState')}==3)`, `{`, `startHint.txt="Locked (Err)"`, `}`,
+    `}`,
+    `}`,
+    `}`
+  ];
+}
+
+function buildBatchTimestampTxLines(fcHex, fcDec) {
+  const hexMap = (src) => [
+    `nSec.val=${src}`,
+    ...Array.from({ length: 16 }, (_, i) => [
+      `if(nSec.val==${i})`, `{`, `${HT('cfgTx')}+="${i.toString(16).toUpperCase()}"`, `}`
+    ]).flat()
+  ];
+  return [
+    `${HT('cfgTx')}=":W${fcHex}0E"`,
+    `if(rtc0<1000)`, `{`, `${HT('cfgTx')}+="0"`, `}`,
+    `if(rtc0<100)`, `{`, `${HT('cfgTx')}+="0"`, `}`,
+    `if(rtc0<10)`, `{`, `${HT('cfgTx')}+="0"`, `}`,
+    `cov rtc0,tmpTime.txt,0`,
+    `${HT('cfgTx')}+=tmpTime.txt`,
+    ...['rtc1', 'rtc2', 'rtc3', 'rtc4', 'rtc5'].flatMap(attr => [
+      `if(${attr}<10)`, `{`, `${HT('cfgTx')}+="0"`, `}`,
+      `cov ${attr},tmpTime.txt,0`,
+      `${HT('cfgTx')}+=tmpTime.txt`
+    ]),
+    `nMin.val=${87 + fcDec + 14 + 14 * 48}`,
+    ...[1, 10, 100, 1000].flatMap(d => [
+      `nSec.val=rtc0/${d}`,
+      `nSec.val=nSec.val%10`,
+      `nMin.val+=nSec.val`
+    ]),
+    ...['rtc1', 'rtc2', 'rtc3', 'rtc4', 'rtc5'].flatMap(attr => [
+      `nSec.val=${attr}/10`,
+      `nSec.val=nSec.val%10`,
+      `nMin.val+=nSec.val`,
+      `nSec.val=${attr}%10`,
+      `nMin.val+=nSec.val`
+    ]),
+    `nMin.val=nMin.val%256`,
+    `nMin.val=256-nMin.val`,
+    `nMin.val=nMin.val%256`,
+    ...hexMap('nMin.val/16'),
+    ...hexMap('nMin.val%16'),
+    `prints ${HT('cfgTx')},0`,
+    `printh 0D 0A`
+  ];
+}
+
+function buildSaveCalibLines(isHomeW40 = false) {
+  const hexMap = (src) => [
+    `nSec.val=${src}`,
+    ...Array.from({ length: 16 }, (_, i) => [
+      `if(nSec.val==${i})`, `{`, `${HT('cfgTx')}+="${i.toString(16).toUpperCase()}"`, `}`
+    ]).flat()
+  ];
+  const encodeAndSend = [
+    `${H('cfgWant')}=nTmp.val`,
+    `${HT('cfgPay')}=""`,
+    `nMin.val=155`,
+    `nMin.val+=${H('cfgSel')}`,
+    `if(nTmp.val<0)`, `{`,
+    `${HT('cfgPay')}+="-"`,
+    `nTmp.val=0-nTmp.val`,
+    `nMin.val+=189`,
+    `if(nTmp.val<100)`, `{`, `${HT('cfgPay')}+="0"`, `}`,
+    `if(nTmp.val<10)`, `{`, `${HT('cfgPay')}+="0"`, `}`,
+    `}else`, `{`,
+    `nMin.val+=192`,
+    `if(nTmp.val<1000)`, `{`, `${HT('cfgPay')}+="0"`, `}`,
+    `if(nTmp.val<100)`, `{`, `${HT('cfgPay')}+="0"`, `}`,
+    `if(nTmp.val<10)`, `{`, `${HT('cfgPay')}+="0"`, `}`,
+    `}`,
+    `cov nTmp.val,tmpTime.txt,0`,
+    `${HT('cfgPay')}+=tmpTime.txt`,
+    `${HT('cfgTx')}=":W4"`,
+    `cov ${H('cfgSel')},tmpTime.txt,0`,
+    `${HT('cfgTx')}+=tmpTime.txt`,
+    `${HT('cfgTx')}+="04"`,
+    `${HT('cfgTx')}+=${HT('cfgPay')}`,
+    ...[1, 10, 100, 1000].flatMap(d => [
+      `nSec.val=nTmp.val/${d}`,
+      `nSec.val=nSec.val%10`,
+      `nMin.val+=nSec.val`
+    ]),
+    `nMin.val=nMin.val%256`,
+    `nMin.val=256-nMin.val`,
+    `nMin.val=nMin.val%256`,
+    ...hexMap('nMin.val/16'),
+    ...hexMap('nMin.val%16'),
+    `${H('cfgAge')}=0`,
+    `${H('cfgResult')}=0`,
+    `${H('cfgPending')}=1`,
+    `prints ${HT('cfgTx')},0`,
+    `printh 0D 0A`
+  ];
+
+  if (isHomeW40) {
+    return [
+      `if(${H('cfgPending')}==0)`, `{`,
+      `if(${H('gEditing')}==1)`, `{`,
+      `${H('cfgSel')}=0`,
+      `nTmp.val=${H('gTarget')}`,
+      `if(nTmp.val>=-999&&nTmp.val<=9999)`, `{`,
+      `${H('gEditing')}=0`,
+      ...encodeAndSend,
+      `}else`, `{`,
+      `${H('cfgResult')}=3`,
+      `}`,
+      `}else`, `{`,
+      `${H('cfgResult')}=4`,
+      `}`,
+      ...renderHomeDisplaysLines(),
+      `}`
+    ];
+  }
+
+  return [
+    `if(${H('cfgPending')}==0)`, `{`,
+    `if(${H('cfgDirty')}==1)`, `{`,
+    `nTmp.val=${H('cfgWhole')}*10`,
+    `nTmp.val+=${H('cfgFrac')}`,
+    `if(${H('cfgNeg')}==1)`, `{`, `nTmp.val=0-nTmp.val`, `}`,
+    `if(nTmp.val>=-999&&nTmp.val<=9999)`, `{`,
+    ...encodeAndSend,
+    `}else`, `{`,
+    `${H('cfgResult')}=3`,
+    `}`,
+    `}else`, `{`,
+    `${H('cfgResult')}=4`,
+    `}`,
+    `}`
+  ];
+}
+
+// ==================== UART PARSER (FULL TEST1 PROTOCOL) ====================
+function buildUartParserLines(pageRenderLines) {
+  const nibble = (src, out) => [
+    `${H('rxCh')}=${src}`,
+    `${H(out)}=-1`,
+    `if(${H('rxCh')}>=48&&${H('rxCh')}<=57)`, `{`, `${H(out)}=${H('rxCh')}-48`, `}`,
+    `if(${H('rxCh')}>=65&&${H('rxCh')}<=70)`, `{`, `${H(out)}=${H('rxCh')}-55`, `}`,
+    `if(${H('rxCh')}>=97&&${H('rxCh')}<=102)`, `{`, `${H(out)}=${H('rxCh')}-87`, `}`,
+    `if(${H(out)}<0)`, `{`, `${H('rxOk')}=0`, `}`
+  ];
+  const byteAt = (a, b, out) => [
+    ...nibble(`u[${a}]`, 'rxHi'),
+    ...nibble(`u[${b}]`, 'rxLo'),
+    `${H(out)}=${H('rxHi')}*16`,
+    `${H(out)}+=${H('rxLo')}`
+  ];
+  const parseSignedNumber = () => [
+    `${H('rxNum')}=0`, `${H('rxNeg')}=0`, `${H('rxStart')}=0`,
+    `if(${H('rxLen')}==0||${H('rxLen')}>11)`, `{`, `${H('rxOk')}=0`, `}`,
+    `if(u[6]==45)`, `{`, `${H('rxNeg')}=1`, `${H('rxStart')}=1`, `}`,
+    `if(${H('rxLen')}==11&&${H('rxNeg')}==0)`, `{`, `${H('rxOk')}=0`, `}`,
+    `if(${H('rxStart')}==${H('rxLen')})`, `{`, `${H('rxOk')}=0`, `}`,
+    `${H('rxI')}=${H('rxStart')}`,
+    `while(${H('rxI')}<${H('rxLen')}&&${H('rxOk')}==1)`, `{`,
+    `${H('rxPos')}=${H('rxI')}+6`,
+    `${H('rxDig')}=u[${H('rxPos')}]`,
+    `if(${H('rxDig')}>=48&&${H('rxDig')}<=57)`, `{`,
+    `${H('rxDig')}-=48`,
+    `if(${H('rxNum')}>214748364)`, `{`, `${H('rxOk')}=0`, `}`,
+    `if(${H('rxNum')}==214748364&&${H('rxDig')}>7)`, `{`, `${H('rxOk')}=0`, `}`,
+    `if(${H('rxOk')}==1)`, `{`,
+    `${H('rxNum')}=${H('rxNum')}*10`,
+    `${H('rxNum')}+=${H('rxDig')}`,
+    `}`,
+    `}else`, `{`, `${H('rxOk')}=0`, `}`,
+    `${H('rxI')}++`,
+    `}`,
+    `if(${H('rxNeg')}==1)`, `{`, `${H('rxNum')}=0-${H('rxNum')}`, `}`
+  ];
+
+  const parseIpLines = () => [
+    `${H('rxIpNum')}=0`, `${H('rxIpDig')}=0`, `${H('rxIpPart')}=0`, `${H('rxI')}=0`,
+    `if(${H('rxLen')}<7||${H('rxLen')}>15)`, `{`, `${H('rxOk')}=0`, `}`,
+    `while(${H('rxI')}<${H('rxLen')}&&${H('rxOk')}==1)`, `{`,
+    `${H('rxPos')}=${H('rxI')}+6`,
+    `${H('rxCh')}=u[${H('rxPos')}]`,
+    `if(${H('rxCh')}>=48&&${H('rxCh')}<=57)`, `{`,
+    `${H('rxDig')}=${H('rxCh')}-48`,
+    `${H('rxIpNum')}=${H('rxIpNum')}*10`,
+    `${H('rxIpNum')}+=${H('rxDig')}`,
+    `${H('rxIpDig')}++`,
+    `if(${H('rxIpNum')}>255||${H('rxIpDig')}>3)`, `{`, `${H('rxOk')}=0`, `}`,
+    `}else`, `{`,
+    `if(${H('rxCh')}==46)`, `{`,
+    `if(${H('rxIpDig')}>0&&${H('rxIpPart')}<3)`, `{`,
+    `${H('rxIpPart')}++`, `${H('rxIpDig')}=0`, `${H('rxIpNum')}=0`,
+    `}else`, `{`, `${H('rxOk')}=0`, `}`,
+    `}else`, `{`, `${H('rxOk')}=0`, `}`,
+    `}`,
+    `${H('rxI')}++`,
+    `}`,
+    `if(${H('rxIpPart')}!=3||${H('rxIpDig')}==0)`, `{`, `${H('rxOk')}=0`, `}`
+  ];
+
+  const formatRxNumTo = (targetTxt) => [
+    `${HT(targetTxt)}=""`,
+    `${H('rxWork')}=${H('rxNum')}`,
+    `if(${H('rxWork')}<0)`, `{`, `${HT(targetTxt)}="-"`, `${H('rxWork')}=0-${H('rxWork')}`, `}`,
+    `${H('rxPart')}=${H('rxWork')}/10`,
+    `cov ${H('rxPart')},${HT('rxNumStr')},0`,
+    `${HT(targetTxt)}+=${HT('rxNumStr')}`,
+    `${HT(targetTxt)}+="."`,
+    `${H('rxPart')}=${H('rxWork')}%10`,
+    `cov ${H('rxPart')},${HT('rxNumStr')},0`,
+    `${HT(targetTxt)}+=${HT('rxNumStr')}`
+  ];
+
+  const dispatch = [
+    `${HT('rxPay')}=""`,
+    `if(${H('rxLen')}>0)`, `{`, `ucopy ${HT('rxPay')},6,${H('rxLen')},0`, `}`,
+    `${H('rxKind')}=0`,
+    `if(${H('rxFc')}==17||${H('rxFc')}==18)`, `{`, `${H('rxKind')}=1`, `}`,
+    `if(${H('rxFc')}==20||${H('rxFc')}==21)`, `{`, `${H('rxKind')}=1`, `}`,
+    `if(${H('rxFc')}==29||${H('rxFc')}==51)`, `{`, `${H('rxKind')}=1`, `}`,
+    `if(${H('rxFc')}>=64&&${H('rxFc')}<=79)`, `{`, `${H('rxKind')}=1`, `}`,
+    `if(${H('rxKind')}==1)`, `{`, ...parseSignedNumber(), `}`,
+    // W11 (17): Board temp
+    `if(${H('rxFc')}==17&&${H('rxOk')}==1)`, `{`,
+    `${H('tempBoard')}=${H('rxNum')}`, `${H('seenBoard')}=1`, `}`,
+    // W12 (18): Main Water Bath temp
+    `if(${H('rxFc')}==18&&${H('rxOk')}==1)`, `{`,
+    `${H('tempWater')}=${H('rxNum')}`, `${H('seenWater')}=1`, `}`,
+    // W14 (20): Zone A temp
+    `if(${H('rxFc')}==20&&${H('rxOk')}==1)`, `{`,
+    `${H('tempZoneAVal')}=${H('rxNum')}`, `${H('seenZoneA')}=1`, `}`,
+    // W15 (21): Zone B temp
+    `if(${H('rxFc')}==21&&${H('rxOk')}==1)`, `{`,
+    `${H('tempZoneBVal')}=${H('rxNum')}`, `${H('seenZoneB')}=1`, `}`,
+    // W1A (26), W1B (27), W1C (28): IPv4 addresses
+    ...[[26, 'netLocal'], [27, 'netMask'], [28, 'netServer']].flatMap(([fc, target]) => [
+      `if(${H('rxFc')}==${fc})`, `{`,
+      ...parseIpLines(),
+      `if(${H('rxOk')}==1)`, `{`,
+      `${HT(target)}=""`,
+      `substr ${HT('rxPay')},${HT(target)},0,${H('rxLen')}`,
+      `}`,
+      `}`
+    ]),
+    // W1D (29): TCP Port 0..65535
+    `if(${H('rxFc')}==29&&${H('rxOk')}==1)`, `{`,
+    `if(${H('rxNeg')}==0&&${H('rxLen')}<=5)`, `{`,
+    `if(${H('rxNum')}>=0&&${H('rxNum')}<=65535)`, `{`,
+    `cov ${H('rxNum')},${HT('netPort')},0`,
+    `}`,
+    `}`,
+    `}`,
+    // W1E (30): Water Level 00..03
+    `if(${H('rxFc')}==30&&${H('rxLen')}==2)`, `{`,
+    `if(u[6]==48)`, `{`,
+    `if(u[7]>=48&&u[7]<=51)`, `{`,
+    `${H('waterLevel')}=u[7]-48`,
+    `}`,
+    `}`,
+    `}`,
+    // W20 (32): TCP (0..1) + Cloud (0..3)
+    `if(${H('rxFc')}==32&&${H('rxLen')}==2)`, `{`,
+    `if(u[6]>=48&&u[6]<=49)`, `{`,
+    `if(u[7]>=48&&u[7]<=51)`, `{`,
+    `${H('netTcp')}=u[6]-48`,
+    `${H('netCloud')}=u[7]-48`,
+    `${H('seenNet')}=1`,
+    `}`,
+    `}`,
+    `}`,
+    // W30 (48): USB native (0..2) + CH376 (0..2)
+    `if(${H('rxFc')}==48&&${H('rxLen')}==2)`, `{`,
+    `if(u[6]>=48&&u[6]<=50)`, `{`,
+    `if(u[7]>=48&&u[7]<=50)`, `{`,
+    `${H('usbNat')}=u[6]-48`,
+    `${H('usbCh376')}=u[7]-48`,
+    `${H('seenUsb')}=1`,
+    `}`,
+    `}`,
+    `}`,
+    // W33 (51): Sensor Mask 0..3
+    `if(${H('rxFc')}==51&&${H('rxLen')}==1)`, `{`,
+    `if(${H('rxOk')}==1)`, `{`,
+    `if(${H('rxNum')}>=0&&${H('rxNum')}<=3)`, `{`,
+    `${H('rxMask')}=${H('rxNum')}`,
+    `${H('seenMask')}=1`,
+    `}`,
+    `}`,
+    `}`,
+    // W31 (49) & W32 (50): FSM State & Error Code
+    `if(${H('rxFc')}==49||${H('rxFc')}==50)`, `{`,
+    `if(${H('rxLen')}==4)`, `{`,
+    `${H('rxNum')}=0`, `${H('rxI')}=0`,
+    `while(${H('rxI')}<4&&${H('rxOk')}==1)`, `{`,
+    `${H('rxPos')}=${H('rxI')}+6`,
+    ...nibble(`u[${H('rxPos')}]`, 'rxHi'),
+    `${H('rxNum')}=${H('rxNum')}*16`,
+    `${H('rxNum')}+=${H('rxHi')}`,
+    `${H('rxI')}++`,
+    `}`,
+    ...`if(${H('rxOk')}==1)
+    {
+    if(${H('rxFc')}==49&&${H('rxNum')}<=5)
+    {
+    if(${H('gState')}==2&&${H('rxNum')}!=2)
+    {
+    ${HT('hist4')}=${HT('hist3')}
+    ${HT('hist3')}=${HT('hist2')}
+    ${HT('hist2')}=${HT('hist1')}
+    ${HT('hist1')}=${HT('hist0')}
+    ${HT('hist0')}=""
+    if(rtc2<10)
+    {
+    ${HT('hist0')}+="0"
+    }
+    cov rtc2,tmpTime.txt,0
+    ${HT('hist0')}+=tmpTime.txt
+    ${HT('hist0')}+="/"
+    if(rtc1<10)
+    {
+    ${HT('hist0')}+="0"
+    }
+    cov rtc1,tmpTime.txt,0
+    ${HT('hist0')}+=tmpTime.txt
+    ${HT('hist0')}+=" "
+    if(rtc3<10)
+    {
+    ${HT('hist0')}+="0"
+    }
+    cov rtc3,tmpTime.txt,0
+    ${HT('hist0')}+=tmpTime.txt
+    ${HT('hist0')}+=":"
+    if(rtc4<10)
+    {
+    ${HT('hist0')}+="0"
+    }
+    cov rtc4,tmpTime.txt,0
+    ${HT('hist0')}+=tmpTime.txt
+    ${HT('hist0')}+="   Bath "
+    if(${H('seenWater')}==1)
+    {
+    ${HT('rxPay')}=""
+    nTmp.val=${H('tempWater')}
+    if(nTmp.val<0)
+    {
+    ${HT('rxPay')}+="-"
+    nTmp.val=0-nTmp.val
+    }
+    nMin.val=nTmp.val/10
+    cov nMin.val,tmpTime.txt,0
+    ${HT('rxPay')}+=tmpTime.txt
+    ${HT('rxPay')}+="."
+    nSec.val=nTmp.val%10
+    cov nSec.val,tmpTime.txt,0
+    ${HT('rxPay')}+=tmpTime.txt
+    ${HT('hist0')}+=${HT('rxPay')}
+    ${HT('hist0')}+=" C"
+    }else
+    {
+    ${HT('hist0')}+="--"
+    }
+    if(${H('rxNum')}==0||${H('rxNum')}==4)
+    {
+    ${HT('hist0')}+="   Completed"
+    ${H('gRun')}=2
+    ${H('gHadTimer')}=0
+    }else
+    {
+    ${HT('hist0')}+="   Stopped"
+    }
+    if(${H('histCnt')}<5)
+    {
+    ${H('histCnt')}++
+    }
+    }
+    if(${H('rxNum')}==2&&${H('gRun')}==0)
+    {
+    ${H('gRun')}=1
+    }
+    if(${H('rxNum')}==3&&${H('gRun')}==1)
+    {
+    ${H('gRun')}=0
+    ${H('gHadTimer')}=0
+    }
+    ${H('gState')}=${H('rxNum')}
+    }
+    if(${H('rxFc')}==50)
+    {
+    ${H('errCode')}=${H('rxNum')}
+    ${HT('errHex')}=""
+    ucopy ${HT('errHex')},6,4,0
+    }
+    }`.split('\n').map(l => l.trim()).filter(Boolean),
+    `}`,
+    `}`,
+    // W40..W4F (64..79): Calibration & Operating Parameters
+    ...Array.from({ length: 16 }, (_, i) => [
+      `if(${H('rxFc')}==${64 + i}&&${H('rxOk')}==1)`, `{`,
+      `if(${H('rxLen')}==4)`, `{`,
+      ...formatRxNumTo(`cfg${i}`),
+      ...(i < 5 ? [
+        `${H('cfgRaw' + i)}=${H('rxNum')}`,
+        `${H('cfgKnown' + i)}=1`,
+        ...(i === 0 ? [`if(${H('gEditing')}==0)`, `{`, `${H('gTarget')}=${H('rxNum')}`, `}`] : []),
+        `if(${H('cfgPending')}==1&&${H('cfgSel')}==${i})`, `{`,
+        `if(${H('cfgWant')}==${H('rxNum')})`, `{`,
+        `${H('cfgPending')}=0`,
+        `${H('cfgResult')}=1`,
+        `}`,
+        `}`
+      ] : []),
+      `}`,
+      `}`
+    ]).flat(),
+    // FC01..FC10 (1..16): 32-byte ASCII barcodes (right-padded with spaces; 32 spaces clears)
+    `if(${H('rxFc')}>=1&&${H('rxFc')}<=16)`, `{`,
+    `if(${H('rxLen')}==32)`, `{`,
+    `${H('rxEnd')}=32`, `${H('rxMore')}=1`,
+    `while(${H('rxEnd')}>0&&${H('rxMore')}==1)`, `{`,
+    `${H('rxPos')}=${H('rxEnd')}+5`,
+    `if(u[${H('rxPos')}]==32)`, `{`, `${H('rxEnd')}--`, `}else`, `{`, `${H('rxMore')}=0`, `}`,
+    `}`,
+    ...Array.from({ length: 16 }, (_, i) => [
+      `if(${H('rxFc')}==${i + 1})`, `{`,
+      `${HT('bc' + i)}=""`,
+      `if(${H('rxEnd')}>0)`, `{`, `substr ${HT('rxPay')},${HT('bc' + i)},0,${H('rxEnd')}`, `}`,
+      `}`
+    ]).flat(),
+    `}`,
+    `}`,
+    // W50 (80): Service outputs & mode packed bitmask (len == 15)
+    `if(${H('rxFc')}==80&&${H('rxLen')}==15)`, `{`,
+    ...[['svcP1', 6], ['svcP2', 7], ['svcP3', 8], ['svcP4', 9], ['svcP5', 10],
+        ['svcFan', 11], ['svcDrn', 12], ['svcLedG', 13], ['svcLedR', 14],
+        ['svcP130M', 19], ['svcP25A', 20]].flatMap(([g, idx]) => [
+      `if(u[${idx}]>=48&&u[${idx}]<=49)`, `{`,
+      `${H(g)}=u[${idx}]-48`,
+      `}`
+    ]),
+    `if(u[15]>=48&&u[15]<=50)`, `{`, `${H('svcHMode')}=u[15]-48`, `}`,
+    `if(u[16]>=48&&u[16]<=57)`, `{`,
+    `if(u[17]>=48&&u[17]<=57)`, `{`,
+    `if(u[18]>=48&&u[18]<=57)`, `{`,
+    `nMin.val=u[16]-48`,
+    `nMin.val=nMin.val*100`,
+    `nSec.val=u[17]-48`,
+    `nSec.val=nSec.val*10`,
+    `nMin.val+=nSec.val`,
+    `nSec.val=u[18]-48`,
+    `nMin.val+=nSec.val`,
+    `if(nMin.val<=100)`, `{`, `${H('svcHDuty')}=nMin.val`, `}`,
+    `}`,
+    `}`,
+    `}`,
+    `}`,
+    // W51..W5C (81..92): Service sensor & bus telemetry strings
+    ...[[81, 'svcPt0'], [82, 'svcPt1'], [83, 'svcPt2'], [84, 'svcPt3'],
+        [85, 'svcSpi'], [86, 'svcDs18'], [87, 'svcWl'], [88, 'svcP130'],
+        [89, 'svcEep'], [90, 'svcP25'], [91, 'svcU1'], [92, 'svcU2']].flatMap(([fc, target]) => [
+      `if(${H('rxFc')}==${fc})`, `{`,
+      `${HT(target)}=""`,
+      `if(${H('rxLen')}>0)`, `{`, `substr ${HT('rxPay')},${HT(target)},0,${H('rxLen')}`, `}`,
+      `}`
+    ]),
+    // W5D (93): Heater Dual timing [PPPPP][TTTTT] (len == 10, T in 20..60000 ms, Ton <= T)
+    `if(${H('rxFc')}==93&&${H('rxLen')}==10)`, `{`,
+    `nTmp.val=1`, `${H('rxI')}=0`,
+    `while(${H('rxI')}<10&&nTmp.val==1)`, `{`,
+    `${H('rxPos')}=${H('rxI')}+6`,
+    `if(u[${H('rxPos')}]<48||u[${H('rxPos')}]>57)`, `{`, `nTmp.val=0`, `}`,
+    `${H('rxI')}++`,
+    `}`,
+    `if(nTmp.val==1)`, `{`,
+    `nMin.val=0`, `${H('rxI')}=0`,
+    `while(${H('rxI')}<5)`, `{`,
+    `${H('rxPos')}=${H('rxI')}+6`,
+    `nMin.val=nMin.val*10`,
+    `nSec.val=u[${H('rxPos')}]-48`,
+    `nMin.val+=nSec.val`,
+    `${H('rxI')}++`,
+    `}`,
+    `if(nMin.val<20)`, `{`, `nMin.val=20`, `}`,
+    `if(nMin.val>60000)`, `{`, `nMin.val=60000`, `}`,
+    `${H('svcHPer')}=nMin.val`,
+    `nMin.val=0`, `${H('rxI')}=0`,
+    `while(${H('rxI')}<5)`, `{`,
+    `${H('rxPos')}=${H('rxI')}+11`,
+    `nMin.val=nMin.val*10`,
+    `nSec.val=u[${H('rxPos')}]-48`,
+    `nMin.val+=nSec.val`,
+    `${H('rxI')}++`,
+    `}`,
+    `if(nMin.val>${H('svcHPer')})`, `{`, `nMin.val=${H('svcHPer')}`, `}`,
+    `${H('svcHTon')}=nMin.val`,
+    `}`,
+    `}`
+  ];
+
+  return [
+    `${H('rxCount')}=0`, `${H('rxLoops')}=0`, `${H('rxPending')}=0`,
+    `while(usize>0&&${H('rxCount')}<8&&${H('rxLoops')}<64)`, `{`,
+    `${H('rxLoops')}++`,
+    `if(u[0]==58)`, `{`,
+    `if(usize>=6)`, `{`,
+    `if(u[1]==87)`, `{`,
+    `${H('rxOk')}=1`,
+    ...byteAt('2', '3', 'rxFc'),
+    ...byteAt('4', '5', 'rxLen'),
+    `if(${H('rxLen')}>32)`, `{`, `${H('rxOk')}=0`, `}`,
+    `if(${H('rxOk')}==1)`, `{`,
+    `${H('rxSize')}=${H('rxLen')}+10`,
+    `if(usize>=${H('rxSize')})`, `{`,
+    `${H('rxPos')}=${H('rxLen')}+8`,
+    `if(u[${H('rxPos')}]!=13)`, `{`, `${H('rxOk')}=0`, `}`,
+    `${H('rxPos')}++`,
+    `if(u[${H('rxPos')}]!=10)`, `{`, `${H('rxOk')}=0`, `}`,
+    `if(${H('rxOk')}==1)`, `{`,
+    `${H('rxSum')}=87+${H('rxFc')}`,
+    `${H('rxSum')}+=${H('rxLen')}`,
+    `${H('rxI')}=0`,
+    `while(${H('rxI')}<${H('rxLen')})`, `{`,
+    `${H('rxPos')}=${H('rxI')}+6`,
+    `${H('rxCh')}=u[${H('rxPos')}]`,
+    `if(${H('rxCh')}<32||${H('rxCh')}>126)`, `{`, `${H('rxOk')}=0`, `}`,
+    `${H('rxSum')}+=${H('rxCh')}`,
+    `${H('rxI')}++`,
+    `}`,
+    `${H('rxPos')}=${H('rxLen')}+6`,
+    ...nibble(`u[${H('rxPos')}]`, 'rxHi'),
+    `${H('rxPos')}++`,
+    ...nibble(`u[${H('rxPos')}]`, 'rxLo'),
+    `${H('rxHi')}=${H('rxHi')}*16`,
+    `${H('rxHi')}+=${H('rxLo')}`,
+    `${H('rxSum')}+=${H('rxHi')}`,
+    `${H('rxSum')}=${H('rxSum')}%256`,
+    `if(${H('rxSum')}!=0)`, `{`, `${H('rxOk')}=0`, `}`,
+    `if(${H('rxOk')}==1)`, `{`, ...dispatch, `}`,
+    `udelete ${H('rxSize')}`,
+    `${H('rxCount')}++`,
+    `${H('rxWait')}=0`,
+    `}else`, `{`, `udelete 1`, `${H('rxWait')}=0`, `}`,
+    `}else`, `{`, `${H('rxPending')}=1`, `${H('rxLoops')}=64`, `}`,
+    `}else`, `{`, `udelete 1`, `${H('rxWait')}=0`, `}`,
+    `}else`, `{`, `udelete 1`, `${H('rxWait')}=0`, `}`,
+    `}else`, `{`, `${H('rxPending')}=1`, `${H('rxLoops')}=64`, `}`,
+    `}else`, `{`, `udelete 1`, `${H('rxWait')}=0`, `}`,
+    `}`,
+    `if(${H('rxPending')}==1)`, `{`,
+    `if(usize==${H('rxLast')})`, `{`, `${H('rxWait')}++`, `}else`, `{`, `${H('rxWait')}=0`, `}`,
+    `${H('rxLast')}=usize`,
+    `if(${H('rxWait')}>=20)`, `{`, `udelete 1`, `${H('rxWait')}=0`, `}`,
+    `}else`, `{`, `${H('rxLast')}=usize`, `${H('rxWait')}=0`, `}`,
+    `if(${H('rxCount')}>0)`, `{`, ...pageRenderLines, `}`
+  ];
+}
+
+function sharedChromeComponents(picId, includeLogsBtn = true) {
+  return [
+    apply(text('stDev', 34, 8, 180, 30, 'Error', picId, FONT_24), { xcen: 0, pco: COL_WHITE, vscope: 0 }),
+    ...(includeLogsBtn ? [pressHotspot(picId, 'btnLogs', 464, 6, 118, 32, ['page 13'])] : []),
+    apply(picture(WL_BASE),   { objname: 'wl',   x: 598, y: 7, w: 36, h: 30, endx: 633, endy: 36, vscope: 0 }),
+    apply(picture(USB_BASE),  { objname: 'usba', x: 652, y: 4, w: 34, h: 26, endx: 685, endy: 29, vscope: 0 }),
+    apply(picture(USB_BASE),  { objname: 'usbb', x: 698, y: 4, w: 34, h: 26, endx: 731, endy: 29, vscope: 0 }),
+    apply(picture(WIFI_BASE), { objname: 'wifi', x: 752, y: 9, w: 32, h: 26, endx: 783, endy: 34, vscope: 0 }),
+    apply(text('fNet', 430, 444, 162, 22, 'Cloud: Waiting', picId, FONT_18), { xcen: 2, pco: COL_WHITE, vscope: 0 }),
+    apply(text('clk', 600, 442, 188, 26, '23/11/2026 16:55', picId, FONT_18), { xcen: 2, pco: COL_WHITE, vscope: 0 }),
+    number('vLed', 0), number('nTmp', 0), number('nMin', 0), number('nSec', 0),
+    strVar('tmpTime', '', 32)
+  ];
+}
+
+function buildLedTimer() {
+  return timer('tmLed', 600, [
+    `if(vLed.val==0)`, `{`,
+    `if(${H('gState')}==0||${H('gState')}==2)`, `{`, `cirs 22,22,6,20172`, `}`,
+    `if(${H('gState')}==4)`, `{`, `cirs 22,22,6,20172`, `}`,
+    `if(${H('gState')}==1||${H('gState')}==5)`, `{`, `cirs 22,22,6,62886`, `}`,
+    `if(${H('gState')}<0||${H('gState')}==3)`, `{`, `cirs 22,22,6,64107`, `}`,
+    `if(${H('gState')}>5)`, `{`, `cirs 22,22,6,64107`, `}`,
+    `vLed.val=1`,
+    `}else`, `{`,
+    `cirs 22,22,6,8651`,
+    `vLed.val=0`,
+    `}`
+  ]);
+}
+
+function ageTickLines(pageRenderLines) {
+  return [
+    `if(${H('rxSecond')}!=rtc5)`, `{`,
+    `${H('rxSecond')}=rtc5`,
+    `if(${H('cfgPending')}==1)`, `{`,
+    `${H('cfgAge')}++`,
+    `if(${H('cfgAge')}>=3)`, `{`, `${H('cfgPending')}=0`, `${H('cfgResult')}=2`, `}`,
+    `}`,
+    `if(${H('gRun')}==1)`, `{`,
+    `if(${H('gZoneA')}>0||${H('gZoneB')}>0)`, `{`, `${H('gHadTimer')}=1`, `}`,
+    `if(${H('gZoneA')}>0)`, `{`, `${H('gZoneA')}--`, `}`,
+    `if(${H('gZoneB')}>0)`, `{`, `${H('gZoneB')}--`, `}`,
+    `if(${H('gHadTimer')}==1)`, `{`,
+    `if(${H('gZoneA')}==0&&${H('gZoneB')}==0)`, `{`, `${H('gRun')}=2`, `${H('gHadTimer')}=0`, `}`,
+    `}`,
+    `}`,
+    ...pageRenderLines,
+    `}`
+  ];
+}
+
+const clockLines = buildClock('clk', [
+  { attr: 'rtc2', pad: true }, '/', { attr: 'rtc1', pad: true }, '/', { attr: 'rtc0' }, ' ',
+  { attr: 'rtc3', pad: true }, ':', { attr: 'rtc4', pad: true }
+]);
+
+// ==================== DISPLAY RENDERERS FOR ALL SUB-PAGES ====================
+function renderNetworkLines() {
+  return [
+    ...renderHeaderLines(),
+    `netIp.txt=${HT('netLocal')}`,
+    `netMask.txt=${HT('netMask')}`,
+    `netSrv.txt=${HT('netServer')}`,
+    `netPort.txt=${HT('netPort')}`,
+    `stWifi.txt="Waiting"`, `stWifi.pco=${COL_SUB}`,
+    `stTcp.txt="Waiting"`, `stTcp.pco=${COL_SUB}`,
+    `stCld.txt="Waiting"`, `stCld.pco=${COL_SUB}`,
+    `cldDesc.txt="Waiting for network data (W20)."`,
+    `if(${H('seenNet')}==1)`, `{`,
+    `stWifi.txt="Offline"`, `stWifi.pco=${COL_RED}`,
+    `if(${H('netCloud')}>0)`, `{`, `stWifi.txt="Connected"`, `stWifi.pco=${COL_GREEN}`, `}`,
+    `stTcp.txt="Offline"`, `stTcp.pco=${COL_RED}`,
+    `if(${H('netTcp')}==1)`, `{`, `stTcp.txt="Connected"`, `stTcp.pco=${COL_GREEN}`, `}`,
+    `if(${H('netCloud')}==0)`, `{`,
+    `stCld.txt="Offline"`, `stCld.pco=${COL_RED}`,
+    `cldDesc.txt="Wi-Fi is not connected."`,
+    `}`,
+    `if(${H('netCloud')}==1)`, `{`,
+    `stCld.txt="Wi-Fi"`, `stCld.pco=${COL_YELLOW}`,
+    `cldDesc.txt="Wi-Fi linked; waiting for cloud confirmation."`,
+    `}`,
+    `if(${H('netCloud')}==2)`, `{`,
+    `stCld.txt="Error"`, `stCld.pco=${COL_RED}`,
+    `cldDesc.txt="Cloud connection error."`,
+    `}`,
+    `if(${H('netCloud')}==3)`, `{`,
+    `stCld.txt="Online"`, `stCld.pco=${COL_GREEN}`,
+    `cldDesc.txt="Two-way cloud connection confirmed."`,
+    `}`,
+    `}`
+  ];
+}
+
+const pad2To = (expr, dest, first) => [
+  ...(first ? [`${dest}.txt=""`] : []),
+  `if(${expr}<10)`, `{`, `${dest}.txt+="0"`, `}`,
+  `cov ${expr},tmpTime.txt,0`,
+  `${dest}.txt+=tmpTime.txt`
+];
+
+function renderDatetimeLines() {
+  return [
+    ...renderHeaderLines(),
+    ...pad2To('rtc3', 'dtTime', true),
+    `dtTime.txt+=" : "`,
+    ...pad2To('rtc4', 'dtTime', false),
+    `dtTime.txt+=" : "`,
+    ...pad2To('rtc5', 'dtTime', false),
+    `cov rtc0,tmpTime.txt,0`,
+    `dtDate.txt=tmpTime.txt`,
+    `dtDate.txt+=" - "`,
+    ...pad2To('rtc1', 'dtDate', false),
+    `dtDate.txt+=" - "`,
+    ...pad2To('rtc2', 'dtDate', false)
+  ];
+}
+
+function renderCalibStatus(target) {
+  return [
+    `${target}.txt="Tap tile to edit"`,
+    `if(${H('cfgPending')}==1)`, `{`, `${target}.txt="Waiting LPC..."`, `}`,
+    `if(${H('cfgResult')}==1)`, `{`, `${target}.txt="Confirmed by LPC"`, `}`,
+    `if(${H('cfgResult')}==2)`, `{`, `${target}.txt="No confirm. Retry"`, `}`,
+    `if(${H('cfgResult')}==3)`, `{`, `${target}.txt="Range -99.9..999.9"`, `}`,
+    `if(${H('cfgResult')}==4)`, `{`, `${target}.txt="Enter value first"`, `}`
+  ];
+}
+
+// Note: W40=0, W41=1, W42=2, W44=4 (Minimum), W43=3 (Maximum)
+const operIndices = [0, 1, 2, 4, 3];
+function renderCalOperLines() {
+  return [
+    ...renderHeaderLines(),
+    ...operIndices.map((cfgIdx, tileIdx) => `v${tileIdx}.txt=${HT('cfg' + cfgIdx)}`),
+    ...renderCalibStatus('calStat')
+  ];
+}
+
+function renderCalSensLines() {
+  return [
+    ...renderHeaderLines(),
+    `s1Off.txt=${HT('cfg5')}`, `s1R.txt=${HT('cfg6')}`,
+    `s2Off.txt=${HT('cfg7')}`, `s2R.txt=${HT('cfg8')}`,
+    `s3Off.txt=${HT('cfg9')}`, `s3R.txt=${HT('cfg10')}`,
+    `s4Off.txt=${HT('cfg11')}`, `s4R.txt=${HT('cfg12')}`
+  ];
+}
+
+function renderCalPidLines() {
+  return [
+    ...renderHeaderLines(),
+    `pidKp.txt=${HT('cfg13')}`,
+    `pidTi.txt=${HT('cfg14')}`,
+    `pidTd.txt=${HT('cfg15')}`
+  ];
+}
+
+function renderBarcodeLines() {
+  return [
+    ...renderHeaderLines(),
+    ...bagCountLines(0, 'cntA', ' / 8'),
+    ...bagCountLines(8, 'cntB', ' / 8'),
+    ...Array.from({ length: 16 }, (_, i) => [
+      `strlen ${HT('bc' + i)},nTmp.val`,
+      `if(nTmp.val>0)`, `{`, `bc${i}.txt=${HT('bc' + i)}`, `}else`, `{`, `bc${i}.txt="--"`, `}`
+    ]).flat()
+  ];
+}
+
+const calLabels = [
+  'Operating temp (W40)',
+  'Disinfection temp (W41)',
+  'Fan setpoint (W42)',
+  'Maximum temp (W43)',
+  'Minimum temp (W44)'
+];
+
+function renderCalEditEntryLines() {
+  return [
+    `entry.txt=""`,
+    `if(${H('cfgNeg')}==1)`, `{`, `entry.txt="-"`, `}`,
+    `cov ${H('cfgWhole')},tmpTime.txt,0`,
+    `entry.txt+=tmpTime.txt`,
+    `if(${H('cfgDot')}==1)`, `{`,
+    `entry.txt+="."`,
+    `if(${H('cfgFracSet')}==1)`, `{`,
+    `cov ${H('cfgFrac')},tmpTime.txt,0`,
+    `entry.txt+=tmpTime.txt`,
+    `}`,
+    `}`
+  ];
+}
+
+function renderCalEditMetaLines() {
+  return [
+    ...renderHeaderLines(),
+    ...calLabels.flatMap((lbl, i) => [
+      `if(${H('cfgSel')}==${i})`, `{`,
+      `fieldName.txt="${lbl}"`,
+      `confirmed.txt=${HT('cfg' + i)}`,
+      `}`
+    ]),
+    ...renderCalibStatus('notice')
+  ];
+}
+
+function openCalEditLines(cfgIdx) {
+  return [
+    `if(${H('cfgPending')}==0)`, `{`,
+    `${H('cfgSel')}=${cfgIdx}`,
+    `${H('cfgWhole')}=0`, `${H('cfgFrac')}=0`, `${H('cfgNeg')}=0`,
+    `if(${H('cfgKnown' + cfgIdx)}==1)`, `{`,
+    `${H('cfgWhole')}=${H('cfgRaw' + cfgIdx)}`,
+    `if(${H('cfgWhole')}<0)`, `{`, `${H('cfgNeg')}=1`, `${H('cfgWhole')}=0-${H('cfgWhole')}`, `}`,
+    `${H('cfgFrac')}=${H('cfgWhole')}%10`,
+    `${H('cfgWhole')}=${H('cfgWhole')}/10`,
+    `}`,
+    `${H('cfgDot')}=1`, `${H('cfgFracSet')}=1`, `${H('cfgFresh')}=1`,
+    `${H('cfgDirty')}=0`, `${H('cfgResult')}=0`,
+    `page 8`,
+    `}`
+  ];
+}
+
+const rtcFields = [
+  { key: 'edYear',   rtc: 'rtc0', min: 2000, max: 2099 },
+  { key: 'edMonth',  rtc: 'rtc1', min: 1,    max: 12 },
+  { key: 'edDay',    rtc: 'rtc2', min: 1,    max: 31 },
+  { key: 'edHour',   rtc: 'rtc3', min: 0,    max: 23 },
+  { key: 'edMinute', rtc: 'rtc4', min: 0,    max: 59 },
+  { key: 'edSecond', rtc: 'rtc5', min: 0,    max: 59 }
+];
+
+function openRtcEditorLines(kind) {
+  const targetPage = kind === 1 ? 9 : 10;
+  return [
+    ...rtcFields.flatMap(f => [
+      `${H(f.key)}=${f.rtc}`,
+      `if(${H(f.key)}<${f.min})`, `{`, `${H(f.key)}=${f.min}`, `}`,
+      `if(${H(f.key)}>${f.max})`, `{`, `${H(f.key)}=${f.max}`, `}`
+    ]),
+    `${H('edKind')}=${kind}`,
+    `page ${targetPage}`
+  ];
+}
+
+function renderRtcValuesLines(kind) {
+  return rtcFields.slice(kind ? 3 : 0, kind ? 6 : 3).map((f, i) => `cov ${H(f.key)},val${i}.txt,0`);
+}
+
+function rtcSaveLines(kind) {
+  if (kind === 1) {
+    return [
+      `ok.val=1`,
+      ...rtcFields.slice(3).flatMap(f => [
+        `if(${H(f.key)}<${f.min}||${H(f.key)}>${f.max})`, `{`, `ok.val=0`, `}`
+      ]),
+      `if(ok.val==1)`, `{`,
+      `rtc3=${H('edHour')}`, `rtc4=${H('edMinute')}`, `rtc5=${H('edSecond')}`,
+      `page 3`,
+      `}else`, `{`,
+      `errTxt.txt="Invalid time: 00:00:00 to 23:59:59"`,
+      `}`
+    ];
+  }
+  return [
+    `ok.val=1`,
+    ...rtcFields.slice(0, 3).flatMap(f => [
+      `if(${H(f.key)}<${f.min}||${H(f.key)}>${f.max})`, `{`, `ok.val=0`, `}`
+    ]),
+    `maxDay.val=31`,
+    `if(${H('edMonth')}==4||${H('edMonth')}==6)`, `{`, `maxDay.val=30`, `}`,
+    `if(${H('edMonth')}==9||${H('edMonth')}==11)`, `{`, `maxDay.val=30`, `}`,
+    `if(${H('edMonth')}==2)`, `{`,
+    `maxDay.val=28`,
+    `rem.val=${H('edYear')}%4`,
+    `if(rem.val==0)`, `{`, `maxDay.val=29`, `}`,
+    `}`,
+    `if(${H('edDay')}>maxDay.val)`, `{`, `ok.val=0`, `}`,
+    `if(ok.val==1)`, `{`,
+    `rtc2=1`, `rtc0=${H('edYear')}`, `rtc1=${H('edMonth')}`, `rtc2=${H('edDay')}`,
+    `page 3`,
+    `}else`, `{`,
+    `errTxt.txt="Invalid date. Check month length / leap year."`,
+    `}`
+  ];
+}
+
+// ==================== PAGE 0: HOME (pic = 4) ====================
+const btnStartWidget = apply(text('btnStart', 338, 320, 124, 58, 'Start', START_UP_PIC, FONT_32), {
+  sta: 2, pic: START_UP_PIC, pco: COL_MUTED, vscope: 0
+});
+event(btnStartWidget, 'codesdown', [`btnStart.pic=${START_DOWN_PIC}`]);
+event(btnStartWidget, 'codesup', [
+  `btnStart.pic=${START_UP_PIC}`,
+  `if(${H('gRun')}==1)`, `{`,
+  `${H('gRun')}=2`,
+  `${H('gHadTimer')}=0`,
+  `}else`, `{`,
+  `if(${H('gRun')}==2)`, `{`,
+  ...buildBatchTimestampTxLines('18', 24),
+  `${H('gRun')}=0`,
+  `${H('gHadTimer')}=0`,
+  `}else`, `{`,
+  `if(${H('gState')}==0)`, `{`,
+  ...buildBatchTimestampTxLines('17', 23),
+  `${H('gRun')}=1`,
+  `${H('gHadTimer')}=0`,
+  `if(${H('gZoneA')}>0||${H('gZoneB')}>0)`, `{`, `${H('gHadTimer')}=1`, `}`,
+  `}`,
+  `}`,
+  `}`,
+  ...renderHomeDisplaysLines()
+]);
+
+const homeComps = [
+  pageRoot('home'),
+  picture(4),
+  ...sharedChromeComponents(4),
+  apply(text('tmA', 88, 108, 186, 64, '00:00', 4, FONT_48), { pco: COL_DARK, vscope: 0 }),
+  apply(text('tmB', 88, 298, 186, 64, '00:00', 4, FONT_48), { pco: COL_DARK, vscope: 0 }),
+  apply(text('bagsA', 652, 75, 116, 20, '0 / 8 bags', 4, FONT_18), { xcen: 2, pco: COL_SUB, vscope: 0 }),
+  apply(text('bagsB', 652, 265, 116, 20, '0 / 8 bags', 4, FONT_18), { xcen: 2, pco: COL_SUB, vscope: 0 }),
+  apply(text('tempZoneA', 536, 114, 150, 64, '--', 4, FONT_48), { pco: COL_DARK, vscope: 0 }),
+  apply(text('ageZoneA', 650, 194, 116, 20, 'Waiting', 4, FONT_18), { xcen: 2, pco: COL_SUB, vscope: 0 }),
+  apply(text('tempZoneB', 536, 304, 150, 64, '--', 4, FONT_48), { pco: COL_DARK, vscope: 0 }),
+  apply(text('ageZoneB', 650, 384, 116, 20, 'Waiting', 4, FONT_18), { xcen: 2, pco: COL_SUB, vscope: 0 }),
+  apply(text('tempMain', 340, 86, 120, 54, '--', 4, FONT_32), { pco: COL_DARK, vscope: 0 }),
+  apply(text('spVal', 340, 179, 120, 32, '--', 4, FONT_24), { pco: COL_DARK, vscope: 0 }),
+  apply(text('saveNotice', 332, 260, 136, 20, 'W40 Ready', 4, FONT_18), { pco: COL_SUB, vscope: 0 }),
+  apply(text('startHint', 332, 294, 136, 20, 'Locked (Wait)', 4, FONT_18), { pco: COL_SUB, vscope: 0 }),
+  btnStartWidget,
+  // Shared globals stored on home (vscope=1)
+  number('gZoneA', 0, true), number('gZoneB', 0, true), number('gTarget', 370, true), number('gRun', 0, true), number('gHadTimer', 0, true),
+  number('tempWater', 0, true), number('seenWater', 0, true),
+  number('tempBoard', 0, true), number('seenBoard', 0, true),
+  number('tempZoneAVal', 0, true), number('seenZoneA', 0, true),
+  number('tempZoneBVal', 0, true), number('seenZoneB', 0, true),
+  number('waterLevel', -1, true),
+  number('rxMask', 0, true), number('seenMask', 0, true),
+  number('gEditing', 0, true), number('gState', -1, true), number('errCode', 0, true),
+  strVar('errHex', '0000', 8, true),
+  number('rxSecond', -1, true),
+  // Network & USB globals
+  number('netTcp', 0, true), number('netCloud', 0, true), number('seenNet', 0, true),
+  number('usbNat', 0, true), number('usbCh376', 0, true), number('seenUsb', 0, true),
+  strVar('netLocal', '--', 24, true), strVar('netMask', '--', 24, true),
+  strVar('netServer', '--', 24, true), strVar('netPort', '--', 8, true),
+  // Calibration globals (W40..W4F)
+  ...Array.from({ length: 16 }, (_, i) => strVar(`cfg${i}`, '--', 16, true)),
+  ...Array.from({ length: 5 }, (_, i) => number(`cfgRaw${i}`, i === 0 ? 370 : 0, true)),
+  ...Array.from({ length: 5 }, (_, i) => number(`cfgKnown${i}`, 0, true)),
+  number('cfgSel', 0, true), number('cfgWhole', 0, true), number('cfgFrac', 0, true),
+  number('cfgNeg', 0, true), number('cfgDot', 0, true), number('cfgFracSet', 0, true),
+  number('cfgFresh', 0, true), number('cfgDirty', 0, true),
+  number('cfgPending', 0, true), number('cfgWant', 0, true), number('cfgAge', 0, true), number('cfgResult', 0, true),
+  strVar('cfgTx', '', 32, true), strVar('cfgPay', '', 16, true),
+  // Barcode globals (FC01..FC10 -> 16 slots)
+  ...Array.from({ length: 16 }, (_, i) => strVar(`bc${i}`, '', 32, true)),
+  // History / Data Logs globals (5 newest runs)
+  number('histCnt', 0, true),
+  ...Array.from({ length: 5 }, (_, i) => strVar(`hist${i}`, '', 64, true)),
+  // Service Mode globals (W50..W5D)
+  ...['svcP1', 'svcP2', 'svcP3', 'svcP4', 'svcP5',
+      'svcFan', 'svcDrn', 'svcLedG', 'svcLedR',
+      'svcHMode', 'svcHDuty', 'svcP130M', 'svcP25A'].map(n => number(n, 0, true)),
+  number('svcHPer', 1000, true), number('svcHTon', 500, true),
+  ...['svcPt0', 'svcPt1', 'svcPt2', 'svcPt3', 'svcSpi', 'svcDs18',
+      'svcWl', 'svcP130', 'svcEep', 'svcP25', 'svcU1', 'svcU2'].map(n => strVar(n, '--', 32, true)),
+  // RTC editor globals
+  number('edYear', 2026, true), number('edMonth', 1, true), number('edDay', 1, true),
+  number('edHour', 0, true), number('edMinute', 0, true), number('edSecond', 0, true),
+  number('edKind', 0, true), number('edSel', 0, true), number('edKey', 0, true), number('edFresh', 1, true),
+  // UART parser globals
+  strVar('rxPay', '', 64, true), strVar('rxNumStr', '', 16, true),
+  ...['rxCount', 'rxLoops', 'rxPending', 'rxLast', 'rxWait', 'rxOk', 'rxFc', 'rxLen', 'rxSize',
+      'rxPos', 'rxI', 'rxCh', 'rxHi', 'rxLo', 'rxSum', 'rxKind', 'rxNum', 'rxNeg', 'rxStart',
+      'rxDig', 'rxWork', 'rxPart', 'rxEnd', 'rxMore', 'rxIpNum', 'rxIpDig', 'rxIpPart'].map(n => number(n, 0, true)),
+  // Home hotspots (tactile sunken press effects)
+  pressHotspot(4, 'upA', 22, 84, 52, 52, [
+    `if(${H('gZoneA')}<5940)`, `{`, `${H('gZoneA')}+=60`, `}`,
+    ...formatTimerLines('gZoneA', 'tmA')
+  ], 'circle'),
+  pressHotspot(4, 'dnA', 22, 158, 52, 52, [
+    `if(${H('gZoneA')}>=60)`, `{`, `${H('gZoneA')}-=60`, `}else`, `{`, `${H('gZoneA')}=0`, `}`,
+    ...formatTimerLines('gZoneA', 'tmA')
+  ], 'circle'),
+  pressHotspot(4, 'upB', 22, 272, 52, 52, [
+    `if(${H('gZoneB')}<5940)`, `{`, `${H('gZoneB')}+=60`, `}`,
+    ...formatTimerLines('gZoneB', 'tmB')
+  ], 'circle'),
+  pressHotspot(4, 'dnB', 22, 346, 52, 52, [
+    `if(${H('gZoneB')}>=60)`, `{`, `${H('gZoneB')}-=60`, `}else`, `{`, `${H('gZoneB')}=0`, `}`,
+    ...formatTimerLines('gZoneB', 'tmB')
+  ], 'circle'),
+  pressHotspot(4, 'tmpDn', 334, 221, 38, 34, [
+    `if(${H('cfgPending')}==0)`, `{`,
+    `if(${H('gEditing')}==0&&${H('cfgKnown0')}==1)`, `{`, `${H('gTarget')}=${H('cfgRaw0')}`, `}`,
+    `${H('gEditing')}=1`,
+    `if(${H('gTarget')}>-999)`, `{`, `${H('gTarget')}--`, `}`,
+    `${H('cfgResult')}=0`,
+    ...renderHomeDisplaysLines(),
+    `}`
+  ]),
+  pressHotspot(4, 'tmpUp', 376, 221, 38, 34, [
+    `if(${H('cfgPending')}==0)`, `{`,
+    `if(${H('gEditing')}==0&&${H('cfgKnown0')}==1)`, `{`, `${H('gTarget')}=${H('cfgRaw0')}`, `}`,
+    `${H('gEditing')}=1`,
+    `if(${H('gTarget')}<9999)`, `{`, `${H('gTarget')}++`, `}`,
+    `${H('cfgResult')}=0`,
+    ...renderHomeDisplaysLines(),
+    `}`
+  ]),
+  pressHotspot(4, 'btnSave', 418, 221, 48, 34, buildSaveCalibLines(true)),
+  pressHotspot(4, 'btnInfo', 284, 200, 38, 38, ['page 12'], 'circle'),
+  pressHotspot(4, 'btnMenu', 12, 438, 112, 34, ['page 1']),
+  pressHotspot(4, 'btnBarc', 134, 438, 112, 34, ['page 7']),
+  buildLedTimer(),
+  timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderHomeDisplaysLines())]),
+  timer('tmUart', 50, buildUartParserLines(renderHomeDisplaysLines()))
+];
+
+event(homeComps[0], 'codesloadend', [
+  'recmod=1',
+  'cirs 22,22,6,64107',
+  ...clockLines,
+  ...formatTimerLines('gZoneA', 'tmA'),
+  ...formatTimerLines('gZoneB', 'tmB'),
+  ...renderHomeDisplaysLines()
+]);
+
+// ==================== PAGE 1: MENU (pic = 5, 2x2 Grid) ====================
+const menuComps = [
+  pageRoot('menu'),
+  picture(5),
+  ...sharedChromeComponents(5),
+  pressHotspot(5, 'navNet',  22,  114, 368, 142, ['page 2']),
+  pressHotspot(5, 'navDate', 410, 114, 368, 142, ['page 3']),
+  pressHotspot(5, 'navCal',  22,  272, 368, 142, ['page 4']),
+  pressHotspot(5, 'navSvc',  410, 272, 368, 142, ['page 14']),
+  pressHotspot(5, 'btnHome', 12, 438, 112, 34, ['page 0']),
+  pressHotspot(5, 'btnBarc', 134, 438, 112, 34, ['page 7']),
+  buildLedTimer(),
+  timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderHeaderLines())]),
+  timer('tmUart', 50, buildUartParserLines(renderHeaderLines()))
+];
+event(menuComps[0], 'codesloadend', ['cirs 22,22,6,64107', ...clockLines, ...renderHeaderLines()]);
+
+// ==================== PAGE 2: NETWORK (pic = 6) ====================
+const netComps = [
+  pageRoot('network'),
+  picture(6),
+  ...sharedChromeComponents(6),
+  apply(text('stWifi', 266, 124, 110, 22, 'Waiting', 6, FONT_18), { pco: COL_SUB, vscope: 0 }),
+  apply(text('netIp', 158, 172, 216, 30, '--', 6, FONT_24), { xcen: 2, pco: COL_DARK, vscope: 0 }),
+  apply(text('netMask', 158, 232, 216, 30, '--', 6, FONT_24), { xcen: 2, pco: COL_DARK, vscope: 0 }),
+  apply(text('stTcp', 652, 124, 110, 22, 'Waiting', 6, FONT_18), { pco: COL_SUB, vscope: 0 }),
+  apply(text('netSrv', 544, 172, 216, 30, '--', 6, FONT_24), { xcen: 2, pco: COL_DARK, vscope: 0 }),
+  apply(text('netPort', 544, 232, 216, 30, '--', 6, FONT_24), { xcen: 2, pco: COL_DARK, vscope: 0 }),
+  apply(text('stCld', 652, 340, 110, 22, 'Waiting', 6, FONT_18), { pco: COL_SUB, vscope: 0 }),
+  apply(text('cldDesc', 38, 372, 600, 26, 'Waiting for network data (W20).', 6, FONT_18), { xcen: 0, pco: COL_SUB, vscope: 0 }),
+  pressHotspot(6, 'btnBack', 636, 64, 140, 30, ['page 1']),
+  pressHotspot(6, 'btnHome', 12, 438, 112, 34, ['page 0']),
+  pressHotspot(6, 'btnBarc', 134, 438, 112, 34, ['page 7']),
+  buildLedTimer(),
+  timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderNetworkLines())]),
+  timer('tmUart', 50, buildUartParserLines(renderNetworkLines()))
+];
+event(netComps[0], 'codesloadend', ['cirs 22,22,6,64107', ...clockLines, ...renderNetworkLines()]);
+
+// ==================== PAGE 3: DATE & TIME (pic = 7) ====================
+const dtComps = [
+  pageRoot('datetime'),
+  picture(7),
+  ...sharedChromeComponents(7),
+  apply(text('dtTime', 240, 158, 360, 68, '00 : 00 : 00', 7, FONT_48), { pco: COL_DARK, vscope: 0 }),
+  apply(text('dtDate', 240, 266, 360, 68, '2026 - 11 - 23', 7, FONT_48), { pco: COL_DARK, vscope: 0 }),
+  pressHotspot(7, 'edTime', 146, 146, 508, 92, openRtcEditorLines(1), 'frame'),
+  pressHotspot(7, 'edDate', 146, 254, 508, 92, openRtcEditorLines(0), 'frame'),
+  pressHotspot(7, 'btnBack', 636, 64, 140, 30, ['page 1']),
+  pressHotspot(7, 'btnHome', 12, 438, 112, 34, ['page 0']),
+  pressHotspot(7, 'btnBarc', 134, 438, 112, 34, ['page 7']),
+  buildLedTimer(),
+  timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderDatetimeLines())]),
+  timer('tmUart', 50, buildUartParserLines(renderDatetimeLines()))
+];
+event(dtComps[0], 'codesloadend', ['cirs 22,22,6,64107', ...clockLines, ...renderDatetimeLines()]);
+
+// ==================== PAGE 4: CAL OPERATING (pic = 8) ====================
+const operCoords = [
+  [22, 152], [278, 152], [534, 152], [22, 288], [278, 288]
+];
+const calOperComps = [
+  pageRoot('cal_oper'),
+  picture(8),
+  ...sharedChromeComponents(8),
+  ...operCoords.map(([x, y], i) => apply(text(`v${i}`, x + 14, y + 44, 178, 48, '--', 8, FONT_32), { pco: COL_DARK, vscope: 0 })),
+  apply(text('calStat', 548, 332, 216, 36, 'Tap tile to edit', 8, FONT_18), { pco: COL_DARK, vscope: 0 }),
+  pressHotspot(8, 'tabSens', 212, 106, 180, 34, ['page 5']),
+  pressHotspot(8, 'tabPid',  402, 106, 180, 34, ['page 6']),
+  ...operCoords.map(([x, y], i) => pressHotspot(8, `edit${i}`, x, y, 244, 124, [...openCalEditLines(operIndices[i]), ...renderCalOperLines()], 'frame')),
+  pressHotspot(8, 'btnBack', 636, 64, 140, 30, ['page 1']),
+  pressHotspot(8, 'btnHome', 12, 438, 112, 34, ['page 0']),
+  pressHotspot(8, 'btnBarc', 134, 438, 112, 34, ['page 7']),
+  buildLedTimer(),
+  timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderCalOperLines())]),
+  timer('tmUart', 50, buildUartParserLines(renderCalOperLines()))
+];
+event(calOperComps[0], 'codesloadend', ['cirs 22,22,6,64107', ...clockLines, ...renderCalOperLines()]);
+
+// ==================== PAGE 5: CAL SENSORS 1-4 (pic = 9) ====================
+const calSensComps = [
+  pageRoot('cal_sens'),
+  picture(9),
+  ...sharedChromeComponents(9),
+  ...[0, 1, 2, 3].flatMap(i => [
+    apply(text(`s${i + 1}Off`, 270, 198 + i * 54, 210, 36, '--', 9, FONT_24), { pco: COL_DARK, vscope: 0 }),
+    apply(text(`s${i + 1}R`,   515, 198 + i * 54, 220, 36, '--', 9, FONT_24), { pco: COL_DARK, vscope: 0 })
+  ]),
+  pressHotspot(9, 'tabOper', 22,  106, 180, 34, ['page 4']),
+  pressHotspot(9, 'tabPid',  402, 106, 180, 34, ['page 6']),
+  pressHotspot(9, 'btnBack', 636, 64, 140, 30, ['page 1']),
+  pressHotspot(9, 'btnHome', 12, 438, 112, 34, ['page 0']),
+  pressHotspot(9, 'btnBarc', 134, 438, 112, 34, ['page 7']),
+  buildLedTimer(),
+  timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderCalSensLines())]),
+  timer('tmUart', 50, buildUartParserLines(renderCalSensLines()))
+];
+event(calSensComps[0], 'codesloadend', ['cirs 22,22,6,64107', ...clockLines, ...renderCalSensLines()]);
+
+// ==================== PAGE 6: CAL PID (pic = 10) ====================
+const calPidComps = [
+  pageRoot('cal_pid'),
+  picture(10),
+  ...sharedChromeComponents(10),
+  apply(text('pidKp', 38,  250, 210, 56, '--', 10, FONT_32), { pco: COL_DARK, vscope: 0 }),
+  apply(text('pidTi', 295, 250, 210, 56, '--', 10, FONT_32), { pco: COL_DARK, vscope: 0 }),
+  apply(text('pidTd', 552, 250, 210, 56, '--', 10, FONT_32), { pco: COL_DARK, vscope: 0 }),
+  pressHotspot(10, 'tabOper', 22,  106, 180, 34, ['page 4']),
+  pressHotspot(10, 'tabSens', 212, 106, 180, 34, ['page 5']),
+  pressHotspot(10, 'btnBack', 636, 64, 140, 30, ['page 1']),
+  pressHotspot(10, 'btnHome', 12, 438, 112, 34, ['page 0']),
+  pressHotspot(10, 'btnBarc', 134, 438, 112, 34, ['page 7']),
+  buildLedTimer(),
+  timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderCalPidLines())]),
+  timer('tmUart', 50, buildUartParserLines(renderCalPidLines()))
+];
+event(calPidComps[0], 'codesloadend', ['cirs 22,22,6,64107', ...clockLines, ...renderCalPidLines()]);
+
+// ==================== PAGE 7: BARCODES (pic = 11) ====================
+const barcodeComps = [
+  pageRoot('barcode'),
+  picture(11),
+  ...sharedChromeComponents(11),
+  apply(text('cntA', 304, 116, 74, 22, '0 / 8', 11, FONT_18), { pco: COL_DARK, vscope: 0 }),
+  apply(text('cntB', 690, 116, 74, 22, '0 / 8', 11, FONT_18), { pco: COL_DARK, vscope: 0 }),
+  ...Array.from({ length: 16 }, (_, i) => {
+    const colX = i < 8 ? 66 : 452;
+    const rowY = 150 + (i % 8) * 33;
+    return apply(text(`bc${i}`, colX, rowY, 314, 24, '--', 11, FONT_18), {
+      xcen: 0, txt_maxl: 32, pco: COL_DARK, vscope: 0
+    });
+  }),
+  pressHotspot(11, 'btnBack', 636, 64, 140, 30, ['page 0']),
+  pressHotspot(11, 'btnHome', 12, 438, 112, 34, ['page 0']),
+  pressHotspot(11, 'btnMenu', 134, 438, 112, 34, ['page 1']),
+  buildLedTimer(),
+  timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderBarcodeLines())]),
+  timer('tmUart', 50, buildUartParserLines(renderBarcodeLines()))
+];
+event(barcodeComps[0], 'codesloadend', ['cirs 22,22,6,64107', ...clockLines, ...renderBarcodeLines()]);
+
+// ==================== PAGE 8: CAL EDIT KEYPAD (pic = 12) ====================
+const resetFreshBlock = [
+  `if(${H('cfgFresh')}==1)`, `{`,
+  `${H('cfgWhole')}=0`, `${H('cfgFrac')}=0`, `${H('cfgNeg')}=0`,
+  `${H('cfgDot')}=0`, `${H('cfgFracSet')}=0`, `${H('cfgFresh')}=0`,
+  `}`
+];
+const calDigitLines = d => [
+  `if(${H('cfgPending')}==0)`, `{`,
+  ...resetFreshBlock,
+  `if(${H('cfgDot')}==1)`, `{`,
+  `if(${H('cfgFracSet')}==0)`, `{`, `${H('cfgFrac')}=${d}`, `${H('cfgFracSet')}=1`, `}`,
+  `}else`, `{`,
+  `if(${H('cfgWhole')}<100)`, `{`, `${H('cfgWhole')}=${H('cfgWhole')}*10`, `${H('cfgWhole')}+=${d}`, `}`,
+  `}`,
+  `${H('cfgDirty')}=1`, `${H('cfgResult')}=0`,
+  ...renderCalEditEntryLines(),
+  ...renderCalEditMetaLines(),
+  `}`
+];
+const calSignLines = [
+  `if(${H('cfgPending')}==0)`, `{`,
+  `if(${H('cfgNeg')}==0)`, `{`, `${H('cfgNeg')}=1`, `}else`, `{`, `${H('cfgNeg')}=0`, `}`,
+  `${H('cfgFresh')}=0`, `${H('cfgDirty')}=1`,
+  ...renderCalEditEntryLines(),
+  `}`
+];
+const calDotLines = [
+  `if(${H('cfgPending')}==0)`, `{`,
+  ...resetFreshBlock,
+  `${H('cfgDot')}=1`, `${H('cfgDirty')}=1`,
+  ...renderCalEditEntryLines(),
+  `}`
+];
+const calClearLines = [
+  `if(${H('cfgPending')}==0)`, `{`,
+  `${H('cfgWhole')}=0`, `${H('cfgFrac')}=0`, `${H('cfgDot')}=0`,
+  `${H('cfgFracSet')}=0`, `${H('cfgNeg')}=0`, `${H('cfgFresh')}=0`,
+  `${H('cfgDirty')}=1`, `${H('cfgResult')}=0`,
+  ...renderCalEditEntryLines(),
+  ...renderCalEditMetaLines(),
+  `}`
+];
+const calBackLines = [
+  `if(${H('cfgPending')}==0)`, `{`,
+  `if(${H('cfgFracSet')}==1)`, `{`,
+  `${H('cfgFrac')}=0`, `${H('cfgFracSet')}=0`,
+  `}else`, `{`,
+  `if(${H('cfgDot')}==1)`, `{`, `${H('cfgDot')}=0`, `}else`, `{`, `${H('cfgWhole')}=${H('cfgWhole')}/10`, `}`,
+  `}`,
+  `${H('cfgFresh')}=0`, `${H('cfgDirty')}=1`,
+  ...renderCalEditEntryLines(),
+  `}`
+];
+
+const calEditComps = [
+  pageRoot('cal_edit'),
+  picture(12),
+  ...sharedChromeComponents(12),
+  apply(text('fieldName', 22, 66, 590, 32, 'Operating temp (W40)', 12, FONT_24), { xcen: 0, pco: COL_DARK, vscope: 0 }),
+  apply(text('confirmed', 164, 140, 166, 26, '--', 12, FONT_18), { pco: COL_DARK, vscope: 0 }),
+  apply(text('entry', 38, 174, 292, 68, '0.0', 12, FONT_48), { pco: COL_DARK, vscope: 0 }),
+  apply(text('notice', 38, 286, 292, 48, 'Tap a key to enter value', 12, FONT_18), { xcen: 0, pco: COL_SUB, vscope: 0 }),
+  ...Array.from({ length: 12 }, (_, i) => {
+    const kx = 364 + (i % 3) * 140;
+    const ky = 114 + Math.floor(i / 3) * 58;
+    const lines = i === 9 ? calSignLines : i === 11 ? calDotLines : calDigitLines(i === 10 ? 0 : i + 1);
+    return pressHotspot(12, `key${i}`, kx, ky, 132, 50, lines);
+  }),
+  pressHotspot(12, 'clear', 364, 346, 202, 50, calClearLines),
+  pressHotspot(12, 'back',  576, 346, 202, 50, calBackLines),
+  pressHotspot(12, 'send',  38,  354, 292, 46, [...buildSaveCalibLines(false), ...renderCalEditMetaLines()]),
+  pressHotspot(12, 'cancel', 636, 64, 140, 30, ['page 4']),
+  pressHotspot(12, 'btnHome', 12, 438, 112, 34, ['page 0']),
+  pressHotspot(12, 'btnCal',  134, 438, 112, 34, ['page 4']),
+  buildLedTimer(),
+  timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderCalEditMetaLines())]),
+  timer('tmUart', 50, buildUartParserLines(renderCalEditMetaLines()))
+];
+event(calEditComps[0], 'codesloadend', [
+  'cirs 22,22,6,64107', ...clockLines, ...renderCalEditEntryLines(), ...renderCalEditMetaLines()
+]);
+
+// ==================== PAGES 9 & 10: RTC TIME / DATE (pic = 13, 14) ====================
+function buildRtcEditorComps(name, picId, kind) {
+  const slice = rtcFields.slice(kind ? 3 : 0, kind ? 6 : 3);
+  const comps = [
+    pageRoot(name),
+    picture(picId),
+    ...sharedChromeComponents(picId),
+    number('ok', 1), number('maxDay', 31), number('rem', 0),
+    apply(text('errTxt', 110, 366, 330, 32, '', picId, FONT_18), { xcen: 0, pco: COL_RED, vscope: 0 }),
+    ...slice.flatMap((f, i) => {
+      const x = 110 + i * 204;
+      const vx = x + 10, vy = 206, vw = 152, vh = 74;
+      const valComp = apply(text(`val${i}`, vx, vy, vw, vh, '0', picId, FONT_48), { pco: COL_DARK, vscope: 0 });
+      event(valComp, 'codesdown', [
+        `fill ${vx},${vy},${vw},3,${COL_PRESS_CAVITY}`,
+        `fill ${vx},${vy},3,${vh},${COL_PRESS_CAVITY}`,
+        `line ${vx + 1},${vy + vh - 1},${vx + vw - 1},${vy + vh - 1},${COL_PRESS_RIM}`,
+        `line ${vx + vw - 1},${vy + 1},${vx + vw - 1},${vy + vh - 1},${COL_PRESS_RIM}`,
+        `draw ${vx},${vy},${vx + vw - 1},${vy + vh - 1},${COL_PRESS_EDGE}`
+      ]);
+      event(valComp, 'codesup', [
+        `${H('edSel')}=${kind ? i + 3 : i}`,
+        `${H('edKey')}=${H(f.key)}`,
+        `${H('edFresh')}=1`,
+        `page 11`
+      ]);
+      return [
+        valComp,
+        pressHotspot(picId, `up${i}`, x + 16, 150, 140, 46, [
+          `if(${H(f.key)}<${f.max})`, `{`, `${H(f.key)}++`, `}`,
+          ...renderRtcValuesLines(kind)
+        ]),
+        pressHotspot(picId, `dn${i}`, x + 16, 290, 140, 46, [
+          `if(${H(f.key)}>${f.min})`, `{`, `${H(f.key)}--`, `}`,
+          ...renderRtcValuesLines(kind)
+        ])
+      ];
+    }),
+    pressHotspot(picId, 'cancel', 454, 374, 140, 42, ['page 3']),
+    pressHotspot(picId, 'save',   608, 374, 168, 42, rtcSaveLines(kind)),
+    pressHotspot(picId, 'btnHome', 12, 438, 112, 34, ['page 0']),
+    pressHotspot(picId, 'btnClock', 134, 438, 112, 34, ['page 3']),
+    buildLedTimer(),
+    timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderHeaderLines())]),
+    timer('tmUart', 50, buildUartParserLines(renderHeaderLines()))
+  ];
+  event(comps[0], 'codesloadend', [
+    'cirs 22,22,6,64107', ...clockLines, ...renderHeaderLines(), ...renderRtcValuesLines(kind)
+  ]);
+  return comps;
+}
+
+const rtcTimeComps = buildRtcEditorComps('rtc_time', 13, 1);
+const rtcDateComps = buildRtcEditorComps('rtc_date', 14, 0);
+
+// ==================== PAGE 11: RTC KEYPAD (pic = 15) ====================
+const rtcKeyApplyLines = [
+  `ok.val=0`,
+  ...rtcFields.flatMap((f, i) => [
+    `if(${H('edSel')}==${i})`, `{`,
+    `if(${H('edKey')}>=${f.min}&&${H('edKey')}<=${f.max})`, `{`,
+    `${H(f.key)}=${H('edKey')}`,
+    `ok.val=1`,
+    `}`,
+    `}`
+  ]),
+  `if(ok.val==1)`, `{`,
+  `if(${H('edKind')}==1)`, `{`, `page 9`, `}else`, `{`, `page 10`, `}`,
+  `}else`, `{`,
+  `errTxt.txt="Value outside the allowed range"`,
+  `}`
+];
+
+const rtcKeyComps = [
+  pageRoot('rtc_key'),
+  picture(15),
+  ...sharedChromeComponents(15),
+  number('ok', 0),
+  apply(text('keyVal', 220, 112, 360, 54, '0', 15, FONT_32), { pco: COL_DARK, vscope: 0 }),
+  apply(text('errTxt', 220, 356, 360, 24, '', 15, FONT_18), { pco: COL_RED, vscope: 0 }),
+  ...Array.from({ length: 12 }, (_, i) => {
+    const kx = 220 + (i % 3) * 124;
+    const ky = 178 + Math.floor(i / 3) * 46;
+    const digit = [1, 2, 3, 4, 5, 6, 7, 8, 9, null, 0, null][i];
+    let lines;
+    if (i === 9) lines = [`${H('edKey')}=0`, `${H('edFresh')}=0`];
+    else if (i === 11) lines = [`${H('edKey')}=${H('edKey')}/10`, `${H('edFresh')}=0`];
+    else {
+      lines = [
+        `if(${H('edFresh')}==1)`, `{`, `${H('edKey')}=0`, `${H('edFresh')}=0`, `}`,
+        `if(${H('edSel')}==0)`, `{`,
+        `if(${H('edKey')}<1000)`, `{`, `${H('edKey')}=${H('edKey')}*10`, `${H('edKey')}+=${digit}`, `}`,
+        `}else`, `{`,
+        `if(${H('edKey')}<10)`, `{`, `${H('edKey')}=${H('edKey')}*10`, `${H('edKey')}+=${digit}`, `}`,
+        `}`
+      ];
+    }
+    return pressHotspot(15, `dig${i}`, kx, ky, 114, 40, [...lines, `cov ${H('edKey')},keyVal.txt,0`, `errTxt.txt=""`]);
+  }),
+  pressHotspot(15, 'cancelTop', 636, 64, 140, 30, [`if(${H('edKind')}==1)`, `{`, `page 9`, `}else`, `{`, `page 10`, `}`]),
+  pressHotspot(15, 'cancel', 220, 382, 172, 38, [`if(${H('edKind')}==1)`, `{`, `page 9`, `}else`, `{`, `page 10`, `}`]),
+  pressHotspot(15, 'applyK', 408, 382, 172, 38, rtcKeyApplyLines),
+  pressHotspot(15, 'btnHome', 12, 438, 112, 34, ['page 0']),
+  pressHotspot(15, 'btnBack', 134, 438, 112, 34, [`if(${H('edKind')}==1)`, `{`, `page 9`, `}else`, `{`, `page 10`, `}`]),
+  buildLedTimer(),
+  timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderHeaderLines())]),
+  timer('tmUart', 50, buildUartParserLines(renderHeaderLines()))
+];
+event(rtcKeyComps[0], 'codesloadend', [
+  'cirs 22,22,6,64107', ...clockLines, ...renderHeaderLines(), `cov ${H('edKey')},keyVal.txt,0`
+]);
+
+// ==================== PAGE 12: INFORMATION (pic = 16, opened via Home 'i') ====================
+function renderInfoDisplaysLines() {
+  return [
+    ...renderHeaderLines(),
+    `infBoard.txt="--"`,
+    `if(${H('seenBoard')}==1)`, `{`,
+    ...formatTenthsLines(H('tempBoard'), 'infBoard', '', ' C'),
+    `}`
+  ];
+}
+
+const infoComps = [
+  pageRoot('info'),
+  picture(16),
+  ...sharedChromeComponents(16),
+  apply(text('infBoard', 590, 312, 170, 22, '--', 16, FONT_18), { xcen: 2, pco: COL_DARK, vscope: 0 }),
+  pressHotspot(16, 'btnBack', 636, 64, 140, 30, ['page 0']),
+  pressHotspot(16, 'btnHome', 12, 438, 112, 34, ['page 0']),
+  pressHotspot(16, 'btnMenu', 134, 438, 112, 34, ['page 1']),
+  buildLedTimer(),
+  timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderInfoDisplaysLines())]),
+  timer('tmUart', 50, buildUartParserLines(renderInfoDisplaysLines()))
+];
+event(infoComps[0], 'codesloadend', [
+  'cirs 22,22,6,64107', ...clockLines, ...renderInfoDisplaysLines()
+]);
+
+// ==================== PAGE 13: HISTORY / DATA LOGS (pic = 17, via Header Data logs) ====================
+function renderHistoryLines() {
+  return [
+    ...renderHeaderLines(),
+    `cov ${H('histCnt')},tmpTime.txt,0`,
+    `hCount.txt=tmpTime.txt`,
+    `hCount.txt+=" records"`,
+    `if(${H('histCnt')}==0)`, `{`,
+    `log0.txt="No runs recorded yet."`,
+    `log1.txt=""`, `log2.txt=""`, `log3.txt=""`, `log4.txt=""`,
+    `}else`, `{`,
+    `log0.txt=${HT('hist0')}`,
+    `log1.txt=${HT('hist1')}`,
+    `log2.txt=${HT('hist2')}`,
+    `log3.txt=${HT('hist3')}`,
+    `log4.txt=${HT('hist4')}`,
+    `}`
+  ];
+}
+
+const histComps = [
+  pageRoot('history'),
+  picture(17),
+  ...sharedChromeComponents(17, false),
+  apply(text('hCount', 610, 110, 168, 22, '0 records', 17, FONT_18), { xcen: 2, pco: COL_DARK, vscope: 0 }),
+  ...Array.from({ length: 5 }, (_, i) => apply(text(`log${i}`, 42, 185 + i * 36, 718, 24, '', 17, FONT_18), {
+    xcen: 0, txt_maxl: 64, pco: COL_DARK, vscope: 0
+  })),
+  pressHotspot(17, 'btnClr', 664, 380, 114, 34, [
+    `${H('histCnt')}=0`,
+    `${HT('hist0')}=""`, `${HT('hist1')}=""`, `${HT('hist2')}=""`, `${HT('hist3')}=""`, `${HT('hist4')}=""`,
+    ...renderHistoryLines()
+  ]),
+  pressHotspot(17, 'btnBack', 636, 64, 140, 30, ['page 0']),
+  pressHotspot(17, 'btnHome', 12, 438, 112, 34, ['page 0']),
+  pressHotspot(17, 'btnMenu', 134, 438, 112, 34, ['page 1']),
+  buildLedTimer(),
+  timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderHistoryLines())]),
+  timer('tmUart', 50, buildUartParserLines(renderHistoryLines()))
+];
+event(histComps[0], 'codesloadend', [
+  'cirs 22,22,6,64107', ...clockLines, ...renderHistoryLines()
+]);
+
+// ==================== PAGES 14..16: SERVICE MODE (pic = 18..20) ====================
+function buildStopAllLines(pageRenderLines) {
+  return [
+    ...txFixed(0x60, '0000'),
+    ...['svcP1', 'svcP2', 'svcP3', 'svcP4', 'svcP5',
+        'svcFan', 'svcDrn', 'svcLedG', 'svcLedR',
+        'svcHMode', 'svcHDuty'].map(g => `${H(g)}=0`),
+    ...pageRenderLines()
+  ];
+}
+
+const svcOutToggles = [
+  ['p1Btn',   38,  184, 106, 52, 'P1',          'svcP1',   '1', COL_GREEN],
+  ['p2Btn',   153, 184, 106, 52, 'P2',          'svcP2',   '2', COL_GREEN],
+  ['p3Btn',   268, 184, 106, 52, 'P3',          'svcP3',   '3', COL_GREEN],
+  ['p4Btn',   95,  248, 106, 52, 'P4',          'svcP4',   '4', COL_GREEN],
+  ['p5Btn',   211, 248, 106, 52, 'P5',          'svcP5',   '5', COL_GREEN],
+  ['fanBtn',  418, 340, 168, 32, 'Fan P1.29',   'svcFan',  '7', COL_GREEN],
+  ['drnBtn',  596, 340, 168, 32, 'Drain P1.10', 'svcDrn',  '8', COL_GREEN],
+  ['ledGBtn', 418, 378, 168, 32, 'Run LED',     'svcLedG', '9', COL_GREEN],
+  ['ledRBtn', 596, 378, 168, 32, 'Fault LED',   'svcLedR', 'A', COL_RED]
+];
+
+function buildDualHeaterTxLines() {
+  const appendFixed = (gName, divisors) => [
+    `nTmp.val=${H(gName)}`,
+    ...divisors.flatMap(d => [
+      `nSec.val=nTmp.val/${d}`,
+      `nSec.val=nSec.val%10`,
+      `nMin.val+=nSec.val`,
+      `cov nSec.val,tmpTime.txt,0`,
+      `${HT('cfgTx')}+=tmpTime.txt`
+    ])
+  ];
+  const hexMap = (src) => [
+    `nSec.val=${src}`,
+    ...Array.from({ length: 16 }, (_, i) => [
+      `if(nSec.val==${i})`, `{`, `${HT('cfgTx')}+="${i.toString(16).toUpperCase()}"`, `}`
+    ]).flat()
+  ];
+  return [
+    `${HT('cfgTx')}=":W620E2"`,
+    `nMin.val=873`,
+    ...appendFixed('svcHDuty', [100, 10, 1]),
+    ...appendFixed('svcHPer', [10000, 1000, 100, 10, 1]),
+    ...appendFixed('svcHTon', [10000, 1000, 100, 10, 1]),
+    `nMin.val=nMin.val%256`,
+    `nMin.val=256-nMin.val`,
+    `nMin.val=nMin.val%256`,
+    ...hexMap('nMin.val/16'),
+    ...hexMap('nMin.val%16'),
+    `prints ${HT('cfgTx')},0`,
+    `printh 0D 0A`
+  ];
+}
+
+function renderSvcOutLines() {
+  return [
+    ...renderHeaderLines(),
+    ...svcOutToggles.flatMap(([name, , , , , label, gVar, , onCol]) => [
+      `if(${H(gVar)}==1)`, `{`,
+      `${name}.txt="${label}: ON"`,
+      `${name}.bco=${onCol}`,
+      `${name}.pco=${COL_WHITE}`,
+      `}else`, `{`,
+      `${name}.txt="${label}: OFF"`,
+      `${name}.bco=${COL_WELL_OFF}`,
+      `${name}.pco=${COL_DARK}`,
+      `}`
+    ]),
+    `cov ${H('svcHPer')},tmpTime.txt,0`,
+    `perVal.txt=tmpTime.txt`,
+    `perVal.txt+="ms"`,
+    `cov ${H('svcHTon')},tmpTime.txt,0`,
+    `tonVal.txt=tmpTime.txt`,
+    `tonVal.txt+="ms"`,
+    `hStat.txt="Mode: OFF | Duty: 0%"`,
+    `if(${H('svcHMode')}==1)`, `{`,
+    `cov ${H('svcHDuty')},tmpTime.txt,0`,
+    `hStat.txt="Mode: Direct PWM | Duty: "`,
+    `hStat.txt+=tmpTime.txt`,
+    `hStat.txt+="%"`,
+    `}`,
+    `if(${H('svcHMode')}==2)`, `{`,
+    `cov ${H('svcHDuty')},tmpTime.txt,0`,
+    `hStat.txt="Mode: Dual | "`,
+    `hStat.txt+=tmpTime.txt`,
+    `hStat.txt+="% | "`,
+    `cov ${H('svcHPer')},tmpTime.txt,0`,
+    `hStat.txt+=tmpTime.txt`,
+    `hStat.txt+="/"`,
+    `cov ${H('svcHTon')},tmpTime.txt,0`,
+    `hStat.txt+=tmpTime.txt`,
+    `hStat.txt+="ms"`,
+    `}`
+  ];
+}
+
+function buildSvcToggleBtn([name, x, y, w, h, label, gVar, cmdId]) {
+  const c = apply(text(name, x, y, w, h, `${label}: OFF`, 18, FONT_18), {
+    sta: 1, style: 1, borderw: 1, borderc: COL_PRESS_RING,
+    bco: COL_WELL_OFF, pco: COL_DARK, txt_maxl: 24, vscope: 0
+  });
+  event(c, 'codesdown', [
+    `fill ${x},${y},${w},3,${COL_PRESS_CAVITY}`,
+    `fill ${x},${y},3,${h},${COL_PRESS_CAVITY}`,
+    `line ${x + 1},${y + h - 1},${x + w - 1},${y + h - 1},${COL_PRESS_RIM}`,
+    `line ${x + w - 1},${y + 1},${x + w - 1},${y + h - 1},${COL_PRESS_RIM}`,
+    `draw ${x},${y},${x + w - 1},${y + h - 1},${COL_PRESS_EDGE}`
+  ]);
+  event(c, 'codesup', [
+    `if(${H(gVar)}==0)`, `{`,
+    `${H(gVar)}=1`,
+    ...txFixed(0x61, `${cmdId}1`),
+    `}else`, `{`,
+    `${H(gVar)}=0`,
+    ...txFixed(0x61, `${cmdId}0`),
+    `}`,
+    ...renderSvcOutLines()
+  ]);
+  return c;
+}
+
+const heaterPresets = [
+  ['hOff',  418, 53, '0000', 0, 0],
+  ['h25',   476, 53, '1025', 1, 25],
+  ['h50',   534, 53, '1050', 1, 50],
+  ['h75',   592, 53, '1075', 1, 75],
+  ['h100',  650, 53, '1100', 1, 100]
+];
+
+const svcOutComps = [
+  pageRoot('svc_out'),
+  picture(18),
+  ...sharedChromeComponents(18),
+  apply(text('hStat', 424, 175, 334, 20, 'Mode: OFF | Duty: 0%', 18, FONT_18), {
+    xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0
+  }),
+  apply(text('perVal', 453, 260, 98, 34, '1000ms', 18, FONT_18), { pco: COL_DARK, txt_maxl: 12, vscope: 0 }),
+  apply(text('tonVal', 631, 260, 98, 34, '500ms',  18, FONT_18), { pco: COL_DARK, txt_maxl: 12, vscope: 0 }),
+  ...svcOutToggles.map(buildSvcToggleBtn),
+  pressHotspot(18, 'allOn',  38,  350, 160, 46, [
+    ...['svcP1', 'svcP2', 'svcP3', 'svcP4', 'svcP5'].map(g => `${H(g)}=1`),
+    ...txFixed(0x61, '61'),
+    ...renderSvcOutLines()
+  ]),
+  pressHotspot(18, 'allOff', 214, 350, 160, 46, [
+    ...['svcP1', 'svcP2', 'svcP3', 'svcP4', 'svcP5'].map(g => `${H(g)}=0`),
+    ...txFixed(0x61, '60'),
+    ...renderSvcOutLines()
+  ]),
+  ...heaterPresets.map(([name, hx, hw, pay, hMode, hDuty]) =>
+    pressHotspot(18, name, hx, 204, hw, 36, [
+      `${H('svcHMode')}=${hMode}`,
+      `${H('svcHDuty')}=${hDuty}`,
+      ...txFixed(0x62, pay),
+      ...renderSvcOutLines()
+    ])
+  ),
+  pressHotspot(18, 'hDual', 708, 204, 55, 36, [
+    `if(${H('svcHDuty')}==0)`, `{`, `${H('svcHDuty')}=50`, `}`,
+    `${H('svcHMode')}=2`,
+    ...buildDualHeaterTxLines(),
+    ...renderSvcOutLines()
+  ]),
+  pressHotspot(18, 'perDn', 418, 260, 32, 34, [
+    `if(${H('svcHPer')}>=200)`, `{`, `${H('svcHPer')}-=100`, `}else`, `{`, `${H('svcHPer')}=100`, `}`,
+    `if(${H('svcHTon')}>${H('svcHPer')})`, `{`, `${H('svcHTon')}=${H('svcHPer')}`, `}`,
+    `if(${H('svcHMode')}==2)`, `{`, ...buildDualHeaterTxLines(), `}`,
+    ...renderSvcOutLines()
+  ]),
+  pressHotspot(18, 'perUp', 554, 260, 32, 34, [
+    `if(${H('svcHPer')}<=59900)`, `{`, `${H('svcHPer')}+=100`, `}else`, `{`, `${H('svcHPer')}=60000`, `}`,
+    `if(${H('svcHMode')}==2)`, `{`, ...buildDualHeaterTxLines(), `}`,
+    ...renderSvcOutLines()
+  ]),
+  pressHotspot(18, 'tonDn', 596, 260, 32, 34, [
+    `if(${H('svcHTon')}>=100)`, `{`, `${H('svcHTon')}-=100`, `}else`, `{`, `${H('svcHTon')}=0`, `}`,
+    `if(${H('svcHMode')}==2)`, `{`, ...buildDualHeaterTxLines(), `}`,
+    ...renderSvcOutLines()
+  ]),
+  pressHotspot(18, 'tonUp', 732, 260, 32, 34, [
+    `${H('svcHTon')}+=100`,
+    `if(${H('svcHTon')}>${H('svcHPer')})`, `{`, `${H('svcHTon')}=${H('svcHPer')}`, `}`,
+    `if(${H('svcHMode')}==2)`, `{`, ...buildDualHeaterTxLines(), `}`,
+    ...renderSvcOutLines()
+  ]),
+  pressHotspot(18, 'tabSens', 214, 106, 184, 32, ['page 15']),
+  pressHotspot(18, 'tabBus',  406, 106, 184, 32, ['page 16']),
+  pressHotspot(18, 'btnStop', 636, 106, 142, 32, buildStopAllLines(renderSvcOutLines)),
+  pressHotspot(18, 'btnBack', 636, 64, 140, 30, ['page 1']),
+  pressHotspot(18, 'btnHome', 12, 438, 112, 34, ['page 0']),
+  pressHotspot(18, 'btnMenu', 134, 438, 112, 34, ['page 1']),
+  buildLedTimer(),
+  timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderSvcOutLines())]),
+  timer('tmUart', 50, buildUartParserLines(renderSvcOutLines()))
+];
+event(svcOutComps[0], 'codesloadend', ['cirs 22,22,6,64107', ...clockLines, ...renderSvcOutLines()]);
+
+function renderSvcSensLines() {
+  return [
+    ...renderHeaderLines(),
+    `pt0.txt=${HT('svcPt0')}`,
+    `pt1.txt=${HT('svcPt1')}`,
+    `pt2.txt=${HT('svcPt2')}`,
+    `pt3.txt=${HT('svcPt3')}`,
+    `spiVal.txt=${HT('svcSpi')}`,
+    `dsVal.txt=${HT('svcDs18')}`,
+    `wlVal.txt=${HT('svcWl')}`,
+    `p130Val.txt=${HT('svcP130')}`
+  ];
+}
+
+const svcSensComps = [
+  pageRoot('svc_sens'),
+  picture(19),
+  ...sharedChromeComponents(19),
+  ...[0, 1, 2, 3].map(i => apply(text(`pt${i}`, 132, 182 + i * 44, 256, 26, '--', 19, FONT_18), {
+    xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0
+  })),
+  apply(text('spiVal',  42,  368, 346, 26, '--', 19, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
+  apply(text('dsVal',   492, 179, 264, 26, '--', 19, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
+  apply(text('wlVal',   492, 225, 264, 26, '--', 19, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
+  apply(text('p130Val', 444, 322, 312, 26, '--', 19, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
+  pressHotspot(19, 'mAdc',  438, 366, 156, 38, [`${H('svcP130M')}=0`, ...txFixed(0x63, '0')]),
+  pressHotspot(19, 'mDs28', 606, 366, 156, 38, [`${H('svcP130M')}=1`, ...txFixed(0x63, '1')]),
+  pressHotspot(19, 'tabOut',  22,  106, 184, 32, ['page 14']),
+  pressHotspot(19, 'tabBus',  406, 106, 184, 32, ['page 16']),
+  pressHotspot(19, 'btnStop', 636, 106, 142, 32, buildStopAllLines(renderSvcSensLines)),
+  pressHotspot(19, 'btnBack', 636, 64, 140, 30, ['page 1']),
+  pressHotspot(19, 'btnHome', 12, 438, 112, 34, ['page 0']),
+  pressHotspot(19, 'btnMenu', 134, 438, 112, 34, ['page 1']),
+  buildLedTimer(),
+  timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderSvcSensLines())]),
+  timer('tmUart', 50, buildUartParserLines(renderSvcSensLines()))
+];
+event(svcSensComps[0], 'codesloadend', ['cirs 22,22,6,64107', ...clockLines, ...renderSvcSensLines()]);
+
+function renderSvcBusLines() {
+  return [
+    ...renderHeaderLines(),
+    `eepVal.txt=${HT('svcEep')}`,
+    `p25Val.txt=${HT('svcP25')}`,
+    `u1Val.txt=${HT('svcU1')}`,
+    `u2Val.txt=${HT('svcU2')}`
+  ];
+}
+
+const svcBusComps = [
+  pageRoot('svc_bus'),
+  picture(20),
+  ...sharedChromeComponents(20),
+  apply(text('eepVal', 44,  182, 342, 26, '--', 20, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
+  apply(text('p25Val', 44,  320, 342, 26, '--', 20, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
+  apply(text('u1Val',  444, 204, 312, 26, '--', 20, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
+  apply(text('u2Val',  444, 272, 312, 26, '--', 20, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
+  pressHotspot(20, 'eepRun', 38,  224, 354, 38, txFixed(0x64, '1')),
+  pressHotspot(20, 'p25Arm', 38,  364, 84,  38, [`${H('svcP25A')}=1`, ...txFixed(0x65, '1')]),
+  pressHotspot(20, 'p25Dis', 128, 364, 84,  38, [`${H('svcP25A')}=0`, ...txFixed(0x65, '0')]),
+  pressHotspot(20, 'p25Pul', 218, 364, 84,  38, txFixed(0x65, '3')),
+  pressHotspot(20, 'p25Clr', 308, 364, 84,  38, txFixed(0x65, '2')),
+  pressHotspot(20, 'uPing',  438, 364, 156, 38, txFixed(0x66, '1')),
+  pressHotspot(20, 'uRst',   606, 364, 156, 38, txFixed(0x66, '0')),
+  pressHotspot(20, 'tabOut',  22,  106, 184, 32, ['page 14']),
+  pressHotspot(20, 'tabSens', 214, 106, 184, 32, ['page 15']),
+  pressHotspot(20, 'btnStop', 636, 106, 142, 32, buildStopAllLines(renderSvcBusLines)),
+  pressHotspot(20, 'btnBack', 636, 64, 140, 30, ['page 1']),
+  pressHotspot(20, 'btnHome', 12, 438, 112, 34, ['page 0']),
+  pressHotspot(20, 'btnMenu', 134, 438, 112, 34, ['page 1']),
+  buildLedTimer(),
+  timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderSvcBusLines())]),
+  timer('tmUart', 50, buildUartParserLines(renderSvcBusLines()))
+];
+event(svcBusComps[0], 'codesloadend', ['cirs 22,22,6,64107', ...clockLines, ...renderSvcBusLines()]);
+
+// ==================== SERIALIZE & SEAL (17 PAGES + 31 ICON SPRITES) ====================
+const pageDefs = [
+  ['home', homeComps],
+  ['menu', menuComps],
+  ['network', netComps],
+  ['datetime', dtComps],
+  ['cal_oper', calOperComps],
+  ['cal_sens', calSensComps],
+  ['cal_pid', calPidComps],
+  ['barcode', barcodeComps],
+  ['cal_edit', calEditComps],
+  ['rtc_time', rtcTimeComps],
+  ['rtc_date', rtcDateComps],
+  ['rtc_key', rtcKeyComps],
+  ['info', infoComps],
+  ['history', histComps],
+  ['svc_out', svcOutComps],
+  ['svc_sens', svcSensComps],
+  ['svc_bus', svcBusComps]
+];
+
+const pages = pageDefs.map(([pageName, comps], idx) => ({
+  name: `${idx}.pa`,
+  pageName,
+  data: page(pageName, comps),
+  components: comps.length
+}));
+
+const screenAssets = pageDefs.map(([pageName], idx) => ({
+  picId: 4 + idx,
+  file: path.join(v2Root, 'hmi/assets', `${pageName}.png`)
+}));
+
+const iconFiles = [
+  ...[0, 1, 2, 3].map(s => `wifi_${s}.png`),
+  'usb_unknown.png', 'usb_0.png', 'usb_1.png', 'usb_2.png',
+  'wl_unknown.png',
+  ...['neutral', 'blue', 'green', 'yellow', 'red'].flatMap(tone =>
+    [0, 1, 2, 3].map(lvl => `wl_${lvl}_${tone}.png`)
+  ),
+  'start_up.png',
+  'start_down.png'
+];
+const iconAssets = iconFiles.map((f, idx) => ({
+  picId: WIFI_BASE + idx,
+  file: path.join(v2Root, 'hmi/assets/icons', f)
+}));
+const allAssets = [...screenAssets, ...iconAssets];
+
+const imageEntries = [];
+for (const s of allAssets) {
+  const pair = hmiImages.encodePair(fs.readFileSync(s.file));
+  imageEntries.push({ name: `${s.picId}.is`, data: pair.is }, { name: `${s.picId}.i`, data: pair.i });
+}
+
+const originals = entries.filter(e => /\.(i|is|zi)$/.test(e.name)).map(e => ({
+  name: e.name,
+  data: Buffer.from(blob(e))
+}));
+const fontEntries = [18, 24, 32, 72, 88, 48].map((size, i) => ({
+  name: `${5 + i}.zi`,
+  data: fs.readFileSync(path.join(fontsRef, `SegoeUI${size}.zi`))
+}));
+
+const refs = [
+  ...Array.from({ length: 4 + allAssets.length }, (_, i) => ({ type: 'i', name: `${i}.i` })),
+  ...['0.zi', '3.zi', '4.zi', ...fontEntries.map(f => f.name)].map(name => ({ type: 'zi', name })),
+  ...pages.map(p => ({ type: 'pa', name: p.name }))
+];
+
+const main = Buffer.alloc(96 + refs.length * 16);
+blob(entries.find(e => e.name === 'main.HMI')).copy(main, 0, 0, 96);
+main.writeUInt32LE(refs.length, 28);
+main.writeUInt32LE(pages.length, 36);
+refs.forEach((r, i) => {
+  main.write(r.type, 96 + i * 16, 8, 'ascii');
+  main.write(r.name, 104 + i * 16, 8, 'ascii');
+});
+crc.sealManifest(main);
+
+// NEVER write rtc0..rtc6 inside Program.s
+const program = Buffer.from(
+  '// May Ra Dong v2 - 17 Pages (Radiometer Style + Service Mode)\r\nint sys0=0,sys1=0,sys2=0\r\nbaud=115200\r\ndim=100\r\nrecmod=1\r\npage 0\r\n',
+  'ascii'
+);
+
+const all = [
+  { name: 'Program.s', data: program },
+  { name: 'main.HMI', data: main },
+  ...originals,
+  ...fontEntries,
+  ...imageEntries,
+  ...pages.map(p => ({ name: p.name, data: p.data }))
+];
+
+const prefix = Buffer.from(source.subarray(0, 0x700000));
+prefix.fill(0, 0, 0x100000);
+prefix.writeUInt32LE(all.length, 0);
+let offset = prefix.length;
+all.forEach((e, i) => {
+  const at = 4 + i * 28;
+  prefix.write(e.name, at, 16, 'ascii');
+  prefix.writeUInt32LE(offset, at + 16);
+  prefix.writeUInt32LE(e.data.length, at + 20);
+  prefix[at + 25] = (e.data.length >>> 8) & 255;
+  prefix[at + 26] = (e.data.length >>> 16) & 255;
+  prefix[at + 27] = (e.data.length >>> 24) & 255;
+  offset += e.data.length;
+});
+crc.sealDirectory(prefix);
+prefix.copy(prefix, 0x80000, 0, 4 + all.length * 28 + 4);
+
+const output = Buffer.concat([prefix, ...all.map(e => e.data)]);
+const validation = crc.validate(output);
+if (!validation.valid) throw new Error('CRC validation failed: ' + JSON.stringify(validation));
+
+let outPath = process.argv[2]
+  ? path.resolve(process.argv[2])
+  : path.join(v2Root, 'hmi/build/may_ra_dong_v2.HMI');
+let lockedFallback = false;
+try {
+  fs.writeFileSync(outPath, output);
+} catch (err) {
+  if ((err.code === 'EBUSY' || err.code === 'EPERM') && !process.argv[2]) {
+    outPath = path.join(v2Root, 'hmi/build/may_ra_dong_v2_updated.HMI');
+    fs.writeFileSync(outPath, output);
+    lockedFallback = true;
+  } else {
+    throw err;
+  }
+}
+console.log(JSON.stringify({
+  target: outPath,
+  lockedFallback,
+  bytes: output.length,
+  pages: pages.map(p => ({ name: p.name, pageName: p.pageName, components: p.components })),
+  checksumsValid: validation.valid
+}, null, 2));

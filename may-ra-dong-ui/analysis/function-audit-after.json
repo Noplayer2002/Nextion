@@ -1,0 +1,37 @@
+{
+  "target": "may_ra_dong_ui_function_audit.HMI",
+  "steps": [
+    {
+      "label": "cold",
+      "value": "--",
+      "raw": 0,
+      "waterAge": 60,
+      "fsm": -1,
+      "status": "Error"
+    },
+    {
+      "label": "W12 only",
+      "value": "37.5",
+      "raw": 375,
+      "waterAge": 1,
+      "fsm": -1,
+      "status": "Error"
+    },
+    {
+      "label": "W31 Warming",
+      "value": "37.5",
+      "raw": 375,
+      "waterAge": 2,
+      "fsm": 5,
+      "status": "Warming"
+    },
+    {
+      "label": "fresh W12; old W31",
+      "value": "38.2",
+      "raw": 382,
+      "waterAge": 1,
+      "fsm": 5,
+      "status": "Warming"
+    }
+  ]
+}

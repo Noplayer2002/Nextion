@@ -1,0 +1,19 @@
+{
+  "date": "2026-11-17",
+  "target": "may_ra_dong_ui_status_only.HMI",
+  "pages": 21,
+  "compile": {
+    "errors": 0,
+    "warnings": 0,
+    "firmwareBytes": 6699828
+  },
+  "verification": {
+    "nodeTests": 76,
+    "domScenarios": 7
+  },
+  "pending": [
+    "LPC function identifying Warming",
+    "LPC warming-complete function for Start"
+  ],
+  "hardwareFlashed": false
+}

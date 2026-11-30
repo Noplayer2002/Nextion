@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Máy Rã Đông v2 — Radiometer Style (Home · Menu · Network · Clock · Calib · Service · Barcodes)</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="studio-shell">
+    <header class="studio-topbar">
+      <div class="studio-brand">
+        <span class="brand-dot"></span>
+        <div>
+          <strong>MÁY RÃ ĐÔNG v2 — RADIOMETER STYLE</strong>
+          <small>NX8048P050_011 · 800×480 · 17 PAGES · SERVICE MODE</small>
+        </div>
+      </div>
+      <nav class="studio-nav" aria-label="Chuyển trang nhanh">
+        <button type="button" class="studio-tab is-active" data-goto="home">Home</button>
+        <button type="button" class="studio-tab" data-goto="menu">Menu</button>
+        <button type="button" class="studio-tab" data-goto="network">Network</button>
+        <button type="button" class="studio-tab" data-goto="datetime">Date &amp; Time</button>
+        <button type="button" class="studio-tab" data-goto="calib">Calibration</button>
+        <button type="button" class="studio-tab" data-goto="service">Service</button>
+        <button type="button" class="studio-tab" data-goto="barcode">Barcodes</button>
+        <button type="button" class="studio-tab" data-goto="info">Info</button>
+        <button type="button" class="studio-tab" data-goto="history">Data Logs</button>
+      </nav>
+    </header>
+
+    <!-- Medical Bezel Frame -->
+    <div class="device-bezel">
+      <div class="display-scale-wrap">
+        <div class="nextion-screen" id="nextion-screen">
+
+          <!-- SHARED TOP STATUS BAR (y: 0..44, Data logs restored, Analyzer status removed) -->
+          <header class="hmi-header">
+            <div class="header-left" id="status-trigger" title="Trạng thái W31 (Ready/Warming/Running/Error)">
+              <span class="status-led" id="status-led" data-state="ready"></span>
+              <span class="status-text" id="status-text">Ready</span>
+            </div>
+
+            <div class="header-right-group">
+              <button type="button" class="med-btn header-logs-btn" id="btn-data-logs" data-goto="history" title="Mở lịch sử vận hành (Run History)">
+                <span class="folder-icon">📁</span>
+                <span>Data logs</span>
+              </button>
+              <div class="header-icons">
+              <div class="wl-icon-wrap" title="Mức nước (W1E) & màu theo nhiệt độ bể (W12)">
+                <svg id="icon-wl" viewBox="0 0 52 44" width="32" height="27"></svg>
+              </div>
+              <div class="usb-slot" title="USB 1 (Native - W30)">
+                <svg id="icon-usba" viewBox="0 0 34 26" width="30" height="22"></svg>
+                <span>USB 1</span>
+              </div>
+              <div class="usb-slot" title="USB 2 (CH376 Scanner - W30)">
+                <svg id="icon-usbb" viewBox="0 0 34 26" width="30" height="22"></svg>
+                <span>USB 2</span>
+              </div>
+              <div class="wifi-slot" title="Trạng thái Wi-Fi / Cloud (W20)">
+                <svg id="icon-wifi" viewBox="0 0 32 26" width="28" height="24"></svg>
+              </div>
+              </div>
+            </div>
+          </header>
+
+          <!-- SIGNATURE GREEN STATUS STRIP (y: 44..52) -->
+          <div class="green-status-strip" aria-label="Trạng thái cảm biến">
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span>
+          </div>
+
+          <!-- ==================== PAGE 0: HOME (2 BATCHES) ==================== -->
+          <section class="hmi-workspace page-view" id="page-home">
+            <div class="workspace-h-divider"></div>
+
+            <!-- TOP-LEFT: ZONE A TIMER -->
+            <div class="batch-left batch-top" data-zone="0">
+              <div class="q-controls">
+                <button type="button" class="circle-chevron up" data-ch="0" data-dir="1" aria-label="Tăng thời gian Zone A">
+                  <svg viewBox="0 0 40 40"><path d="M12 21 L20 13 L28 21 M12 28 L20 20 L28 28"/></svg>
+                </button>
+                <button type="button" class="circle-chevron down" data-ch="0" data-dir="-1" aria-label="Giảm thời gian Zone A">
+                  <svg viewBox="0 0 40 40"><path d="M12 13 L20 21 L28 13 M12 20 L20 28 L28 20"/></svg>
+                </button>
+              </div>
+              <div class="q-timer-wrap">
+                <span class="q-label">TOP BATCH · ZONE A</span>
+                <div class="timer-display" id="timer-0" role="button" tabindex="0">
+                  <span class="t-min">00</span><span class="t-colon">:</span><span class="t-sec">00</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- TOP-RIGHT: ZONE A TEMP (W14) -->
+            <div class="batch-right batch-top">
+              <div class="zone-card" id="zone-card-a">
+                <div class="zone-card-head">
+                  <span class="zone-tag">ZONE A (01–08)</span>
+                  <span class="zone-bags" id="bags-a">0 / 8 bags</span>
+                </div>
+                <div class="zone-temp-wrap">
+                  <span class="zone-temp" id="zone-temp-a">--</span>
+                  <span class="zone-unit">°C</span>
+                </div>
+                <div class="zone-card-foot">
+                  <span>PT1000 Ch2 · W14</span>
+                  <span class="zone-age" id="age-a">Waiting</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- BOTTOM-LEFT: ZONE B TIMER -->
+            <div class="batch-left batch-bottom" data-zone="1">
+              <div class="q-controls">
+                <button type="button" class="circle-chevron up" data-ch="1" data-dir="1" aria-label="Tăng thời gian Zone B">
+                  <svg viewBox="0 0 40 40"><path d="M12 21 L20 13 L28 21 M12 28 L20 20 L28 28"/></svg>
+                </button>
+                <button type="button" class="circle-chevron down" data-ch="1" data-dir="-1" aria-label="Giảm thời gian Zone B">
+                  <svg viewBox="0 0 40 40"><path d="M12 13 L20 21 L28 13 M12 20 L20 28 L28 20"/></svg>
+                </button>
+              </div>
+              <div class="q-timer-wrap">
+                <span class="q-label">BOTTOM BATCH · ZONE B</span>
+                <div class="timer-display is-selected" id="timer-1" role="button" tabindex="0">
+                  <span class="t-min is-part-active">00</span><span class="t-colon">:</span><span class="t-sec">00</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- BOTTOM-RIGHT: ZONE B TEMP (W15) -->
+            <div class="batch-right batch-bottom">
+              <div class="zone-card" id="zone-card-b">
+                <div class="zone-card-head">
+                  <span class="zone-tag">ZONE B (09–16)</span>
+                  <span class="zone-bags" id="bags-b">0 / 8 bags</span>
+                </div>
+                <div class="zone-temp-wrap">
+                  <span class="zone-temp" id="zone-temp-b">--</span>
+                  <span class="zone-unit">°C</span>
+                </div>
+                <div class="zone-card-foot">
+                  <span>PT1000 Ch3 · W15</span>
+                  <span class="zone-age" id="age-b">Waiting</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- CENTER PILLAR: Bath W12 (read-only) | SP W40 (editable) | Central Start/Stop -->
+            <button type="button" class="mini-circle info-btn home-info-fab" id="btn-info" data-goto="info" title="Mở System Information (page 12)">i</button>
+            <div class="center-pillar">
+              <div class="pillar-kicker">BATH TEMP (W12 · °C)</div>
+              <div class="temp-box" id="temp-box" title="Nhiệt độ bể chính (W12 - chỉ đọc)">
+                <span id="bath-temp">--</span>
+              </div>
+
+              <div class="pillar-divider"></div>
+
+              <div class="pillar-kicker">SETPOINT (W40 · °C)</div>
+              <div class="sp-box" id="sp-box" title="Nhiệt độ đặt W40">
+                <span id="sp-val">--</span>
+              </div>
+              <div class="sp-controls">
+                <button type="button" class="med-btn sp-step-btn" id="temp-down" aria-label="Giảm SP W40">−</button>
+                <button type="button" class="med-btn sp-step-btn" id="temp-up" aria-label="Tăng SP W40">+</button>
+                <button type="button" class="med-btn is-primary sp-save-btn" id="btn-save">Save</button>
+              </div>
+              <div class="save-notice" id="save-notice">W40 Ready</div>
+
+              <div class="pillar-divider"></div>
+
+              <div class="start-hint" id="start-hint">Locked (Wait)</div>
+              <button type="button" class="start-btn" id="btn-start" disabled>Start</button>
+              <div class="start-note">W31=0000 · Start→W17 · Done→W18</div>
+            </div>
+          </section>
+
+          <!-- ==================== PAGE 1: MENU (2x2 GRID) ==================== -->
+          <section class="hmi-workspace page-view subpage-layout" id="page-menu" hidden>
+            <div class="subpage-banner">
+              <div class="banner-title-group">
+                <span class="banner-kicker">DEVICE / NAVIGATION</span>
+                <h2>System Menu</h2>
+              </div>
+              <span class="banner-note">Network, RTC, Calibration &amp; Service</span>
+            </div>
+
+            <div class="menu-grid">
+              <button type="button" class="menu-tile is-linked" data-goto="network">
+                <span class="tile-icon">
+                  <svg viewBox="0 0 36 36"><path d="M6 15 C13 8, 23 8, 30 15 M10 20 C14.5 15.5, 21.5 15.5, 26 20 M14.5 25 C16.5 23, 19.5 23, 21.5 25" fill="none" stroke="#18477c" stroke-width="2.6" stroke-linecap="round"/><circle cx="18" cy="29" r="2.2" fill="#18477c"/></svg>
+                </span>
+                <span class="tile-body">
+                  <strong>Network</strong>
+                  <small>Wi-Fi, IPv4 &amp; TCP/Cloud status</small>
+                </span>
+                <span class="tile-arrow">›</span>
+              </button>
+
+              <button type="button" class="menu-tile is-linked" data-goto="datetime">
+                <span class="tile-icon">
+                  <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="12" fill="none" stroke="#18477c" stroke-width="2.4"/><path d="M18 11 V18 L23 21" fill="none" stroke="#18477c" stroke-width="2.4" stroke-linecap="round"/></svg>
+                </span>
+                <span class="tile-body">
+                  <strong>Date &amp; Time</strong>
+                  <small>Device RTC clock &amp; calendar</small>
+                </span>
+                <span class="tile-arrow">›</span>
+              </button>
+
+              <button type="button" class="menu-tile is-linked" data-goto="calib">
+                <span class="tile-icon">
+                  <svg viewBox="0 0 36 36"><path d="M11 8 V28 M18 8 V28 M25 8 V28" stroke="#18477c" stroke-width="2.2" stroke-linecap="round"/><rect x="8" y="12" width="6" height="4" rx="1" fill="#1e7d47"/><rect x="15" y="20" width="6" height="4" rx="1" fill="#1e7d47"/><rect x="22" y="14" width="6" height="4" rx="1" fill="#1e7d47"/></svg>
+                </span>
+                <span class="tile-body">
+                  <strong>Calibration</strong>
+                  <small>Operating, Sensors 1–4 &amp; PID</small>
+                </span>
+                <span class="tile-arrow">›</span>
+              </button>
+
+              <button type="button" class="menu-tile is-linked" data-goto="service">
+                <span class="tile-icon">
+                  <svg viewBox="0 0 36 36"><path d="M10 10 L18 18 L15 21 L7 13 A6 6 0 0 1 13 7 L20 14 L26 8 L29 11 L23 17 L29 23 A5 5 0 0 1 22 30 L16 24 L11 29 L8 26 L13 21" fill="none" stroke="#18477c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+                <span class="tile-body">
+                  <strong>Service</strong>
+                  <small>Hardware I/O, sensors &amp; bus tests</small>
+                </span>
+                <span class="tile-arrow">›</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- ==================== PAGE 2: NETWORK ==================== -->
+          <section class="hmi-workspace page-view subpage-layout" id="page-network" hidden>
+            <div class="subpage-banner">
+              <div class="banner-title-group">
+                <span class="banner-kicker">SYSTEM / NETWORK</span>
+                <h2>Network</h2>
+              </div>
+              <button type="button" class="med-btn" data-goto="menu">◀ Back to Menu</button>
+            </div>
+
+            <div class="net-top-grid">
+              <div class="panel-card">
+                <div class="card-head-row">
+                  <span class="card-kicker">WI-FI (W1A / W1B)</span>
+                  <span class="status-pill is-bad" id="net-wifi-pill">Offline</span>
+                </div>
+                <div class="kv-list">
+                  <div class="kv-row"><span>IP Address</span><strong id="net-local-ip">--</strong></div>
+                  <div class="kv-row"><span>Subnet Mask</span><strong id="net-subnet-mask">--</strong></div>
+                </div>
+              </div>
+
+              <div class="panel-card">
+                <div class="card-head-row">
+                  <span class="card-kicker">TCP SERVER (W1C / W1D)</span>
+                  <span class="status-pill is-bad" id="net-tcp-pill">Disconnected</span>
+                </div>
+                <div class="kv-list">
+                  <div class="kv-row"><span>Server IP</span><strong id="net-server-ip">--</strong></div>
+                  <div class="kv-row"><span>Port</span><strong id="net-server-port">--</strong></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-card net-cloud-card">
+              <div class="card-head-row">
+                <span class="card-kicker">CLOUD CONNECTION (W20)</span>
+                <span class="status-pill is-bad" id="net-cloud-pill">Offline</span>
+              </div>
+              <p class="cloud-desc" id="net-cloud-desc">Waiting for network link (W20).</p>
+            </div>
+          </section>
+
+          <!-- ==================== PAGE 3: DATE & TIME ==================== -->
+          <section class="hmi-workspace page-view subpage-layout" id="page-datetime" hidden>
+            <div class="subpage-banner">
+              <div class="banner-title-group">
+                <span class="banner-kicker">SYSTEM / CLOCK</span>
+                <h2>Date &amp; Time</h2>
+              </div>
+              <button type="button" class="med-btn" data-goto="menu">◀ Back to Menu</button>
+            </div>
+
+            <div class="panel-card dt-center-card">
+              <div class="card-kicker">REAL-TIME CLOCK (RTC)</div>
+              <button type="button" class="dt-row-btn" id="btn-open-rtc-time">
+                <span class="dt-row-label">Time</span>
+                <span class="dt-row-value" id="dt-time">00 : 00 : 00</span>
+                <span class="dt-row-arrow">›</span>
+              </button>
+              <button type="button" class="dt-row-btn" id="btn-open-rtc-date">
+                <span class="dt-row-label">Date</span>
+                <span class="dt-row-value" id="dt-date">2026 - 11 - 23</span>
+                <span class="dt-row-arrow">›</span>
+              </button>
+              <div class="dt-helper">Tap Time or Date row to adjust device RTC (writes rtc0–rtc5 on Save only).</div>
+            </div>
+          </section>
+
+          <!-- ==================== PAGE 4/5/6: CALIBRATION ==================== -->
+          <section class="hmi-workspace page-view subpage-layout" id="page-calib" hidden>
+            <div class="subpage-banner">
+              <div class="banner-title-group">
+                <span class="banner-kicker">SYSTEM / CALIBRATION</span>
+                <h2>Calibration</h2>
+              </div>
+              <button type="button" class="med-btn" data-goto="menu">◀ Back to Menu</button>
+            </div>
+
+            <div class="cal-tabs">
+              <button type="button" class="med-btn cal-tab is-active" data-caltab="oper">Operating</button>
+              <button type="button" class="med-btn cal-tab" data-caltab="sens">Sensors 1–4</button>
+              <button type="button" class="med-btn cal-tab" data-caltab="pid">PID</button>
+            </div>
+
+            <!-- Tab 1: Operating W40..W44 -->
+            <div class="cal-panel" id="cal-panel-oper">
+              <div class="cal-oper-grid">
+                <button type="button" class="panel-card cal-tile" data-calidx="0">
+                  <span class="card-kicker">OPERATING TEMP (W40)</span>
+                  <div class="cal-val-row"><strong id="cal-v0">--</strong><span>°C</span></div>
+                  <small>Tap tile to edit</small>
+                </button>
+                <button type="button" class="panel-card cal-tile" data-calidx="1">
+                  <span class="card-kicker">DISINFECTION TEMP (W41)</span>
+                  <div class="cal-val-row"><strong id="cal-v1">--</strong><span>°C</span></div>
+                  <small>Tap tile to edit</small>
+                </button>
+                <button type="button" class="panel-card cal-tile" data-calidx="2">
+                  <span class="card-kicker">FAN SETPOINT (W42)</span>
+                  <div class="cal-val-row"><strong id="cal-v2">--</strong><span>°C</span></div>
+                  <small>Tap tile to edit</small>
+                </button>
+                <button type="button" class="panel-card cal-tile" data-calidx="4">
+                  <span class="card-kicker">MINIMUM TEMP (W44)</span>
+                  <div class="cal-val-row"><strong id="cal-v4">--</strong><span>°C</span></div>
+                  <small>Tap tile to edit</small>
+                </button>
+                <button type="button" class="panel-card cal-tile" data-calidx="3">
+                  <span class="card-kicker">MAXIMUM TEMP (W43)</span>
+                  <div class="cal-val-row"><strong id="cal-v3">--</strong><span>°C</span></div>
+                  <small>Tap tile to edit</small>
+                </button>
+                <div class="panel-card cal-status-tile">
+                  <span class="card-kicker">LPC READBACK STATUS</span>
+                  <div class="cal-status-box" id="cal-oper-status">Tap tile to edit</div>
+                  <small>Two-way write W40..W44</small>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tab 2: Sensors 1-4 W45..W4C -->
+            <div class="cal-panel" id="cal-panel-sens" hidden>
+              <div class="panel-card sens-table-card">
+                <div class="sens-head">
+                  <span>SENSOR CHANNEL</span>
+                  <span>TEMPERATURE OFFSET</span>
+                  <span>R CAL</span>
+                </div>
+                <div class="sens-row"><strong>Sensor 1</strong><span id="sens-off-1">--</span><span id="sens-r-1">--</span></div>
+                <div class="sens-row"><strong>Sensor 2</strong><span id="sens-off-2">--</span><span id="sens-r-2">--</span></div>
+                <div class="sens-row"><strong>Sensor 3</strong><span id="sens-off-3">--</span><span id="sens-r-3">--</span></div>
+                <div class="sens-row"><strong>Sensor 4</strong><span id="sens-off-4">--</span><span id="sens-r-4">--</span></div>
+              </div>
+            </div>
+
+            <!-- Tab 3: PID W4D..W4F -->
+            <div class="cal-panel" id="cal-panel-pid" hidden>
+              <div class="pid-grid">
+                <div class="panel-card pid-card">
+                  <span class="card-kicker">PROPORTIONAL (W4D)</span>
+                  <h3>Kp</h3>
+                  <div class="pid-val" id="pid-kp">--</div>
+                  <small>Read-only from controller</small>
+                </div>
+                <div class="panel-card pid-card">
+                  <span class="card-kicker">INTEGRAL (W4E)</span>
+                  <h3>Ti</h3>
+                  <div class="pid-val" id="pid-ti">--</div>
+                  <small>Read-only from controller</small>
+                </div>
+                <div class="panel-card pid-card">
+                  <span class="card-kicker">DERIVATIVE (W4F)</span>
+                  <h3>Td</h3>
+                  <div class="pid-val" id="pid-td">--</div>
+                  <small>Read-only from controller</small>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== PAGE 7: BARCODES ==================== -->
+          <section class="hmi-workspace page-view subpage-layout" id="page-barcode" hidden>
+            <div class="subpage-banner">
+              <div class="banner-title-group">
+                <span class="banner-kicker">SYSTEM / SAMPLE TRACKING</span>
+                <h2>Barcodes (FC01 – FC10)</h2>
+              </div>
+              <button type="button" class="med-btn" data-goto="home">◀ Back to Home</button>
+            </div>
+
+            <div class="bc-columns">
+              <div class="panel-card bc-card">
+                <div class="card-head-row">
+                  <span class="card-kicker">ZONE A (01 – 08)</span>
+                  <span class="bc-cnt-pill" id="bc-count-a">0 / 8</span>
+                </div>
+                <div class="bc-list" id="bc-list-a"></div>
+              </div>
+
+              <div class="panel-card bc-card">
+                <div class="card-head-row">
+                  <span class="card-kicker">ZONE B (09 – 16)</span>
+                  <span class="bc-cnt-pill" id="bc-count-b">0 / 8</span>
+                </div>
+                <div class="bc-list" id="bc-list-b"></div>
+              </div>
+            </div>
+
+            <div class="bc-wedge-bar">
+              <label for="bc-scan-input">USB Scanner (Keyboard Wedge):</label>
+              <input type="text" id="bc-scan-input" maxlength="32" placeholder="Quét hoặc gõ mã túi rồi nhấn Enter...">
+              <button type="button" class="med-btn" id="btn-bc-add">Add</button>
+              <button type="button" class="med-btn" id="btn-bc-clear">Clear slot</button>
+            </div>
+          </section>
+
+          <!-- ==================== PAGE 12: INFORMATION (via Home 'i' only) ==================== -->
+          <section class="hmi-workspace page-view subpage-layout" id="page-info" hidden>
+            <div class="subpage-banner">
+              <div class="banner-title-group">
+                <span class="banner-kicker">DEVICE / SYSTEM INFORMATION</span>
+                <h2>System Information</h2>
+              </div>
+              <button type="button" class="med-btn" data-goto="home">◀ Back to Home</button>
+            </div>
+
+            <div class="info-grid">
+              <div class="panel-card info-card">
+                <span class="card-kicker">DEVICE OVERVIEW</span>
+                <h3>Plasma Thawing System</h3>
+                <p class="info-desc">Two process zones (Zone A top / Zone B bottom). Eight bag positions per zone.</p>
+                <div class="info-rows">
+                  <div class="info-row"><span>Display</span><strong>NX8048P050_011</strong></div>
+                  <div class="info-row"><span>Resolution</span><strong>800 × 480</strong></div>
+                  <div class="info-row"><span>UART Protocol</span><strong>Test1 · 115200 8N1</strong></div>
+                </div>
+              </div>
+
+              <div class="panel-card info-card">
+                <span class="card-kicker">SOFTWARE VERSIONS &amp; DIAGNOSTICS</span>
+                <div class="info-rows">
+                  <div class="info-row"><span>System software</span><strong>Not received</strong></div>
+                  <div class="info-row"><span>ESP32 gateway</span><strong>Not received</strong></div>
+                  <div class="info-row"><span>LPC controller</span><strong>Not received</strong></div>
+                  <div class="info-row"><span>HMI project</span><strong>v2.1 (17 pages + Service)</strong></div>
+                </div>
+                <div class="info-divider"></div>
+                <div class="info-rows">
+                  <div class="info-row"><span>Board temp (W11)</span><strong id="info-board-temp">--</strong></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== PAGE 13: HISTORY / DATA LOGS ==================== -->
+          <section class="hmi-workspace page-view subpage-layout" id="page-history" hidden>
+            <div class="subpage-banner">
+              <div class="banner-title-group">
+                <span class="banner-kicker">DEVICE / DATA LOGS</span>
+                <h2>Run History</h2>
+              </div>
+              <button type="button" class="med-btn" data-goto="home">◀ Back to Home</button>
+            </div>
+
+            <div class="hist-toolbar">
+              <div class="hist-filters">
+                <button type="button" class="med-btn hist-flt is-active" data-hflt="all">All</button>
+                <button type="button" class="med-btn hist-flt" data-hflt="completed">Completed</button>
+                <button type="button" class="med-btn hist-flt" data-hflt="stopped">Stopped</button>
+              </div>
+              <strong class="hist-count" id="hist-count">0 records</strong>
+            </div>
+
+            <div class="panel-card hist-card">
+              <div class="hist-head">
+                <span>DATE / TIME</span>
+                <span>BATH TEMP</span>
+                <span>BAGS</span>
+                <span>RESULT</span>
+              </div>
+              <div class="hist-rows" id="hist-rows"></div>
+            </div>
+
+            <div class="hist-foot">
+              <span>Tự động ghi log khi W31 chuyển từ Running (0002) → Ready/End/Error.</span>
+              <button type="button" class="med-btn" id="btn-hist-clear">Clear logs</button>
+            </div>
+          </section>
+
+          <!-- ==================== PAGES 14..16: SERVICE MODE ==================== -->
+          <section class="hmi-workspace page-view subpage-layout" id="page-service" hidden>
+            <div class="subpage-banner">
+              <div class="banner-title-group">
+                <span class="banner-kicker">SERVICE MODE / HARDWARE TEST</span>
+                <h2>Service Diagnostics</h2>
+              </div>
+              <button type="button" class="med-btn" data-goto="menu">◀ Back to Menu</button>
+            </div>
+
+            <div class="svc-toolbar">
+              <div class="svc-tabs">
+                <button type="button" class="med-btn svc-tab is-active" data-svctab="out">1. Outputs &amp; PWM</button>
+                <button type="button" class="med-btn svc-tab" data-svctab="sens">2. Sensors &amp; Analog</button>
+                <button type="button" class="med-btn svc-tab" data-svctab="bus">3. Bus, IRQ &amp; UART</button>
+              </div>
+              <button type="button" class="svc-stop-btn" id="btn-svc-stop">STOP ALL</button>
+            </div>
+
+            <!-- Tab 1: Outputs & PWM -->
+            <div class="svc-panel" id="svc-panel-out">
+              <div class="svc-out-grid">
+                <div class="panel-card svc-card">
+                  <span class="card-kicker">CIRCULATION PUMPS (P2.1–2.4, P2.6)</span>
+                  <div class="svc-pump-grid">
+                    <button type="button" class="svc-toggle-btn" id="svc-p1" data-svcout="1">P1: OFF</button>
+                    <button type="button" class="svc-toggle-btn" id="svc-p2" data-svcout="2">P2: OFF</button>
+                    <button type="button" class="svc-toggle-btn" id="svc-p3" data-svcout="3">P3: OFF</button>
+                    <button type="button" class="svc-toggle-btn" id="svc-p4" data-svcout="4">P4: OFF</button>
+                    <button type="button" class="svc-toggle-btn" id="svc-p5" data-svcout="5">P5: OFF</button>
+                  </div>
+                  <div class="svc-note">Pin map: P2.1, P2.2, P2.3, P2.4, P2.6</div>
+                  <div class="svc-pair-row">
+                    <button type="button" class="med-btn" id="svc-pumps-on">All 5 Pumps ON</button>
+                    <button type="button" class="med-btn" id="svc-pumps-off">All 5 Pumps OFF</button>
+                  </div>
+                </div>
+
+                <div class="svc-right-col">
+                  <div class="panel-card svc-card">
+                    <span class="card-kicker">HEATER PWM1.1 (P2.0 · 10 KHZ)</span>
+                    <div class="svc-readout-well" id="svc-heat-stat">Mode: OFF | Duty: 0%</div>
+                    <div class="svc-heat-row">
+                      <button type="button" class="med-btn svc-heat-btn is-primary" data-svcheat="0000">OFF</button>
+                      <button type="button" class="med-btn svc-heat-btn" data-svcheat="1025">25%</button>
+                      <button type="button" class="med-btn svc-heat-btn" data-svcheat="1050">50%</button>
+                      <button type="button" class="med-btn svc-heat-btn" data-svcheat="1075">75%</button>
+                      <button type="button" class="med-btn svc-heat-btn" data-svcheat="1100">100%</button>
+                      <button type="button" class="med-btn svc-heat-btn" data-svcheat="2050">Dual</button>
+                    </div>
+                    <div class="svc-dual-bar">
+                      <div class="svc-dual-field">
+                        <span>Dual T (ms)</span>
+                        <div class="svc-dual-stepper">
+                          <button type="button" class="med-btn" id="svc-per-dn" aria-label="Giảm chu kỳ T">−</button>
+                          <input type="number" id="svc-per-in" min="20" max="60000" step="100" value="1000">
+                          <button type="button" class="med-btn" id="svc-per-up" aria-label="Tăng chu kỳ T">+</button>
+                        </div>
+                      </div>
+                      <div class="svc-dual-field">
+                        <span>Dual Ton (ms)</span>
+                        <div class="svc-dual-stepper">
+                          <button type="button" class="med-btn" id="svc-ton-dn" aria-label="Giảm Ton">−</button>
+                          <input type="number" id="svc-ton-in" min="0" max="60000" step="100" value="500">
+                          <button type="button" class="med-btn" id="svc-ton-up" aria-label="Tăng Ton">+</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="panel-card svc-card">
+                    <span class="card-kicker">FAN, DRAIN &amp; STATUS LEDS</span>
+                    <div class="svc-aux-grid">
+                      <button type="button" class="svc-toggle-btn" id="svc-fan" data-svcout="7">Fan P1.29: OFF</button>
+                      <button type="button" class="svc-toggle-btn" id="svc-drn" data-svcout="8">Drain P1.10: OFF</button>
+                      <button type="button" class="svc-toggle-btn" id="svc-ledg" data-svcout="9">Run LED: OFF</button>
+                      <button type="button" class="svc-toggle-btn" id="svc-ledr" data-svcout="A">Fault LED: OFF</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tab 2: Sensors & Analog -->
+            <div class="svc-panel" id="svc-panel-sens" hidden>
+              <div class="svc-sens-grid">
+                <div class="panel-card svc-card">
+                  <span class="card-kicker">PT1000 4-CH (MAX31865 + TMUX1108)</span>
+                  <div class="svc-sens-rows">
+                    <div class="svc-kv"><span>Ch0 Bath</span><div class="svc-readout-well" id="svc-pt0">--</div></div>
+                    <div class="svc-kv"><span>Ch1 Ref</span><div class="svc-readout-well" id="svc-pt1">--</div></div>
+                    <div class="svc-kv"><span>Ch2 Zone A</span><div class="svc-readout-well" id="svc-pt2">--</div></div>
+                    <div class="svc-kv"><span>Ch3 Zone B</span><div class="svc-readout-well" id="svc-pt3">--</div></div>
+                  </div>
+                  <div class="svc-readout-well svc-spi-well" id="svc-spi">--</div>
+                </div>
+
+                <div class="svc-right-col">
+                  <div class="panel-card svc-card">
+                    <span class="card-kicker">DS18B20 (P0.22) &amp; WATER FLOATS</span>
+                    <div class="svc-sens-rows">
+                      <div class="svc-kv-sm"><span>DS18</span><div class="svc-readout-well" id="svc-ds18">--</div></div>
+                      <div class="svc-kv-sm"><span>Float</span><div class="svc-readout-well" id="svc-wl">--</div></div>
+                    </div>
+                  </div>
+
+                  <div class="panel-card svc-card">
+                    <span class="card-kicker">MULTI-PORT P1.30 (ADC0 / DS28)</span>
+                    <div class="svc-readout-well" id="svc-p130">--</div>
+                    <div class="svc-pair-row">
+                      <button type="button" class="med-btn is-primary" id="svc-p130-adc" data-svcp130="0">ADC0 (AD0.4)</button>
+                      <button type="button" class="med-btn" id="svc-p130-ds28" data-svcp130="1">1-Wire DS28</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tab 3: Bus, IRQ & UART -->
+            <div class="svc-panel" id="svc-panel-bus" hidden>
+              <div class="svc-bus-grid">
+                <div class="svc-right-col">
+                  <div class="panel-card svc-card">
+                    <span class="card-kicker">EEPROM 24C256 (I2C1 P0.0 / P0.1)</span>
+                    <div class="svc-readout-well" id="svc-eep">--</div>
+                    <button type="button" class="med-btn is-primary" id="svc-eep-run">Run Non-Destructive R/W Test</button>
+                  </div>
+
+                  <div class="panel-card svc-card">
+                    <span class="card-kicker">P2.5 EXTERNAL IRQ GUARD (EINT3)</span>
+                    <div class="svc-readout-well" id="svc-p25">--</div>
+                    <div class="svc-quad-row">
+                      <button type="button" class="med-btn is-primary" id="svc-p25-arm" data-svcp25="1">Arm</button>
+                      <button type="button" class="med-btn" data-svcp25="0">Disarm</button>
+                      <button type="button" class="med-btn" data-svcp25="3">Pull</button>
+                      <button type="button" class="med-btn" data-svcp25="2">Clear</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="panel-card svc-card svc-uart-card">
+                  <span class="card-kicker">UART1 (HMI) &amp; UART2 (ESP32)</span>
+                  <label class="svc-sub-lbl">UART1 (P0.15/16 HMI)</label>
+                  <div class="svc-readout-well" id="svc-u1">--</div>
+                  <label class="svc-sub-lbl">UART2 (P0.10/11 ESP32)</label>
+                  <div class="svc-readout-well" id="svc-u2">--</div>
+                  <div class="svc-note">UART1: Service cmds · UART2: :R317D ping</div>
+                  <div class="svc-pair-row">
+                    <button type="button" class="med-btn is-primary" data-svcuart="1">Ping ESP32</button>
+                    <button type="button" class="med-btn" data-svcuart="0">Reset Stats</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- MODAL OVERLAY INSIDE SCREEN: CAL KEYPAD / RTC EDITOR -->
+          <div class="hmi-modal" id="cal-modal" hidden>
+            <div class="modal-card">
+              <div class="modal-head">
+                <strong id="cal-modal-title">Operating temp (W40)</strong>
+                <button type="button" class="med-btn" id="btn-cal-cancel">Cancel</button>
+              </div>
+              <div class="cal-modal-body">
+                <div class="cal-modal-left">
+                  <div class="cal-conf-row"><span>Confirmed:</span><strong id="cal-modal-conf">--</strong></div>
+                  <div class="cal-entry-box" id="cal-modal-entry">0.0</div>
+                  <div class="cal-modal-hint">0.1 resolution · -99.9 to 999.9</div>
+                  <div class="cal-modal-notice" id="cal-modal-notice">Tap keys to edit</div>
+                  <button type="button" class="med-btn is-primary" id="btn-cal-save">Save &amp; Wait Readback</button>
+                </div>
+                <div class="cal-keypad" id="cal-keypad"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hmi-modal" id="rtc-modal" hidden>
+            <div class="modal-card">
+              <div class="modal-head">
+                <strong id="rtc-modal-title">Edit Time</strong>
+                <button type="button" class="med-btn" id="btn-rtc-cancel">Cancel</button>
+              </div>
+              <div class="rtc-cols" id="rtc-cols"></div>
+              <div class="rtc-err" id="rtc-err"></div>
+              <div class="rtc-foot">
+                <button type="button" class="med-btn" id="btn-rtc-close">Cancel</button>
+                <button type="button" class="med-btn is-primary" id="btn-rtc-save">Save RTC</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- SHARED BOTTOM ACTION & STATUS BAR (y: 430..480) -->
+          <footer class="hmi-footer">
+            <div class="footer-left">
+              <button type="button" class="med-btn footer-btn" id="btn-footer-primary" data-goto="menu">
+                <span class="play-tri" id="footer-primary-icon">▶</span>
+                <span id="footer-primary-label">Menu</span>
+              </button>
+              <button type="button" class="med-btn footer-btn" id="btn-footer-secondary" data-goto="barcode">
+                <span id="footer-secondary-icon">║█║</span>
+                <span id="footer-secondary-label">Barcode</span>
+              </button>
+            </div>
+
+            <div class="footer-right">
+              <span class="footer-badge" id="net-badge" title="Mạng / Cloud (W20)">
+                <span class="dot"></span> <span id="net-badge-text">Cloud: Offline</span>
+              </span>
+              <time class="footer-clock" id="footer-clock">23/11/2026 &nbsp;16:55</time>
+            </div>
+          </footer>
+
+        </div>
+      </div>
+      <div class="bezel-brand">RADIOMETER STYLE · MAY RA DONG v2</div>
+    </div>
+
+    <!-- Interactive Test / UART Protocol Deck -->
+    <section class="control-deck">
+      <div class="deck-card">
+        <h3>Kiểm tra Protocol Test1 (Nhiệt độ · Network · Calibration · Barcodes · USB)</h3>
+        <div class="deck-grid">
+          <div class="deck-row">
+            <label>Bắn nhanh khung Test1 hợp lệ (đã tính sẵn LRC):</label>
+            <div class="preset-row">
+              <button type="button" class="preset-btn" data-rx=":W31040000B4">W31 Ready</button>
+              <button type="button" class="preset-btn" data-rx=":W31040002B2">W31 Running</button>
+              <button type="button" class="preset-btn" data-rx=":W31040003B1">W31 Error</button>
+              <button type="button" class="preset-btn" data-rx=":W31040005AF">W31 Warming</button>
+              <button type="button" class="preset-btn" data-rx=":W1203371F9">W12 Bể 37.1°C</button>
+              <button type="button" class="preset-btn" data-rx=":W1403368F1">W14 Zone A 36.8°C</button>
+              <button type="button" class="preset-btn" data-rx=":W1503372F5">W15 Zone B 37.2°C</button>
+              <button type="button" class="preset-btn" data-rx=":W1103425FA">W11 Board 42.5°C</button>
+              <button type="button" class="preset-btn" data-rx=":W3204E0039B">W32 Err E003</button>
+              <button type="button" class="preset-btn" data-rx=":W1E020326">W1E Water Lv3</button>
+              <button type="button" class="preset-btn" data-rx=":W3301342">W33 Mask 3</button>
+              <button type="button" class="preset-btn" data-rx=":W1A0C192.168.1.4524">W1A IP 192.168.1.45</button>
+              <button type="button" class="preset-btn" data-rx=":W1B0D255.255.255.0F3">W1B Mask 255.255.255.0</button>
+              <button type="button" class="preset-btn" data-rx=":W1C0910.0.0.12D6">W1C Srv 10.0.0.12</button>
+              <button type="button" class="preset-btn" data-rx=":W1D045020C1">W1D Port 5020</button>
+              <button type="button" class="preset-btn" data-rx=":W20021323">W20 Online</button>
+              <button type="button" class="preset-btn" data-rx=":W30021214">W30 USB Flash+Scan</button>
+              <button type="button" class="preset-btn" data-rx=":W30020017">W30 USB Empty</button>
+              <button type="button" class="preset-btn" data-rx=":W400403709B">W40 Oper 37.0</button>
+              <button type="button" class="preset-btn" data-rx=":W4104065099">W41 Hot 65.0</button>
+              <button type="button" class="preset-btn" data-rx=":W420404009F">W42 Fan 40.0</button>
+              <button type="button" class="preset-btn" data-rx=":W430404209C">W43 Max 42.0</button>
+              <button type="button" class="preset-btn" data-rx=":W4404035099">W44 Min 35.0</button>
+              <button type="button" class="preset-btn" data-rx=":W450400019F">W45 Off1 0.1</button>
+              <button type="button" class="preset-btn" data-rx=":W4D04012590">W4D Kp 12.5</button>
+              <button type="button" class="preset-btn" data-rx=":W0120BAG-A01-20261123                31">FC01 Bag A01</button>
+              <button type="button" class="preset-btn" data-rx=":W0920BAG-B09-PLASMA                  B3">FC09 Bag B09</button>
+              <button type="button" class="preset-btn" data-rx=":W0120                                88">FC01 Clear A01</button>
+              <button type="button" class="preset-btn" data-rx=":W500F1010010101050016F">W50 Svc I/O</button>
+              <button type="button" class="preset-btn" data-rx=":W5D0A020000080058">W5D Dual 2000/800ms</button>
+              <button type="button" class="preset-btn" data-rx=":W511636.8 C | 1142.9 R | OK5D">W51 PT1000 Ch0</button>
+              <button type="button" class="preset-btn" data-rx=":W591C0x50 ACK | Bus:1/1 | RW:PASSB1">W59 EEPROM</button>
+            </div>
+          </div>
+          <div class="deck-row">
+            <label>Gửi khung RX tùy ý (tự kiểm tra LRC):</label>
+            <div class="uart-send-group">
+              <input type="text" id="uart-rx-input" value=":W1203371F9" spellcheck="false">
+              <button type="button" class="action-pill" id="btn-send-rx">Nạp RX</button>
+            </div>
+          </div>
+        </div>
+        <p class="uart-log" id="uart-log">Sẵn sàng. Bấm <strong>Menu</strong> để vào 4 trang con (Network, Date &amp; Time, Calibration, Barcodes) hoặc nạp khung UART bên trên.</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,27 @@
+Available Memory:524288
+Global Memory:4072
+Total size of picture:5,168,708
+Total size of font:106,664
+Page:home Memory Occupied:4072+1904=5976
+Page:datetime Memory Occupied:4072+1556=5628
+Page:network Memory Occupied:4072+2432=6504
+Page:cal_oper Memory Occupied:4072+2144=6216
+Page:cal_sens Memory Occupied:4072+2612=6684
+Page:cal_pid Memory Occupied:4072+1832=5904
+Page:boot Memory Occupied:4072+1160=5232
+Page:info Memory Occupied:4072+1184=5256
+Page:history Memory Occupied:4072+1124=5196
+Page:setup Memory Occupied:4072+1364=5436
+Page:setup_t Memory Occupied:4072+1644=5716
+Page:barcode Memory Occupied:4072+3992=8064
+Page:monitor Memory Occupied:4072+2340=6412
+Page:detail_a Memory Occupied:4072+2624=6696
+Page:detail_b Memory Occupied:4072+2624=6696
+Page:setup_b Memory Occupied:4072+1364=5436
+Page:setup_tb Memory Occupied:4072+1644=5716
+Page:rtc_time Memory Occupied:4072+2408=6480
+Page:rtc_date Memory Occupied:4072+2408=6480
+Page:rtc_key Memory Occupied:4072+2276=6348
+File Check Finish
+Compile Successful! 0 Errors, 0 Warnings,File Size:7,010,680
+

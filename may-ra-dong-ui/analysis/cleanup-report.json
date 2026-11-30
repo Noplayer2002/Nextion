@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-17",
+  "status": "deletion_blocked",
+  "deletedFiles": 0,
+  "plannedFiles": 56,
+  "plannedBytes": 250621325,
+  "reason": "Automatic approval review rejected both the guarded batch deletion and a narrower deletion of two obsolete QA scripts: blocked by policy. No further reason supplied.",
+  "plan": "cleanup-plan.json",
+  "manualScript": "../hmi-export/tools/cleanup-workspace.ps1",
+  "protectedHashes": [
+    {
+      "relative": "may_ra_dong.HMI",
+      "sha256": "deacb3fdf44bbff7a4cb9fdef9da356aa87cc97451e48fbdf6c26163d479ff28"
+    },
+    {
+      "relative": "may-ra-dong-ui/hmi-export/build/may_ra_dong_ui_peripheral_status.HMI",
+      "sha256": "147b5cebc0e0522d1b247f41f7ddb9b14312ebd583202ebe12769edf1e660cf9"
+    }
+  ],
+  "verification": {
+    "baselineUnitTests": 76,
+    "domScenarios": 8,
+    "inMemoryHmiPages": 21,
+    "inMemoryHmiChecksumValid": true,
+    "rtcSaveHandlers": 2,
+    "protectedHmiUnchanged": true,
+    "readmeFiles": 7,
+    "localDocumentationLinksChecked": 45,
+    "missingLinks": 0,
+    "cleanupCandidatesStillPresent": 56,
+    "noBuildCheckArtifactWritten": true
+  }
+}

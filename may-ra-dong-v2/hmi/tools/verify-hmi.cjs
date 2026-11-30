@@ -1,0 +1,501 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const v2Root = path.resolve(__dirname, '../..');
+const toolsRef = path.resolve(v2Root, '../may-ra-dong-ui/hmi-export/tools');
+const crc = require(path.join(toolsRef, 'hmi-crc.cjs'));
+const { readHmi } = require(path.join(toolsRef, 'read-hmi.cjs'));
+const proto = require(path.resolve(v2Root, '../may-ra-dong-ui/nextion-html/protocol.js'));
+const { createMachine, register } = require(path.join(toolsRef, 'nextion-script-vm.cjs'));
+
+const WIFI_BASE = 21;
+const USB_BASE = 25;
+const WL_BASE = 29;
+const START_UP_PIC = 50;
+const START_DOWN_PIC = 51;
+
+const defaultPrimary = path.join(v2Root, 'hmi/build/may_ra_dong_v2.HMI');
+const defaultFallback = path.join(v2Root, 'hmi/build/may_ra_dong_v2_updated.HMI');
+const hmiPath = process.argv[2]
+  ? path.resolve(process.argv[2])
+  : (fs.existsSync(defaultFallback) && fs.statSync(defaultFallback).mtimeMs > (fs.existsSync(defaultPrimary) ? fs.statSync(defaultPrimary).mtimeMs : 0)
+      ? defaultFallback
+      : defaultPrimary);
+
+const raw = fs.readFileSync(hmiPath);
+const crcRes = crc.validate(raw);
+assert.equal(crcRes.valid, true, 'HMI CRC validation failed: ' + JSON.stringify(crcRes));
+
+const hmi = readHmi(hmiPath);
+assert.equal(hmi.pages.length, 17, 'Expected 17 pages');
+assert.deepEqual(
+  hmi.pages.map(p => p.name),
+  ['home', 'menu', 'network', 'datetime', 'cal_oper', 'cal_sens', 'cal_pid', 'barcode', 'cal_edit', 'rtc_time', 'rtc_date', 'rtc_key', 'info', 'history', 'svc_out', 'svc_sens', 'svc_bus']
+);
+
+// 1. Audit Program.s and all events for unsafe RTC writes
+const programTxt = hmi.program.toString('latin1');
+assert.equal(/\brtc[0-6]\s*=/.test(programTxt), false, 'Program.s must NEVER write rtc0..rtc6');
+const rtcWriters = [];
+for (const p of hmi.pages) {
+  for (const c of p.components) {
+    for (const ev of c.events) {
+      if (ev.lines.some(l => /\brtc[0-6]\s*=/.test(l))) {
+        rtcWriters.push(`${p.name}.${c.attributes.objname}.${ev.kind}`);
+      }
+    }
+  }
+}
+assert.deepEqual(rtcWriters.sort(), ['rtc_date.save.codesup', 'rtc_time.save.codesup']);
+
+// 2. Build VM from actual compiled HMI definitions
+const globalDefs = hmi.pages[0].components
+  .filter(c => c.attributes.vscope === 1)
+  .map(c => c.attributes.sta === 1
+    ? { kind: 'text', name: c.attributes.objname, txt: c.attributes.txt || '', txt_maxl: c.attributes.txt_maxl || 48 }
+    : { kind: 'number', name: c.attributes.objname, value: (c.attributes.val || 0) | 0 });
+
+const vm = createMachine(globalDefs, {});
+vm.context.recmod = 1;
+vm.context.rtc0 = 2026; vm.context.rtc1 = 11; vm.context.rtc2 = 23;
+vm.context.rtc3 = 16; vm.context.rtc4 = 55; vm.context.rtc5 = 0;
+
+function runVm(lines) {
+  const logicLines = lines.filter(l => !/^(?:xpic|picq|fill|draw|line|cir)\s+/.test(String(l).trim()));
+  if (logicLines.length) vm.run(logicLines);
+}
+
+function bindPage(pageIdx) {
+  const p = hmi.pages[pageIdx];
+  vm.context.page = pageIdx;
+  for (const c of p.components) {
+    if (c.index > 0 && c.attributes.vscope !== 1) {
+      if (c.attributes.type === 52 && c.attributes.sta === 0) {
+        vm.context[c.attributes.objname] = register((c.attributes.val || 0) | 0);
+      } else if (c.attributes.type === 116 || (c.attributes.type === 52 && c.attributes.sta === 1)) {
+        vm.context[c.attributes.objname] = { txt: c.attributes.txt || '', pco: c.attributes.pco || 0, bco: c.attributes.bco || 0, pic: c.attributes.pic || 0 };
+      } else if (c.attributes.pic !== undefined && c.index > 1) {
+        vm.context[c.attributes.objname] = { pic: c.attributes.pic || 0 };
+      }
+    }
+  }
+  const root = p.components[0];
+  const load = root.events.find(e => e.kind === 'codesloadend');
+  if (load) runVm(load.lines);
+}
+
+const findComp = (pageIdx, name) => hmi.pages[pageIdx].components.find(c => c.attributes.objname === name);
+const pressDown = (pageIdx, name) => {
+  const c = findComp(pageIdx, name);
+  assert.ok(c, `Missing component ${name} on page ${pageIdx}`);
+  const ev = c.events.find(e => e.kind === 'codesdown');
+  assert.ok(ev && ev.lines.length, `Missing codesdown press effect on ${name}`);
+  runVm(ev.lines);
+};
+const clickHotspot = (pageIdx, name) => {
+  const c = findComp(pageIdx, name);
+  assert.ok(c, `Missing component ${name} on page ${pageIdx}`);
+  const ev = c.events.find(e => e.kind === 'codesup') || c.events.find(e => e.kind === 'codesdown');
+  assert.ok(ev && ev.lines.length, `Missing click handler on ${name}`);
+  runVm(ev.lines);
+};
+const runTimer = (pageIdx, name) => {
+  const c = findComp(pageIdx, name);
+  assert.ok(c, `Missing timer ${name} on page ${pageIdx}`);
+  const ev = c.events.find(e => e.lines.length > 0);
+  assert.ok(ev, `Missing timer event lines on ${name}`);
+  runVm(ev.lines);
+};
+
+// Page 0: Home shortcuts & icon/UART ingestion
+bindPage(0);
+assert.equal(findComp(0, 'btnSet'), undefined, 'btnSet (S) must be removed from home');
+assert.equal(findComp(0, 'btnStatus'), undefined, 'btnStatus must be removed from home');
+assert.ok(findComp(0, 'btnInfo'), 'btnInfo (i) must exist on home');
+assert.ok(findComp(0, 'btnLogs'), 'btnLogs (Data logs) must exist on header');
+assert.equal(vm.context.tempMain.txt, '--');
+assert.equal(vm.context.tempZoneA.txt, '--');
+assert.equal(vm.context.tempZoneB.txt, '--');
+assert.equal(vm.context.fNet.txt, 'Cloud: Waiting');
+assert.equal(vm.context.wifi.pic, WIFI_BASE);
+assert.equal(vm.context.usba.pic, USB_BASE);
+assert.equal(vm.context.wl.pic, WL_BASE);
+
+// Menu must NOT have navInfo, navHist, or navBarc; must have navSvc -> page 14
+assert.equal(findComp(1, 'navInfo'), undefined, 'navInfo must not be on menu');
+assert.equal(findComp(1, 'navHist'), undefined, 'navHist must not be on menu');
+assert.equal(findComp(1, 'navBarc'), undefined, 'navBarc must be replaced by navSvc on menu');
+assert.ok(findComp(1, 'navSvc'), 'navSvc must exist on menu');
+
+vm.push([
+  proto.encode(0x31, '0000'),
+  proto.encode(0x11, '425'),
+  proto.encode(0x12, '368'), // 35..37 -> green
+  proto.encode(0x14, '368'),
+  proto.encode(0x15, '372'),
+  proto.encode(0x1E, '03'),
+  proto.encode(0x32, 'E003'),
+  proto.encode(0x33, '3'),
+  proto.encode(0x1A, '192.168.1.45'),
+  proto.encode(0x1B, '255.255.255.0'),
+  proto.encode(0x1C, '10.0.0.12'),
+  proto.encode(0x1D, '5020'),
+  proto.encode(0x20, '13'),
+  proto.encode(0x30, '12'),
+  proto.encode(0x40, '0370'),
+  proto.encode(0x41, '0650'),
+  proto.encode(0x42, '0400'),
+  proto.encode(0x43, '0420'),
+  proto.encode(0x44, '0350'),
+  proto.encode(0x45, '0001'),
+  proto.encode(0x46, '1002'),
+  proto.encode(0x4D, '0125'),
+  proto.encode(0x01, 'BAG-A01'.padEnd(32, ' ')),
+  proto.encode(0x09, 'BAG-B09'.padEnd(32, ' '))
+].join(''));
+for (let i = 0; i < 4; i++) runTimer(0, 'tmUart');
+
+assert.equal(vm.context.tempMain.txt, '36.8');
+assert.equal(vm.context.spVal.txt, '37.0');
+assert.equal(vm.context.tempZoneA.txt, '36.8');
+assert.equal(vm.context.tempZoneB.txt, '37.2');
+assert.equal(vm.context.bagsA.txt, '1 / 8 bags');
+assert.equal(vm.context.bagsB.txt, '1 / 8 bags');
+assert.equal(findComp(0, 'metrics'), undefined, 'Header metrics (Lv text) must be removed');
+assert.equal(vm.context.wifi.pic, WIFI_BASE + 3, 'Wi-Fi sprite should be Online');
+assert.equal(vm.context.usba.pic, USB_BASE + 2, 'USB 1 sprite should be Flash (usb_1)');
+assert.equal(vm.context.usbb.pic, USB_BASE + 3, 'USB 2 sprite should be Scanner (usb_2)');
+assert.equal(vm.context.wl.pic, WL_BASE + 9 + 3, 'Water level 3 @ 36.8C should use green lvl 3 sprite');
+
+// Test Home Start (W17) -> Stop -> Done (W18), timer expiry -> Done, and W31 lock/unlock
+assert.equal(vm.context.btnStart.touchEnabled, true, 'Start must unlock when W31==0000');
+assert.equal(vm.context.btnStart.txt, 'Start');
+assert.equal(vm.context.btnStart.pic, START_UP_PIC, 'Start must rest at raised sprite');
+pressDown(0, 'btnStart');
+assert.equal(vm.context.btnStart.pic, START_DOWN_PIC, 'Start press-down must swap to sunken sprite');
+for (const [pg, name] of [[0, 'upA'], [0, 'btnSave'], [0, 'btnInfo'], [0, 'btnLogs'], [1, 'navNet'], [4, 'edit0'], [13, 'btnClr']]) {
+  const evDown = findComp(pg, name).events.find(e => e.kind === 'codesdown');
+  assert.ok(evDown && evDown.lines.length > 0, `Hotspot ${name} on page ${pg} must have sunken codesdown effect`);
+}
+vm.push(proto.encode(0x31, '0005')); // Warming locks Start
+runTimer(0, 'tmUart');
+assert.equal(vm.context.btnStart.touchEnabled, false, 'Start must lock when W31==0005 (Warming)');
+vm.push(proto.encode(0x31, '0000')); // Ready unlocks Start again
+runTimer(0, 'tmUart');
+assert.equal(vm.context.btnStart.touchEnabled, true);
+clickHotspot(0, 'upA'); // Set Zone A to 01:00 (60s)
+assert.equal(vm.context.tmA.txt, '01:00');
+vm.tx.length = 0;
+clickHotspot(0, 'btnStart'); // Start -> transmits W17 and enters Stop
+assert.equal(vm.context.btnStart.pic, START_UP_PIC, 'Release must restore raised sprite');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x17, '20261123165500'));
+assert.equal(vm.home.gRun.val, 1);
+assert.equal(vm.context.btnStart.txt, 'Stop');
+vm.context.rtc5 = 55;
+runTimer(0, 'tmClk');
+assert.equal(vm.context.tmA.txt, '00:59', 'Running session must decrement active batch timer');
+vm.tx.length = 0;
+clickHotspot(0, 'btnStart'); // Stop -> Done (no TX yet)
+assert.equal(vm.tx.length, 0, 'Stop tap must switch to Done without transmitting yet');
+assert.equal(vm.home.gRun.val, 2);
+assert.equal(vm.context.btnStart.txt, 'Done');
+assert.equal(vm.context.btnStart.touchEnabled, true);
+clickHotspot(0, 'btnStart'); // Done -> transmits W18 and returns to Start
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x18, '20261123165555'));
+assert.equal(vm.home.gRun.val, 0);
+assert.equal(vm.context.btnStart.txt, 'Start');
+
+// Test timer counting down to 00:00 auto-switches Stop -> Done
+vm.home.gZoneA.val = 1;
+vm.home.gZoneB.val = 0;
+vm.tx.length = 0;
+clickHotspot(0, 'btnStart'); // Start with 00:01 on Zone A
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x17, '20261123165555'));
+vm.context.rtc5 = 56;
+runTimer(0, 'tmClk');
+assert.equal(vm.context.tmA.txt, '00:00');
+assert.equal(vm.home.gRun.val, 2, 'Reaching 00:00 must enter Done state');
+assert.equal(vm.context.btnStart.txt, 'Done');
+vm.tx.length = 0;
+clickHotspot(0, 'btnStart'); // Done -> transmits W18
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x18, '20261123165556'));
+assert.equal(vm.home.gRun.val, 0);
+assert.equal(vm.context.btnStart.txt, 'Start');
+
+// Test Home Save W40 guard (must adjust SP first)
+vm.tx.length = 0;
+clickHotspot(0, 'btnSave');
+assert.equal(vm.tx.length, 0, 'btnSave must NOT transmit before SP is edited');
+assert.equal(vm.home.cfgResult.val, 4);
+clickHotspot(0, 'tmpUp'); // 37.0 -> 37.1
+assert.equal(vm.context.spVal.txt, '37.1');
+assert.equal(vm.context.tempMain.txt, '36.8', 'Editing SP must NOT overwrite read-only Bath Temp W12');
+clickHotspot(0, 'btnSave');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x40, '0371'));
+vm.push(proto.encode(0x40, '0371'));
+runTimer(0, 'tmUart');
+assert.equal(vm.home.cfgPending.val, 0);
+assert.equal(vm.home.cfgResult.val, 1);
+
+// Test Home 'i' -> Info page (12) live diagnostics (Board temp only; no Error/Mask rows)
+clickHotspot(0, 'btnInfo');
+assert.equal(vm.context.page, 12);
+bindPage(12);
+assert.equal(vm.context.infBoard.txt, '42.5 C');
+assert.equal(findComp(12, 'infErr'), undefined, 'infErr must be removed from info page');
+assert.equal(findComp(12, 'infMask'), undefined, 'infMask must be removed from info page');
+assert.equal(vm.home.errHex.txt, 'E003');
+assert.equal(vm.home.rxMask.val, 3);
+
+// Test Water Level red >40C sprite (W12 = 415 -> 41.5C)
+vm.push(proto.encode(0x12, '415'));
+runTimer(12, 'tmUart');
+assert.equal(vm.context.wl.pic, WL_BASE + 17 + 3, 'Water level 3 @ 41.5C should use red lvl 3 sprite');
+
+// Test Menu -> Network + telemetry persistence across >8s without timeout reset
+bindPage(1);
+clickHotspot(1, 'navNet');
+assert.equal(vm.context.page, 2);
+bindPage(2);
+assert.equal(vm.context.netIp.txt, '192.168.1.45');
+assert.equal(vm.context.stWifi.txt, 'Connected');
+assert.equal(vm.context.stTcp.txt, 'Connected');
+assert.equal(vm.context.stCld.txt, 'Online');
+
+for (let s = 1; s <= 15; s++) {
+  vm.context.rtc5 = s;
+  runTimer(2, 'tmClk');
+}
+assert.equal(vm.context.stWifi.txt, 'Connected', 'Received W20 must persist without timeout');
+assert.equal(vm.context.stTcp.txt, 'Connected', 'Received W20 must persist without timeout');
+assert.equal(vm.context.stCld.txt, 'Online', 'Received W20 must persist without timeout');
+assert.equal(vm.context.fNet.txt, 'Cloud: Online');
+assert.equal(vm.context.wifi.pic, WIFI_BASE + 3, 'Wi-Fi sprite must persist without timeout');
+assert.equal(vm.context.usba.pic, USB_BASE + 2, 'USB 1 sprite must persist without timeout');
+assert.equal(vm.context.usbb.pic, USB_BASE + 3, 'USB 2 sprite must persist without timeout');
+assert.equal(vm.context.wl.pic, WL_BASE + 17 + 3, 'Water Level sprite must persist without timeout');
+
+// Confirm home & info telemetry persist after 15s and updating one FC preserves all others
+bindPage(0);
+assert.equal(vm.context.tempMain.txt, '41.5');
+assert.equal(vm.context.tempZoneA.txt, '36.8');
+assert.equal(vm.context.tempZoneB.txt, '37.2');
+vm.push(proto.encode(0x14, '380'));
+runTimer(0, 'tmUart');
+assert.equal(vm.context.tempZoneA.txt, '38.0', 'Updating W14 must update Zone A');
+assert.equal(vm.context.tempMain.txt, '41.5', 'Updating W14 must preserve Bath Temp W12');
+assert.equal(vm.context.tempZoneB.txt, '37.2', 'Updating W14 must preserve Zone B W15');
+
+bindPage(12);
+assert.equal(vm.context.infBoard.txt, '42.5 C', 'Info board temp W11 must persist without timeout');
+
+// Test Calibration pages (4, 5, 6, 8) including W43=Max / W44=Min and Save+readback on W41
+bindPage(4);
+assert.equal(vm.context.v3.txt, '35.0', 'Tile 3 must display W44 Minimum');
+assert.equal(vm.context.v4.txt, '42.0', 'Tile 4 must display W43 Maximum');
+
+clickHotspot(4, 'edit1');
+assert.equal(vm.context.page, 8);
+bindPage(8);
+vm.tx.length = 0;
+clickHotspot(8, 'clear');
+clickHotspot(8, 'key5'); // 6
+clickHotspot(8, 'key7'); // 8
+clickHotspot(8, 'key11'); // .
+clickHotspot(8, 'key4'); // 5
+clickHotspot(8, 'send');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x41, '0685'));
+vm.push(proto.encode(0x41, '0685'));
+runTimer(8, 'tmUart');
+assert.equal(vm.home.cfgPending.val, 0);
+assert.equal(vm.home.cfgResult.val, 1);
+assert.equal(vm.context.confirmed.txt, '68.5');
+
+bindPage(5);
+assert.equal(vm.context.s1Off.txt, '0.1');
+assert.equal(vm.context.s1R.txt, '100.2');
+bindPage(6);
+assert.equal(vm.context.pidKp.txt, '12.5');
+
+// Test Barcode page (7) + 32-space clear
+bindPage(7);
+assert.equal(vm.context.cntA.txt, '1 / 8');
+assert.equal(vm.context.bc0.txt, 'BAG-A01');
+vm.push(proto.encode(0x01, ' '.repeat(32)));
+runTimer(7, 'tmUart');
+assert.equal(vm.context.cntA.txt, '0 / 8');
+assert.equal(vm.context.bc0.txt, '--');
+
+// Test RTC editor + val0 tap to keypad (no overlapping tap0..tap2) + leap-year validation
+bindPage(3);
+clickHotspot(3, 'edDate');
+assert.equal(vm.context.page, 10);
+bindPage(10);
+assert.equal(findComp(9, 'tap0'), undefined, 'tap0 must be removed from rtc_time to prevent overlap');
+assert.equal(findComp(10, 'tap0'), undefined, 'tap0 must be removed from rtc_date to prevent overlap');
+pressDown(10, 'val0');
+clickHotspot(10, 'val0');
+assert.equal(vm.context.page, 11, 'Tapping val0 directly must open rtc_key');
+assert.equal(vm.home.edSel.val, 0);
+bindPage(10);
+vm.home.edYear.val = 2025; vm.home.edMonth.val = 2; vm.home.edDay.val = 29;
+clickHotspot(10, 'save');
+assert.equal(vm.context.page, 10);
+vm.home.edYear.val = 2024;
+clickHotspot(10, 'save');
+assert.equal(vm.context.page, 3);
+assert.equal(vm.context.rtc0, 2024);
+
+// Test Data logs / History auto-recording (W31 Running -> End -> Done W18) & Clear logs
+bindPage(0);
+vm.push(proto.encode(0x31, '0002') + proto.encode(0x31, '0004'));
+runTimer(0, 'tmUart');
+assert.equal(vm.home.gRun.val, 2, 'W31 0002->0004 must transition Running -> Done');
+assert.equal(vm.context.btnStart.txt, 'Done');
+assert.equal(vm.context.btnStart.touchEnabled, true, 'Done must stay clickable even while W31==0004');
+vm.tx.length = 0;
+clickHotspot(0, 'btnStart');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x18, '20240229165515'));
+assert.equal(vm.home.gRun.val, 0);
+assert.equal(vm.context.btnStart.txt, 'Start');
+assert.equal(vm.context.btnStart.touchEnabled, false, 'After Done on W31==0004, Start locks until W31==0000');
+clickHotspot(0, 'btnLogs');
+assert.equal(vm.context.page, 13);
+bindPage(13);
+assert.equal(vm.context.hCount.txt, '1 records');
+assert.match(vm.context.log0.txt, /Completed/);
+clickHotspot(13, 'btnClr');
+assert.equal(vm.context.hCount.txt, '0 records');
+assert.match(vm.context.log0.txt, /No runs recorded/);
+
+// Test Menu -> Service (14..16), Barcode btnBack -> 0, and Service Mode RX/TX
+bindPage(7);
+clickHotspot(7, 'btnBack');
+assert.equal(vm.context.page, 0, 'Barcode Back to Home must jump to page 0');
+
+bindPage(1);
+clickHotspot(1, 'navSvc');
+assert.equal(vm.context.page, 14, 'Menu Service tile must open svc_out (page 14)');
+bindPage(14);
+vm.push([
+  proto.encode(0x50, '101001010105001'),
+  proto.encode(0x51, '36.8 C | 1142.9 R | OK'),
+  proto.encode(0x52, '36.9 C | 1143.2 R | OK'),
+  proto.encode(0x53, '36.7 C | 1142.5 R | OK'),
+  proto.encode(0x54, '--.- C | 0.0 R | F00'),
+  proto.encode(0x55, 'SPI:OK(55/AA) DRDY:OK 62ms'),
+  proto.encode(0x56, '42.5 C | 12bit | CRC:OK'),
+  proto.encode(0x57, 'Lv 3 [P2.7:0 P2.8:0 P2.9:0]'),
+  proto.encode(0x58, 'ADC:2048 (1650mV / 1.65V)'),
+  proto.encode(0x59, '0x50 ACK | Bus:1/1 | RW:PASS'),
+  proto.encode(0x5A, 'ARM Up L:1/1 IRQ:0 OK'),
+  proto.encode(0x5B, 'TX:128 RX:14 ERR:0 OK'),
+  proto.encode(0x5C, 'TX:4 RX:0 ERR:0 OK')
+].join(''));
+for (let i = 0; i < 4; i++) runTimer(14, 'tmUart');
+assert.equal(vm.context.p1Btn.txt, 'P1: ON');
+assert.equal(vm.context.p3Btn.txt, 'P3: ON');
+assert.equal(vm.context.fanBtn.txt, 'Fan P1.29: ON');
+assert.equal(vm.context.ledGBtn.txt, 'Run LED: ON');
+assert.equal(vm.context.hStat.txt, 'Mode: Direct PWM | Duty: 50%');
+
+vm.tx.length = 0;
+pressDown(14, 'p2Btn');
+clickHotspot(14, 'p2Btn');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x61, '21'));
+assert.equal(vm.context.p2Btn.txt, 'P2: ON');
+
+vm.tx.length = 0;
+clickHotspot(14, 'hDual');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x62, '20500100000500'));
+assert.match(vm.context.hStat.txt, /Dual/);
+
+vm.tx.length = 0;
+clickHotspot(14, 'btnStop');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x60, '0000'));
+assert.equal(vm.context.p1Btn.txt, 'P1: OFF');
+assert.equal(vm.context.p2Btn.txt, 'P2: OFF');
+assert.equal(vm.context.fanBtn.txt, 'Fan P1.29: OFF');
+assert.equal(vm.context.hStat.txt, 'Mode: OFF | Duty: 0%');
+
+// Test W5D Dual T / Ton RX + hDual + perUp / tonDn / perDn clamp TX
+vm.push(proto.encode(0x5D, '0200000800'));
+runTimer(14, 'tmUart');
+assert.equal(vm.context.perVal.txt, '2000ms');
+assert.equal(vm.context.tonVal.txt, '800ms');
+
+vm.tx.length = 0;
+clickHotspot(14, 'hDual');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x62, '20500200000800'));
+assert.equal(vm.context.hStat.txt, 'Mode: Dual | 50% | 2000/800ms');
+
+vm.tx.length = 0;
+clickHotspot(14, 'perUp');
+assert.equal(vm.context.perVal.txt, '2100ms');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x62, '20500210000800'));
+
+vm.tx.length = 0;
+clickHotspot(14, 'tonDn');
+assert.equal(vm.context.tonVal.txt, '700ms');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x62, '20500210000700'));
+
+vm.home.svcHPer.val = 500;
+vm.home.svcHTon.val = 500;
+vm.tx.length = 0;
+clickHotspot(14, 'perDn');
+assert.equal(vm.home.svcHPer.val, 400);
+assert.equal(vm.home.svcHTon.val, 400);
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x62, '20500040000400'));
+
+vm.tx.length = 0;
+clickHotspot(14, 'btnStop');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x60, '0000'));
+assert.equal(vm.context.hStat.txt, 'Mode: OFF | Duty: 0%');
+
+clickHotspot(14, 'tabSens');
+assert.equal(vm.context.page, 15);
+bindPage(15);
+assert.equal(vm.context.pt0.txt, '36.8 C | 1142.9 R | OK');
+assert.equal(vm.context.spiVal.txt, 'SPI:OK(55/AA) DRDY:OK 62ms');
+assert.equal(vm.context.dsVal.txt, '42.5 C | 12bit | CRC:OK');
+assert.equal(vm.context.wlVal.txt, 'Lv 3 [P2.7:0 P2.8:0 P2.9:0]');
+assert.equal(vm.context.p130Val.txt, 'ADC:2048 (1650mV / 1.65V)');
+vm.tx.length = 0;
+clickHotspot(15, 'mDs28');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x63, '1'));
+
+clickHotspot(15, 'tabBus');
+assert.equal(vm.context.page, 16);
+bindPage(16);
+assert.equal(vm.context.eepVal.txt, '0x50 ACK | Bus:1/1 | RW:PASS');
+assert.equal(vm.context.p25Val.txt, 'ARM Up L:1/1 IRQ:0 OK');
+assert.equal(vm.context.u1Val.txt, 'TX:128 RX:14 ERR:0 OK');
+assert.equal(vm.context.u2Val.txt, 'TX:4 RX:0 ERR:0 OK');
+vm.tx.length = 0;
+clickHotspot(16, 'eepRun');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x64, '1'));
+vm.tx.length = 0;
+clickHotspot(16, 'p25Clr');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x65, '2'));
+vm.tx.length = 0;
+clickHotspot(16, 'uPing');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x66, '1'));
+
+// Verify all HTML presets pass protocol.decode
+const htmlTxt = fs.readFileSync(path.join(v2Root, 'html/index.html'), 'utf8');
+const presets = [...htmlTxt.matchAll(/data-rx="([^"]+)"/g)].map(m => m[1]);
+assert.ok(presets.length >= 26, 'Expected >=26 HTML preset frames');
+for (const f of presets) {
+  assert.ok(proto.decode(f + '\r\n'), 'Invalid HTML preset frame LRC/syntax: ' + f);
+}
+
+console.log(JSON.stringify({
+  hmiPath,
+  crcValid: crcRes.valid,
+  pages: hmi.pages.length,
+  rtcWriters,
+  presetsVerified: presets.length,
+  vmTestsPassed: true
+}, null, 2));

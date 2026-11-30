@@ -1,0 +1,2192 @@
+[
+  {
+    "name": "home",
+    "page": "home",
+    "fields": [
+      {
+        "id": "device-status-text",
+        "text": "Error",
+        "x": 45,
+        "y": 17,
+        "w": 145,
+        "h": 34
+      },
+      {
+        "id": "home-clock",
+        "text": "00:00 | 00/00/0000",
+        "x": 530,
+        "y": 11,
+        "w": 220,
+        "h": 40
+      },
+      {
+        "id": "warming-temperature",
+        "x": 300,
+        "y": 126,
+        "w": 152,
+        "h": 70,
+        "text": "--"
+      },
+      {
+        "id": "warming-target",
+        "x": 412,
+        "y": 334,
+        "w": 68,
+        "h": 30,
+        "text": "--"
+      },
+      {
+        "id": "warming-internet",
+        "x": 47,
+        "y": 161,
+        "w": 194,
+        "h": 24,
+        "text": "Waiting"
+      },
+      {
+        "id": "warming-level",
+        "x": 348,
+        "y": 222,
+        "w": 104,
+        "h": 88,
+        "text": ""
+      },
+      {
+        "id": "preparation-count",
+        "x": 694,
+        "y": 87,
+        "w": 66,
+        "h": 24,
+        "text": "0 / 16"
+      },
+      {
+        "id": "preparation-barcode-0",
+        "x": 582,
+        "y": 118,
+        "w": 178,
+        "h": 19,
+        "text": "--"
+      },
+      {
+        "id": "preparation-barcode-1",
+        "x": 582,
+        "y": 137,
+        "w": 178,
+        "h": 19,
+        "text": "--"
+      },
+      {
+        "id": "preparation-barcode-2",
+        "x": 582,
+        "y": 156,
+        "w": 178,
+        "h": 19,
+        "text": "--"
+      },
+      {
+        "id": "preparation-barcode-3",
+        "x": 582,
+        "y": 175,
+        "w": 178,
+        "h": 19,
+        "text": "--"
+      },
+      {
+        "id": "preparation-barcode-4",
+        "x": 582,
+        "y": 194,
+        "w": 178,
+        "h": 19,
+        "text": "--"
+      },
+      {
+        "id": "preparation-barcode-5",
+        "x": 582,
+        "y": 213,
+        "w": 178,
+        "h": 19,
+        "text": "--"
+      },
+      {
+        "id": "preparation-barcode-6",
+        "x": 582,
+        "y": 232,
+        "w": 178,
+        "h": 19,
+        "text": "--"
+      },
+      {
+        "id": "preparation-barcode-7",
+        "x": 582,
+        "y": 251,
+        "w": 178,
+        "h": 19,
+        "text": "--"
+      },
+      {
+        "id": "preparation-barcode-8",
+        "x": 582,
+        "y": 270,
+        "w": 178,
+        "h": 19,
+        "text": "--"
+      },
+      {
+        "id": "preparation-barcode-9",
+        "x": 582,
+        "y": 289,
+        "w": 178,
+        "h": 19,
+        "text": "--"
+      },
+      {
+        "id": "preparation-barcode-10",
+        "x": 582,
+        "y": 308,
+        "w": 178,
+        "h": 19,
+        "text": "--"
+      },
+      {
+        "id": "preparation-barcode-11",
+        "x": 582,
+        "y": 327,
+        "w": 178,
+        "h": 19,
+        "text": "--"
+      },
+      {
+        "id": "preparation-barcode-12",
+        "x": 582,
+        "y": 346,
+        "w": 178,
+        "h": 19,
+        "text": "--"
+      },
+      {
+        "id": "preparation-barcode-13",
+        "x": 582,
+        "y": 365,
+        "w": 178,
+        "h": 19,
+        "text": "--"
+      },
+      {
+        "id": "preparation-barcode-14",
+        "x": 582,
+        "y": 384,
+        "w": 178,
+        "h": 19,
+        "text": "--"
+      },
+      {
+        "id": "preparation-barcode-15",
+        "x": 582,
+        "y": 403,
+        "w": 178,
+        "h": 19,
+        "text": "--"
+      }
+    ],
+    "buttons": [
+      {
+        "id": "open-network",
+        "x": 24,
+        "y": 80,
+        "w": 242,
+        "h": 136,
+        "cls": "",
+        "tab": ""
+      },
+      {
+        "id": "open-settings",
+        "x": 24,
+        "y": 228,
+        "w": 242,
+        "h": 136,
+        "cls": "",
+        "tab": ""
+      },
+      {
+        "id": "preparation-open-barcodes",
+        "x": 534,
+        "y": 80,
+        "w": 242,
+        "h": 37,
+        "cls": "",
+        "tab": ""
+      }
+    ]
+  },
+  {
+    "name": "datetime",
+    "page": "datetime",
+    "selector": "#date-time,#date-date",
+    "fields": [
+      {
+        "id": "date-time",
+        "text": "14 : 55 : 43",
+        "x": 315,
+        "y": 191,
+        "w": 280,
+        "h": 38
+      },
+      {
+        "id": "date-date",
+        "text": "2026 - 10 - 24",
+        "x": 315,
+        "y": 286,
+        "w": 280,
+        "h": 37
+      },
+      {
+        "id": "device-status-text",
+        "text": "Error",
+        "x": 45,
+        "y": 23,
+        "w": 47,
+        "h": 21
+      },
+      {
+        "id": "water-temperature",
+        "text": "—",
+        "x": 335,
+        "y": 9,
+        "w": 70,
+        "h": 44
+      },
+      {
+        "id": "home-clock",
+        "text": "14:55 | 24/10/2026",
+        "x": 540,
+        "y": 11,
+        "w": 210,
+        "h": 40
+      }
+    ],
+    "buttons": [
+      {
+        "id": "date-home",
+        "cls": "date-title",
+        "tab": "",
+        "index": "",
+        "label": "Date & Time",
+        "x": 35,
+        "y": 78,
+        "w": 158,
+        "h": 36
+      },
+      {
+        "id": "edit-time",
+        "cls": "value-row time-row",
+        "tab": "",
+        "index": "",
+        "label": "14 : 55 : 43",
+        "x": 314,
+        "y": 177,
+        "w": 343,
+        "h": 66
+      },
+      {
+        "id": "edit-date",
+        "cls": "value-row date-row",
+        "tab": "",
+        "index": "",
+        "label": "2026 - 10 - 24",
+        "x": 314,
+        "y": 271,
+        "w": 343,
+        "h": 66
+      }
+    ]
+  },
+  {
+    "name": "network",
+    "page": "network",
+    "selector": ".network-readouts dd,#network-wifi-status,#network-tcp-status,#network-cloud-status,#network-cloud-description",
+    "fields": [
+      {
+        "id": "network-wifi-status",
+        "text": "Waiting",
+        "x": 274,
+        "y": 161,
+        "w": 94,
+        "h": 25
+      },
+      {
+        "id": "network-local-ip",
+        "text": "—",
+        "x": 64,
+        "y": 250,
+        "w": 304,
+        "h": 41
+      },
+      {
+        "id": "network-subnet-mask",
+        "text": "—",
+        "x": 64,
+        "y": 328,
+        "w": 304,
+        "h": 41
+      },
+      {
+        "id": "network-tcp-status",
+        "text": "Waiting",
+        "x": 643,
+        "y": 161,
+        "w": 94,
+        "h": 25
+      },
+      {
+        "id": "network-server-ip",
+        "text": "—",
+        "x": 433,
+        "y": 250,
+        "w": 304,
+        "h": 41
+      },
+      {
+        "id": "network-server-port",
+        "text": "—",
+        "x": 433,
+        "y": 328,
+        "w": 304,
+        "h": 41
+      },
+      {
+        "id": "network-cloud-status",
+        "text": "Waiting",
+        "x": 164,
+        "y": 420,
+        "w": 78,
+        "h": 26
+      },
+      {
+        "id": "network-cloud-description",
+        "text": "Waiting for network data",
+        "x": 413,
+        "y": 426,
+        "w": 325,
+        "h": 15
+      },
+      {
+        "id": "device-status-text",
+        "text": "Error",
+        "x": 45,
+        "y": 23,
+        "w": 47,
+        "h": 21
+      },
+      {
+        "id": "water-temperature",
+        "text": "—",
+        "x": 335,
+        "y": 9,
+        "w": 70,
+        "h": 44
+      },
+      {
+        "id": "home-clock",
+        "text": "14:55 | 24/10/2026",
+        "x": 540,
+        "y": 11,
+        "w": 210,
+        "h": 40
+      }
+    ],
+    "buttons": [
+      {
+        "id": "network-home",
+        "cls": "date-title",
+        "tab": "",
+        "index": "",
+        "label": "Network",
+        "x": 35,
+        "y": 78,
+        "w": 108,
+        "h": 36
+      },
+      {
+        "id": "network-back",
+        "cls": "network-back",
+        "tab": "",
+        "index": "",
+        "label": "Back",
+        "x": 702,
+        "y": 76,
+        "w": 72,
+        "h": 38
+      }
+    ]
+  },
+  {
+    "name": "cal_oper",
+    "page": "calib",
+    "group": "operating",
+    "selector": "#calib-operating output",
+    "fields": [
+      {
+        "id": "calib-sp_t_operator",
+        "text": "—",
+        "x": 79,
+        "y": 274,
+        "w": 140,
+        "h": 25
+      },
+      {
+        "id": "calib-sp_t_hot",
+        "text": "—",
+        "x": 308,
+        "y": 274,
+        "w": 140,
+        "h": 25
+      },
+      {
+        "id": "calib-sp_fan",
+        "text": "—",
+        "x": 536,
+        "y": 274,
+        "w": 140,
+        "h": 25
+      },
+      {
+        "id": "calib-t_min",
+        "text": "—",
+        "x": 79,
+        "y": 372,
+        "w": 140,
+        "h": 25
+      },
+      {
+        "id": "calib-t_max",
+        "text": "—",
+        "x": 422,
+        "y": 372,
+        "w": 140,
+        "h": 25
+      },
+      {
+        "id": "device-status-text",
+        "text": "Error",
+        "x": 45,
+        "y": 23,
+        "w": 47,
+        "h": 21
+      },
+      {
+        "id": "water-temperature",
+        "text": "—",
+        "x": 335,
+        "y": 9,
+        "w": 70,
+        "h": 44
+      },
+      {
+        "id": "home-clock",
+        "text": "14:55 | 24/10/2026",
+        "x": 540,
+        "y": 11,
+        "w": 210,
+        "h": 40
+      }
+    ],
+    "buttons": [
+      {
+        "id": "calib-home",
+        "cls": "date-title",
+        "tab": "",
+        "index": "",
+        "label": "Calib",
+        "x": 35,
+        "y": 78,
+        "w": 63,
+        "h": 36
+      },
+      {
+        "id": "calib-back",
+        "cls": "network-back",
+        "tab": "",
+        "index": "",
+        "label": "Back",
+        "x": 702,
+        "y": 76,
+        "w": 72,
+        "h": 38
+      },
+      {
+        "id": "calib-tab-operating",
+        "cls": "calib-tab is-active",
+        "tab": "operating",
+        "index": "",
+        "label": "Operating",
+        "x": 46,
+        "y": 131,
+        "w": 233,
+        "h": 29
+      },
+      {
+        "id": "calib-tab-sensors",
+        "cls": "calib-tab",
+        "tab": "sensors",
+        "index": "",
+        "label": "Sensors 1–4",
+        "x": 284,
+        "y": 131,
+        "w": 233,
+        "h": 29
+      },
+      {
+        "id": "calib-tab-pid",
+        "cls": "calib-tab",
+        "tab": "pid",
+        "index": "",
+        "label": "PID",
+        "x": 521,
+        "y": 131,
+        "w": 233,
+        "h": 29
+      }
+    ]
+  },
+  {
+    "name": "cal_sens",
+    "page": "calib",
+    "group": "sensors",
+    "selector": "#calib-sensors output",
+    "fields": [
+      {
+        "id": "calib-t_offset_1",
+        "text": "—",
+        "x": 224,
+        "y": 263,
+        "w": 247,
+        "h": 34
+      },
+      {
+        "id": "calib-r_cal_1",
+        "text": "—",
+        "x": 484,
+        "y": 263,
+        "w": 254,
+        "h": 34
+      },
+      {
+        "id": "calib-t_offset_2",
+        "text": "—",
+        "x": 224,
+        "y": 303,
+        "w": 247,
+        "h": 34
+      },
+      {
+        "id": "calib-r_cal_2",
+        "text": "—",
+        "x": 484,
+        "y": 303,
+        "w": 254,
+        "h": 34
+      },
+      {
+        "id": "calib-t_offset_3",
+        "text": "—",
+        "x": 224,
+        "y": 343,
+        "w": 247,
+        "h": 34
+      },
+      {
+        "id": "calib-r_cal_3",
+        "text": "—",
+        "x": 484,
+        "y": 343,
+        "w": 254,
+        "h": 34
+      },
+      {
+        "id": "calib-t_offset_4",
+        "text": "—",
+        "x": 224,
+        "y": 383,
+        "w": 247,
+        "h": 34
+      },
+      {
+        "id": "calib-r_cal_4",
+        "text": "—",
+        "x": 484,
+        "y": 383,
+        "w": 254,
+        "h": 34
+      },
+      {
+        "id": "device-status-text",
+        "text": "Error",
+        "x": 45,
+        "y": 23,
+        "w": 47,
+        "h": 21
+      },
+      {
+        "id": "water-temperature",
+        "text": "—",
+        "x": 335,
+        "y": 9,
+        "w": 70,
+        "h": 44
+      },
+      {
+        "id": "home-clock",
+        "text": "14:55 | 24/10/2026",
+        "x": 540,
+        "y": 11,
+        "w": 210,
+        "h": 40
+      }
+    ],
+    "buttons": [
+      {
+        "id": "calib-home",
+        "cls": "date-title",
+        "tab": "",
+        "index": "",
+        "label": "Calib",
+        "x": 35,
+        "y": 78,
+        "w": 63,
+        "h": 36
+      },
+      {
+        "id": "calib-back",
+        "cls": "network-back",
+        "tab": "",
+        "index": "",
+        "label": "Back",
+        "x": 702,
+        "y": 76,
+        "w": 72,
+        "h": 38
+      },
+      {
+        "id": "calib-tab-operating",
+        "cls": "calib-tab",
+        "tab": "operating",
+        "index": "",
+        "label": "Operating",
+        "x": 46,
+        "y": 131,
+        "w": 233,
+        "h": 29
+      },
+      {
+        "id": "calib-tab-sensors",
+        "cls": "calib-tab is-active",
+        "tab": "sensors",
+        "index": "",
+        "label": "Sensors 1–4",
+        "x": 284,
+        "y": 131,
+        "w": 233,
+        "h": 29
+      },
+      {
+        "id": "calib-tab-pid",
+        "cls": "calib-tab",
+        "tab": "pid",
+        "index": "",
+        "label": "PID",
+        "x": 521,
+        "y": 131,
+        "w": 233,
+        "h": 29
+      }
+    ]
+  },
+  {
+    "name": "cal_pid",
+    "page": "calib",
+    "group": "pid",
+    "selector": "#calib-pid output",
+    "fields": [
+      {
+        "id": "calib-pid_kp",
+        "text": "—",
+        "x": 110,
+        "y": 335,
+        "w": 120,
+        "h": 27
+      },
+      {
+        "id": "calib-pid_ti",
+        "text": "—",
+        "x": 340,
+        "y": 335,
+        "w": 120,
+        "h": 27
+      },
+      {
+        "id": "calib-pid_td",
+        "text": "—",
+        "x": 570,
+        "y": 335,
+        "w": 120,
+        "h": 27
+      },
+      {
+        "id": "device-status-text",
+        "text": "Error",
+        "x": 45,
+        "y": 23,
+        "w": 47,
+        "h": 21
+      },
+      {
+        "id": "water-temperature",
+        "text": "—",
+        "x": 335,
+        "y": 9,
+        "w": 70,
+        "h": 44
+      },
+      {
+        "id": "home-clock",
+        "text": "14:55 | 24/10/2026",
+        "x": 540,
+        "y": 11,
+        "w": 210,
+        "h": 40
+      }
+    ],
+    "buttons": [
+      {
+        "id": "calib-home",
+        "cls": "date-title",
+        "tab": "",
+        "index": "",
+        "label": "Calib",
+        "x": 35,
+        "y": 78,
+        "w": 63,
+        "h": 36
+      },
+      {
+        "id": "calib-back",
+        "cls": "network-back",
+        "tab": "",
+        "index": "",
+        "label": "Back",
+        "x": 702,
+        "y": 76,
+        "w": 72,
+        "h": 38
+      },
+      {
+        "id": "calib-tab-operating",
+        "cls": "calib-tab",
+        "tab": "operating",
+        "index": "",
+        "label": "Operating",
+        "x": 46,
+        "y": 131,
+        "w": 233,
+        "h": 29
+      },
+      {
+        "id": "calib-tab-sensors",
+        "cls": "calib-tab",
+        "tab": "sensors",
+        "index": "",
+        "label": "Sensors 1–4",
+        "x": 284,
+        "y": 131,
+        "w": 233,
+        "h": 29
+      },
+      {
+        "id": "calib-tab-pid",
+        "cls": "calib-tab is-active",
+        "tab": "pid",
+        "index": "",
+        "label": "PID",
+        "x": 521,
+        "y": 131,
+        "w": 233,
+        "h": 29
+      }
+    ]
+  },
+  {
+    "name": "boot",
+    "page": "boot",
+    "fields": [
+      {
+        "id": "device-status-text",
+        "text": "Error",
+        "x": 45,
+        "y": 23,
+        "w": 47,
+        "h": 21
+      },
+      {
+        "id": "water-temperature",
+        "text": "—",
+        "x": 335,
+        "y": 9,
+        "w": 70,
+        "h": 44
+      },
+      {
+        "id": "home-clock",
+        "text": "14:55 | 24/10/2026",
+        "x": 540,
+        "y": 11,
+        "w": 210,
+        "h": 40
+      }
+    ],
+    "buttons": [
+      {
+        "id": "",
+        "cls": "support-primary support-open-menu",
+        "tab": "",
+        "index": "",
+        "label": "Open menu",
+        "x": 593,
+        "y": 396,
+        "w": 160,
+        "h": 49
+      }
+    ]
+  },
+  {
+    "name": "info",
+    "page": "info",
+    "fields": [
+      {
+        "id": "device-status-text",
+        "text": "Error",
+        "x": 45,
+        "y": 23,
+        "w": 47,
+        "h": 21
+      },
+      {
+        "id": "water-temperature",
+        "text": "—",
+        "x": 335,
+        "y": 9,
+        "w": 70,
+        "h": 44
+      },
+      {
+        "id": "home-clock",
+        "text": "14:55 | 24/10/2026",
+        "x": 540,
+        "y": 11,
+        "w": 210,
+        "h": 40
+      }
+    ],
+    "buttons": [
+      {
+        "id": "",
+        "cls": "support-back",
+        "tab": "",
+        "index": "",
+        "label": "Menu",
+        "x": 682,
+        "y": 73,
+        "w": 90,
+        "h": 44
+      },
+      {
+        "id": "",
+        "cls": "support-secondary support-replay",
+        "tab": "",
+        "index": "",
+        "label": "Startup",
+        "x": 662,
+        "y": 377,
+        "w": 87,
+        "h": 44
+      }
+    ]
+  },
+  {
+    "name": "history",
+    "page": "history",
+    "fields": [
+      {
+        "id": "device-status-text",
+        "text": "Error",
+        "x": 45,
+        "y": 23,
+        "w": 47,
+        "h": 21
+      },
+      {
+        "id": "water-temperature",
+        "text": "—",
+        "x": 335,
+        "y": 9,
+        "w": 70,
+        "h": 44
+      },
+      {
+        "id": "home-clock",
+        "text": "14:55 | 24/10/2026",
+        "x": 540,
+        "y": 11,
+        "w": 210,
+        "h": 40
+      }
+    ],
+    "buttons": [
+      {
+        "id": "",
+        "cls": "support-back",
+        "tab": "",
+        "index": "",
+        "label": "Menu",
+        "x": 682,
+        "y": 73,
+        "w": 90,
+        "h": 44
+      },
+      {
+        "id": "",
+        "cls": "is-active",
+        "tab": "",
+        "index": "",
+        "label": "All",
+        "x": 28,
+        "y": 125,
+        "w": 50,
+        "h": 44
+      },
+      {
+        "id": "",
+        "cls": "",
+        "tab": "",
+        "index": "",
+        "label": "Completed",
+        "x": 82,
+        "y": 125,
+        "w": 94,
+        "h": 44
+      },
+      {
+        "id": "",
+        "cls": "",
+        "tab": "",
+        "index": "",
+        "label": "Stopped",
+        "x": 180,
+        "y": 125,
+        "w": 81,
+        "h": 44
+      }
+    ]
+  },
+  {
+    "name": "setup",
+    "page": "setup",
+    "fields": [
+      {
+        "id": "device-status-text",
+        "text": "Error",
+        "x": 45,
+        "y": 23,
+        "w": 47,
+        "h": 21
+      },
+      {
+        "id": "water-temperature",
+        "text": "—",
+        "x": 335,
+        "y": 9,
+        "w": 70,
+        "h": 44
+      },
+      {
+        "id": "home-clock",
+        "text": "14:55 | 24/10/2026",
+        "x": 540,
+        "y": 11,
+        "w": 210,
+        "h": 40
+      }
+    ],
+    "buttons": [
+      {
+        "id": "",
+        "cls": "flow-back",
+        "tab": "",
+        "index": "",
+        "label": "",
+        "x": 25,
+        "y": 76,
+        "w": 40,
+        "h": 40
+      },
+      {
+        "id": "mode-manual",
+        "cls": "",
+        "tab": "",
+        "index": "",
+        "label": "Manual",
+        "x": 53,
+        "y": 237,
+        "w": 163,
+        "h": 43
+      },
+      {
+        "id": "mode-timed",
+        "cls": "",
+        "tab": "",
+        "index": "",
+        "label": "Timed",
+        "x": 220,
+        "y": 237,
+        "w": 163,
+        "h": 43
+      },
+      {
+        "id": "",
+        "cls": "scan-toggle",
+        "tab": "",
+        "index": "",
+        "label": "Use barcode list",
+        "x": 453,
+        "y": 260,
+        "w": 299,
+        "h": 49
+      },
+      {
+        "id": "prepare-next",
+        "cls": "flow-primary",
+        "tab": "",
+        "index": "",
+        "label": "Run preview ▶",
+        "x": 647,
+        "y": 422,
+        "w": 128,
+        "h": 44
+      }
+    ]
+  },
+  {
+    "name": "setup_t",
+    "page": "setup",
+    "timed": true,
+    "fields": [
+      {
+        "id": "device-status-text",
+        "text": "Error",
+        "x": 45,
+        "y": 23,
+        "w": 47,
+        "h": 21
+      },
+      {
+        "id": "water-temperature",
+        "text": "—",
+        "x": 335,
+        "y": 9,
+        "w": 70,
+        "h": 44
+      },
+      {
+        "id": "home-clock",
+        "text": "14:55 | 24/10/2026",
+        "x": 540,
+        "y": 11,
+        "w": 210,
+        "h": 40
+      }
+    ],
+    "buttons": [
+      {
+        "id": "",
+        "cls": "flow-back",
+        "tab": "",
+        "index": "",
+        "label": "",
+        "x": 25,
+        "y": 76,
+        "w": 40,
+        "h": 40
+      },
+      {
+        "id": "mode-manual",
+        "cls": "",
+        "tab": "",
+        "index": "",
+        "label": "Manual",
+        "x": 53,
+        "y": 237,
+        "w": 163,
+        "h": 43
+      },
+      {
+        "id": "mode-timed",
+        "cls": "",
+        "tab": "",
+        "index": "",
+        "label": "Timed",
+        "x": 220,
+        "y": 237,
+        "w": 163,
+        "h": 43
+      },
+      {
+        "id": "",
+        "cls": "scan-toggle",
+        "tab": "",
+        "index": "",
+        "label": "Use barcode list",
+        "x": 453,
+        "y": 260,
+        "w": 299,
+        "h": 49
+      },
+      {
+        "id": "prepare-next",
+        "cls": "flow-primary",
+        "tab": "",
+        "index": "",
+        "label": "Run preview ▶",
+        "x": 647,
+        "y": 422,
+        "w": 128,
+        "h": 44
+      }
+    ]
+  },
+  {
+    "name": "barcode",
+    "page": "barcode",
+    "selector": ".barcode-slot-value,#count-a,#count-b",
+    "fields": [
+      {
+        "id": "device-status-text",
+        "text": "Error",
+        "x": 45,
+        "y": 23,
+        "w": 47,
+        "h": 21
+      },
+      {
+        "id": "water-temperature",
+        "text": "—",
+        "x": 335,
+        "y": 9,
+        "w": 70,
+        "h": 44
+      },
+      {
+        "id": "home-clock",
+        "text": "14:55 | 24/10/2026",
+        "x": 540,
+        "y": 11,
+        "w": 210,
+        "h": 40
+      },
+      {
+        "id": "count-a",
+        "text": "0 / 8",
+        "x": 368,
+        "y": 174,
+        "w": 22,
+        "h": 15
+      },
+      {
+        "id": "",
+        "text": "Awaiting scan",
+        "x": 62,
+        "y": 202,
+        "w": 67,
+        "h": 15
+      },
+      {
+        "id": "",
+        "text": "Awaiting scan",
+        "x": 62,
+        "y": 231,
+        "w": 67,
+        "h": 15
+      },
+      {
+        "id": "",
+        "text": "Awaiting scan",
+        "x": 62,
+        "y": 260,
+        "w": 67,
+        "h": 15
+      },
+      {
+        "id": "",
+        "text": "Awaiting scan",
+        "x": 62,
+        "y": 289,
+        "w": 67,
+        "h": 15
+      },
+      {
+        "id": "",
+        "text": "Awaiting scan",
+        "x": 62,
+        "y": 318,
+        "w": 67,
+        "h": 15
+      },
+      {
+        "id": "",
+        "text": "Awaiting scan",
+        "x": 62,
+        "y": 347,
+        "w": 67,
+        "h": 15
+      },
+      {
+        "id": "",
+        "text": "Awaiting scan",
+        "x": 62,
+        "y": 376,
+        "w": 67,
+        "h": 15
+      },
+      {
+        "id": "",
+        "text": "Awaiting scan",
+        "x": 62,
+        "y": 405,
+        "w": 67,
+        "h": 15
+      },
+      {
+        "id": "count-b",
+        "text": "0 / 8",
+        "x": 753,
+        "y": 174,
+        "w": 22,
+        "h": 15
+      },
+      {
+        "id": "",
+        "text": "Awaiting scan",
+        "x": 447,
+        "y": 202,
+        "w": 67,
+        "h": 15
+      },
+      {
+        "id": "",
+        "text": "Awaiting scan",
+        "x": 447,
+        "y": 231,
+        "w": 67,
+        "h": 15
+      },
+      {
+        "id": "",
+        "text": "Awaiting scan",
+        "x": 447,
+        "y": 260,
+        "w": 67,
+        "h": 15
+      },
+      {
+        "id": "",
+        "text": "Awaiting scan",
+        "x": 447,
+        "y": 289,
+        "w": 67,
+        "h": 15
+      },
+      {
+        "id": "",
+        "text": "Awaiting scan",
+        "x": 447,
+        "y": 318,
+        "w": 67,
+        "h": 15
+      },
+      {
+        "id": "",
+        "text": "Awaiting scan",
+        "x": 447,
+        "y": 347,
+        "w": 67,
+        "h": 15
+      },
+      {
+        "id": "",
+        "text": "Awaiting scan",
+        "x": 447,
+        "y": 376,
+        "w": 67,
+        "h": 15
+      },
+      {
+        "id": "",
+        "text": "Awaiting scan",
+        "x": 447,
+        "y": 405,
+        "w": 67,
+        "h": 15
+      }
+    ],
+    "buttons": [
+      {
+        "id": "",
+        "cls": "flow-back",
+        "tab": "",
+        "index": "",
+        "label": "",
+        "x": 25,
+        "y": 76,
+        "w": 40,
+        "h": 40
+      },
+      {
+        "id": "",
+        "cls": "flow-primary",
+        "tab": "",
+        "index": "",
+        "label": "Add ↵",
+        "x": 689,
+        "y": 125,
+        "w": 86,
+        "h": 40
+      },
+      {
+        "id": "",
+        "cls": "barcode-slot is-selected",
+        "tab": "",
+        "index": "0",
+        "label": "01Awaiting scan·",
+        "x": 25,
+        "y": 196,
+        "w": 365,
+        "h": 26
+      },
+      {
+        "id": "",
+        "cls": "barcode-slot",
+        "tab": "",
+        "index": "1",
+        "label": "02Awaiting scan·",
+        "x": 25,
+        "y": 225,
+        "w": 365,
+        "h": 26
+      },
+      {
+        "id": "",
+        "cls": "barcode-slot",
+        "tab": "",
+        "index": "2",
+        "label": "03Awaiting scan·",
+        "x": 25,
+        "y": 254,
+        "w": 365,
+        "h": 26
+      },
+      {
+        "id": "",
+        "cls": "barcode-slot",
+        "tab": "",
+        "index": "3",
+        "label": "04Awaiting scan·",
+        "x": 25,
+        "y": 283,
+        "w": 365,
+        "h": 26
+      },
+      {
+        "id": "",
+        "cls": "barcode-slot",
+        "tab": "",
+        "index": "4",
+        "label": "05Awaiting scan·",
+        "x": 25,
+        "y": 312,
+        "w": 365,
+        "h": 26
+      },
+      {
+        "id": "",
+        "cls": "barcode-slot",
+        "tab": "",
+        "index": "5",
+        "label": "06Awaiting scan·",
+        "x": 25,
+        "y": 341,
+        "w": 365,
+        "h": 26
+      },
+      {
+        "id": "",
+        "cls": "barcode-slot",
+        "tab": "",
+        "index": "6",
+        "label": "07Awaiting scan·",
+        "x": 25,
+        "y": 370,
+        "w": 365,
+        "h": 26
+      },
+      {
+        "id": "",
+        "cls": "barcode-slot",
+        "tab": "",
+        "index": "7",
+        "label": "08Awaiting scan·",
+        "x": 25,
+        "y": 399,
+        "w": 365,
+        "h": 26
+      },
+      {
+        "id": "",
+        "cls": "barcode-slot",
+        "tab": "",
+        "index": "8",
+        "label": "09Awaiting scan·",
+        "x": 410,
+        "y": 196,
+        "w": 365,
+        "h": 26
+      },
+      {
+        "id": "",
+        "cls": "barcode-slot",
+        "tab": "",
+        "index": "9",
+        "label": "10Awaiting scan·",
+        "x": 410,
+        "y": 225,
+        "w": 365,
+        "h": 26
+      },
+      {
+        "id": "",
+        "cls": "barcode-slot",
+        "tab": "",
+        "index": "10",
+        "label": "11Awaiting scan·",
+        "x": 410,
+        "y": 254,
+        "w": 365,
+        "h": 26
+      },
+      {
+        "id": "",
+        "cls": "barcode-slot",
+        "tab": "",
+        "index": "11",
+        "label": "12Awaiting scan·",
+        "x": 410,
+        "y": 283,
+        "w": 365,
+        "h": 26
+      },
+      {
+        "id": "",
+        "cls": "barcode-slot",
+        "tab": "",
+        "index": "12",
+        "label": "13Awaiting scan·",
+        "x": 410,
+        "y": 312,
+        "w": 365,
+        "h": 26
+      },
+      {
+        "id": "",
+        "cls": "barcode-slot",
+        "tab": "",
+        "index": "13",
+        "label": "14Awaiting scan·",
+        "x": 410,
+        "y": 341,
+        "w": 365,
+        "h": 26
+      },
+      {
+        "id": "",
+        "cls": "barcode-slot",
+        "tab": "",
+        "index": "14",
+        "label": "15Awaiting scan·",
+        "x": 410,
+        "y": 370,
+        "w": 365,
+        "h": 26
+      },
+      {
+        "id": "",
+        "cls": "barcode-slot",
+        "tab": "",
+        "index": "15",
+        "label": "16Awaiting scan·",
+        "x": 410,
+        "y": 399,
+        "w": 365,
+        "h": 26
+      },
+      {
+        "id": "barcode-run",
+        "cls": "flow-primary",
+        "tab": "",
+        "index": "",
+        "label": "Run preview ▶",
+        "x": 666,
+        "y": 428,
+        "w": 109,
+        "h": 40
+      }
+    ]
+  },
+  {
+    "name": "monitor",
+    "page": "monitor",
+    "fields": [
+      {
+        "id": "device-status-text",
+        "text": "Error",
+        "x": 45,
+        "y": 17,
+        "w": 145,
+        "h": 34
+      },
+      {
+        "id": "home-clock",
+        "text": "00:00 | 00/00/0000",
+        "x": 530,
+        "y": 11,
+        "w": 220,
+        "h": 40
+      },
+      {
+        "id": "session-mode",
+        "x": 466,
+        "y": 89,
+        "w": 60,
+        "h": 27,
+        "text": "Manual"
+      },
+      {
+        "id": "session-phase",
+        "x": 540,
+        "y": 91,
+        "w": 105,
+        "h": 26,
+        "text": "Not running"
+      },
+      {
+        "id": "session-timer",
+        "x": 690,
+        "y": 82,
+        "w": 84,
+        "h": 40,
+        "text": "00:00"
+      },
+      {
+        "id": "zone-temp-a",
+        "x": 74,
+        "y": 215,
+        "w": 215,
+        "h": 77,
+        "text": "--"
+      },
+      {
+        "id": "zone-temp-b",
+        "x": 456,
+        "y": 215,
+        "w": 215,
+        "h": 77,
+        "text": "--"
+      },
+      {
+        "id": "monitor-count-a",
+        "x": 277,
+        "y": 172,
+        "w": 100,
+        "h": 22,
+        "text": "0 / 8 bags"
+      },
+      {
+        "id": "monitor-count-b",
+        "x": 659,
+        "y": 172,
+        "w": 100,
+        "h": 22,
+        "text": "0 / 8 bags"
+      }
+    ],
+    "buttons": [
+      {
+        "id": "zone-a",
+        "x": 26,
+        "y": 148,
+        "w": 366,
+        "h": 207,
+        "cls": "",
+        "tab": ""
+      },
+      {
+        "id": "zone-b",
+        "x": 408,
+        "y": 148,
+        "w": 366,
+        "h": 207,
+        "cls": "",
+        "tab": ""
+      },
+      {
+        "id": "monitor-configure",
+        "x": 559,
+        "y": 371,
+        "w": 116,
+        "h": 36,
+        "cls": "",
+        "tab": ""
+      },
+      {
+        "id": "monitor-barcodes",
+        "x": 684,
+        "y": 371,
+        "w": 90,
+        "h": 36,
+        "cls": "",
+        "tab": ""
+      },
+      {
+        "id": "monitor-menu",
+        "x": 30,
+        "y": 433,
+        "w": 108,
+        "h": 30,
+        "cls": "",
+        "tab": "",
+        "mainScreen": "home"
+      },
+      {
+        "id": "new-run",
+        "x": 626,
+        "y": 429,
+        "w": 148,
+        "h": 38,
+        "cls": "",
+        "tab": ""
+      }
+    ]
+  },
+  {
+    "name": "detail_a",
+    "page": "detail",
+    "selector": ".detail-barcode-row>span:last-child,#detail-temperature",
+    "fields": [
+      {
+        "id": "device-status-text",
+        "text": "Error",
+        "x": 45,
+        "y": 23,
+        "w": 47,
+        "h": 21
+      },
+      {
+        "id": "water-temperature",
+        "text": "—",
+        "x": 335,
+        "y": 9,
+        "w": 70,
+        "h": 44
+      },
+      {
+        "id": "home-clock",
+        "text": "14:55 | 24/10/2026",
+        "x": 540,
+        "y": 11,
+        "w": 210,
+        "h": 40
+      },
+      {
+        "id": "detail-temperature",
+        "text": "— °C",
+        "x": 727,
+        "y": 84,
+        "w": 48,
+        "h": 26
+      },
+      {
+        "id": "",
+        "text": "No barcode",
+        "x": 119,
+        "y": 162,
+        "w": 632,
+        "h": 16
+      },
+      {
+        "id": "",
+        "text": "No barcode",
+        "x": 119,
+        "y": 195,
+        "w": 632,
+        "h": 16
+      },
+      {
+        "id": "",
+        "text": "No barcode",
+        "x": 119,
+        "y": 228,
+        "w": 632,
+        "h": 16
+      },
+      {
+        "id": "",
+        "text": "No barcode",
+        "x": 119,
+        "y": 261,
+        "w": 632,
+        "h": 16
+      },
+      {
+        "id": "",
+        "text": "No barcode",
+        "x": 119,
+        "y": 294,
+        "w": 632,
+        "h": 16
+      },
+      {
+        "id": "",
+        "text": "No barcode",
+        "x": 119,
+        "y": 327,
+        "w": 632,
+        "h": 16
+      },
+      {
+        "id": "",
+        "text": "No barcode",
+        "x": 119,
+        "y": 360,
+        "w": 632,
+        "h": 16
+      },
+      {
+        "id": "",
+        "text": "No barcode",
+        "x": 119,
+        "y": 393,
+        "w": 632,
+        "h": 16
+      }
+    ],
+    "buttons": [
+      {
+        "id": "",
+        "cls": "flow-back",
+        "tab": "",
+        "index": "",
+        "label": "",
+        "x": 25,
+        "y": 76,
+        "w": 40,
+        "h": 40
+      },
+      {
+        "id": "detail-return-now",
+        "cls": "flow-secondary",
+        "tab": "",
+        "index": "",
+        "label": "Back now",
+        "x": 673,
+        "y": 431,
+        "w": 92,
+        "h": 36
+      }
+    ]
+  },
+  {
+    "name": "detail_b",
+    "page": "detail",
+    "zoneB": true,
+    "selector": ".detail-barcode-row>span:last-child,#detail-temperature",
+    "fields": [
+      {
+        "id": "device-status-text",
+        "text": "Error",
+        "x": 45,
+        "y": 23,
+        "w": 47,
+        "h": 21
+      },
+      {
+        "id": "water-temperature",
+        "text": "—",
+        "x": 335,
+        "y": 9,
+        "w": 70,
+        "h": 44
+      },
+      {
+        "id": "home-clock",
+        "text": "14:55 | 24/10/2026",
+        "x": 540,
+        "y": 11,
+        "w": 210,
+        "h": 40
+      },
+      {
+        "id": "detail-temperature",
+        "text": "— °C",
+        "x": 727,
+        "y": 84,
+        "w": 48,
+        "h": 26
+      },
+      {
+        "id": "",
+        "text": "No barcode",
+        "x": 119,
+        "y": 162,
+        "w": 632,
+        "h": 16
+      },
+      {
+        "id": "",
+        "text": "No barcode",
+        "x": 119,
+        "y": 195,
+        "w": 632,
+        "h": 16
+      },
+      {
+        "id": "",
+        "text": "No barcode",
+        "x": 119,
+        "y": 228,
+        "w": 632,
+        "h": 16
+      },
+      {
+        "id": "",
+        "text": "No barcode",
+        "x": 119,
+        "y": 261,
+        "w": 632,
+        "h": 16
+      },
+      {
+        "id": "",
+        "text": "No barcode",
+        "x": 119,
+        "y": 294,
+        "w": 632,
+        "h": 16
+      },
+      {
+        "id": "",
+        "text": "No barcode",
+        "x": 119,
+        "y": 327,
+        "w": 632,
+        "h": 16
+      },
+      {
+        "id": "",
+        "text": "No barcode",
+        "x": 119,
+        "y": 360,
+        "w": 632,
+        "h": 16
+      },
+      {
+        "id": "",
+        "text": "No barcode",
+        "x": 119,
+        "y": 393,
+        "w": 632,
+        "h": 16
+      }
+    ],
+    "buttons": [
+      {
+        "id": "",
+        "cls": "flow-back",
+        "tab": "",
+        "index": "",
+        "label": "",
+        "x": 25,
+        "y": 76,
+        "w": 40,
+        "h": 40
+      },
+      {
+        "id": "detail-return-now",
+        "cls": "flow-secondary",
+        "tab": "",
+        "index": "",
+        "label": "Back now",
+        "x": 673,
+        "y": 431,
+        "w": 92,
+        "h": 36
+      }
+    ]
+  },
+  {
+    "name": "setup_b",
+    "page": "setup",
+    "barcode": true,
+    "fields": [
+      {
+        "id": "device-status-text",
+        "text": "Error",
+        "x": 45,
+        "y": 23,
+        "w": 47,
+        "h": 21
+      },
+      {
+        "id": "water-temperature",
+        "text": "—",
+        "x": 335,
+        "y": 9,
+        "w": 70,
+        "h": 44
+      },
+      {
+        "id": "home-clock",
+        "text": "14:55 | 24/10/2026",
+        "x": 540,
+        "y": 11,
+        "w": 210,
+        "h": 40
+      }
+    ],
+    "buttons": [
+      {
+        "id": "",
+        "cls": "flow-back",
+        "tab": "",
+        "index": "",
+        "label": "",
+        "x": 25,
+        "y": 76,
+        "w": 40,
+        "h": 40
+      },
+      {
+        "id": "mode-manual",
+        "cls": "",
+        "tab": "",
+        "index": "",
+        "label": "Manual",
+        "x": 53,
+        "y": 237,
+        "w": 163,
+        "h": 43
+      },
+      {
+        "id": "mode-timed",
+        "cls": "",
+        "tab": "",
+        "index": "",
+        "label": "Timed",
+        "x": 220,
+        "y": 237,
+        "w": 163,
+        "h": 43
+      },
+      {
+        "id": "",
+        "cls": "scan-toggle",
+        "tab": "",
+        "index": "",
+        "label": "Use barcode list",
+        "x": 453,
+        "y": 260,
+        "w": 299,
+        "h": 49
+      },
+      {
+        "id": "prepare-next",
+        "cls": "flow-primary",
+        "tab": "",
+        "index": "",
+        "label": "Next: barcodes →",
+        "x": 632,
+        "y": 422,
+        "w": 143,
+        "h": 44
+      }
+    ]
+  },
+  {
+    "name": "setup_tb",
+    "page": "setup",
+    "barcode": true,
+    "timed": true,
+    "fields": [
+      {
+        "id": "device-status-text",
+        "text": "Error",
+        "x": 45,
+        "y": 23,
+        "w": 47,
+        "h": 21
+      },
+      {
+        "id": "water-temperature",
+        "text": "—",
+        "x": 335,
+        "y": 9,
+        "w": 70,
+        "h": 44
+      },
+      {
+        "id": "home-clock",
+        "text": "14:55 | 24/10/2026",
+        "x": 540,
+        "y": 11,
+        "w": 210,
+        "h": 40
+      }
+    ],
+    "buttons": [
+      {
+        "id": "",
+        "cls": "flow-back",
+        "tab": "",
+        "index": "",
+        "label": "",
+        "x": 25,
+        "y": 76,
+        "w": 40,
+        "h": 40
+      },
+      {
+        "id": "mode-manual",
+        "cls": "",
+        "tab": "",
+        "index": "",
+        "label": "Manual",
+        "x": 53,
+        "y": 237,
+        "w": 163,
+        "h": 43
+      },
+      {
+        "id": "mode-timed",
+        "cls": "",
+        "tab": "",
+        "index": "",
+        "label": "Timed",
+        "x": 220,
+        "y": 237,
+        "w": 163,
+        "h": 43
+      },
+      {
+        "id": "",
+        "cls": "scan-toggle",
+        "tab": "",
+        "index": "",
+        "label": "Use barcode list",
+        "x": 453,
+        "y": 260,
+        "w": 299,
+        "h": 49
+      },
+      {
+        "id": "prepare-next",
+        "cls": "flow-primary",
+        "tab": "",
+        "index": "",
+        "label": "Next: barcodes →",
+        "x": 632,
+        "y": 422,
+        "w": 143,
+        "h": 44
+      }
+    ]
+  },
+  {
+    "name": "settings",
+    "page": "settings",
+    "fields": [
+      {
+        "id": "device-status-text",
+        "text": "Error",
+        "x": 45,
+        "y": 17,
+        "w": 145,
+        "h": 34
+      },
+      {
+        "id": "home-clock",
+        "text": "00:00 | 00/00/0000",
+        "x": 530,
+        "y": 11,
+        "w": 220,
+        "h": 40
+      }
+    ],
+    "buttons": [
+      {
+        "id": "",
+        "x": 25,
+        "y": 85,
+        "w": 39,
+        "h": 39,
+        "cls": "",
+        "tab": "",
+        "mainScreen": "home"
+      },
+      {
+        "id": "",
+        "x": 25,
+        "y": 150,
+        "w": 367,
+        "h": 121,
+        "cls": "",
+        "tab": "",
+        "settingsTarget": "datetime"
+      },
+      {
+        "id": "",
+        "x": 408,
+        "y": 150,
+        "w": 367,
+        "h": 121,
+        "cls": "",
+        "tab": "",
+        "settingsTarget": "history"
+      },
+      {
+        "id": "",
+        "x": 25,
+        "y": 287,
+        "w": 367,
+        "h": 121,
+        "cls": "",
+        "tab": "",
+        "settingsTarget": "info"
+      },
+      {
+        "id": "",
+        "x": 408,
+        "y": 287,
+        "w": 367,
+        "h": 121,
+        "cls": "",
+        "tab": "",
+        "settingsTarget": "calib"
+      }
+    ]
+  }
+]

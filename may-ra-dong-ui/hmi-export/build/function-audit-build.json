@@ -1,0 +1,48 @@
+{
+  "date": "2026-11-18",
+  "target": "may_ra_dong_ui_function_audit.HMI",
+  "model": "NX8048P050_011",
+  "pages": 22,
+  "source": {
+    "bytes": 30127793,
+    "sha256": "af6d61ffb76687eb8ad5cb3c607c1d6d1ff5111a831d4711e366c87b1fe0a568",
+    "crcValid": true
+  },
+  "compile": {
+    "errors": 0,
+    "warnings": 0,
+    "firmwareBytes": 6945004,
+    "log": "../function-audit-editor.log"
+  },
+  "verification": {
+    "nodeTests": 91,
+    "domScenarios": 13,
+    "serializedHmiBindingTests": 7,
+    "pagesExercised": 22,
+    "log": "../function-audit-tests.log"
+  },
+  "freshness": {
+    "seconds": 8,
+    "groups": {
+      "water": "12",
+      "zoneA": "14",
+      "zoneB": "15",
+      "level": "1E",
+      "network": "20",
+      "usb": "30"
+    },
+    "requiresFsmHeartbeat": false
+  },
+  "state": {
+    "source": "31",
+    "ready": "0000",
+    "warming": "0005",
+    "error": "0003",
+    "startOnly": "0000"
+  },
+  "mappingReport": "../../analysis/function-map-audit.json",
+  "rtcWriteHandlers": 2,
+  "lpcModified": false,
+  "esp32Modified": false,
+  "hardwareFlashed": false
+}

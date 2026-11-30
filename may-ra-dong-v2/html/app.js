@@ -1,0 +1,968 @@
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+
+  function fitScreen() {
+    const wrap = document.querySelector('.display-scale-wrap');
+    if (wrap) {
+      $('nextion-screen').style.setProperty('--screen-scale', String(wrap.getBoundingClientRect().width / 800));
+    }
+  }
+  new ResizeObserver(fitScreen).observe(document.querySelector('.display-scale-wrap'));
+  fitScreen();
+
+  const calLabels = [
+    'Operating temp (W40)',
+    'Disinfection temp (W41)',
+    'Fan setpoint (W42)',
+    'Maximum temp (W43)',
+    'Minimum temp (W44)'
+  ];
+
+  const state = {
+    page: 'home', // 'home' | 'menu' | 'network' | 'datetime' | 'calib' | 'barcode' | 'info' | 'history' | 'service'
+    calTab: 'oper',
+    svcTab: 'out',
+    svcPumps: [false, false, false, false, false],
+    svcFan: false, svcDrn: false, svcLedG: false, svcLedR: false,
+    svcHMode: 0, svcHDuty: 0, svcHPer: 1000, svcHTon: 500, svcP130M: 0, svcP25A: 0,
+    svcPt: ['--', '--', '--', '--'],
+    svcSpi: '--', svcDs18: '--', svcWl: '--', svcP130: '--',
+    svcEep: '--', svcP25: '--', svcU1: '--', svcU2: '--',
+    timers: [0, 0],
+    selectedZone: 1,
+    selectedPart: 'min',
+    waterTenths: null,
+    boardTenths: null,
+    zoneATenths: null,
+    zoneBTenths: null,
+    editTargetTenths: 370, editingTarget: false,
+    waterLevel: null,
+    sensorMask: null,
+    errorCode: '0000',
+    fsmCode: '0000',
+    // Network & USB
+    netLocal: '--', netMask: '--', netServer: '--', netPort: '--',
+    netTcp: 0, netCloud: 0, seenNet: false,
+    usbNat: 0, usbCh376: 0, seenUsb: false,
+    // Calibration W40..W4F
+    calibText: Array(16).fill('--'),
+    calibRaw: Array(5).fill(null),
+    cfgSel: 0, cfgPending: false, cfgWant: null, cfgSentAt: 0, cfgResult: 0,
+    cfgEntry: '0.0', cfgFresh: true, cfgDirty: false,
+    // Barcodes (16 slots)
+    barcodes: Array(16).fill(''),
+    selectedSlot: 0,
+    // Run History (up to 20 records)
+    // History / Session Run ('idle' | 'running' | 'done')
+    runPhase: 'idle',
+    hadTimer: false,
+    history: [],
+    histFilter: 'all',
+    // RTC offset (ms added to Date.now(); modified only when user explicitly clicks Save RTC)
+    rtcOffsetMs: 0,
+    rtcKind: 'time',
+    rtcEditVals: [0, 0, 0]
+  };
+
+  function encodeTest1Frame(fc, payload) {
+    const lenHex = payload.length.toString(16).toUpperCase().padStart(2, '0');
+    const fcHex = fc.toString(16).toUpperCase().padStart(2, '0');
+    let sum = 0x57 + fc + payload.length;
+    for (let i = 0; i < payload.length; i++) sum += payload.charCodeAt(i);
+    const lrc = ((-sum) & 0xff).toString(16).toUpperCase().padStart(2, '0');
+    return `:W${fcHex}${lenHex}${payload}${lrc}`;
+  }
+
+  function formatRtcTimestamp14() {
+    const d = new Date(Date.now() + state.rtcOffsetMs);
+    const p2 = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
+  }
+
+  function sendBatchTimestamp(fc) {
+    const frame = encodeTest1Frame(fc, formatRtcTimestamp14());
+    $('uart-log').textContent = `TX -> LPC: ${frame}\\r\\n (${fc === 0x17 ? 'W17 Batch Start' : 'W18 Batch Done'})`;
+  }
+
+  function decodeAndVerifyFrame(raw) {
+    const line = raw.replace(/\r?\n$/, '');
+    if (!line.startsWith(':W') || line.length < 8) return { ok: false, reason: 'Sai header :W' };
+    if (!/^:W[0-9A-Fa-f]{4}/.test(line)) return { ok: false, reason: 'Sai mã hex FC/LEN' };
+    const fc = parseInt(line.slice(2, 4), 16);
+    const len = parseInt(line.slice(4, 6), 16);
+    if (!Number.isFinite(fc) || !Number.isFinite(len) || len > 32 || line.length !== 8 + len) {
+      return { ok: false, reason: 'Sai độ dài khung (LEN <= 32)' };
+    }
+    const payload = line.slice(6, 6 + len);
+    if (/[^\x20-\x7e]/.test(payload)) return { ok: false, reason: 'Payload chứa byte ngoài ASCII 0x20..0x7E' };
+    if (!/^[0-9A-Fa-f]{2}$/.test(line.slice(6 + len, 8 + len))) return { ok: false, reason: 'Sai hex LRC' };
+    const rxLrc = parseInt(line.slice(6 + len, 8 + len), 16);
+    let sum = 0x57 + fc + len;
+    for (let i = 0; i < payload.length; i++) sum += payload.charCodeAt(i);
+    if (((sum + rxLrc) & 0xff) !== 0) {
+      return { ok: false, reason: `Sai LRC (cần ${((-sum) & 0xff).toString(16).toUpperCase().padStart(2, '0')})` };
+    }
+    return { ok: true, fc, payload };
+  }
+
+  const isValidInt32 = p => p.length <= 11 && /^-?\d{1,10}$/.test(p) && Math.abs(Number(p)) <= 2147483647;
+  const isValidIpv4 = p => /^\d{1,3}(\.\d{1,3}){3}$/.test(p) && p.split('.').every(v => Number(v) <= 255);
+
+  function tempColorClass(tenths) {
+    if (tenths === null) return '';
+    if (tenths < 350) return 'temp-blue';
+    if (tenths < 370) return 'temp-green';
+    if (tenths <= 400) return 'temp-yellow';
+    return 'temp-red';
+  }
+
+  function showPage(name) {
+    const pages = ['home', 'menu', 'network', 'datetime', 'calib', 'barcode', 'info', 'history', 'service'];
+    if (!pages.includes(name)) return;
+    state.page = name;
+    pages.forEach(p => { $(`page-${p}`).hidden = p !== name; });
+    document.querySelectorAll('.studio-tab').forEach(tab => {
+      tab.classList.toggle('is-active', tab.dataset.goto === name);
+    });
+    const logsBtn = $('btn-data-logs');
+    if (logsBtn) logsBtn.classList.toggle('is-active', name === 'history');
+    const primBtn = $('btn-footer-primary');
+    const primIcon = $('footer-primary-icon');
+    const primLabel = $('footer-primary-label');
+    const secBtn = $('btn-footer-secondary');
+    const secIcon = $('footer-secondary-icon');
+    const secLabel = $('footer-secondary-label');
+    if (name === 'home') {
+      primBtn.dataset.goto = 'menu'; primIcon.textContent = '▶'; primLabel.textContent = 'Menu';
+      secBtn.dataset.goto = 'barcode'; secIcon.textContent = '║█║'; secLabel.textContent = 'Barcode';
+    } else if (name === 'info' || name === 'history' || name === 'barcode' || name === 'service') {
+      primBtn.dataset.goto = 'home'; primIcon.textContent = '◀'; primLabel.textContent = 'Home';
+      secBtn.dataset.goto = 'menu'; secIcon.textContent = '▶'; secLabel.textContent = 'Menu';
+    } else {
+      primBtn.dataset.goto = 'home'; primIcon.textContent = '◀'; primLabel.textContent = 'Home';
+      secBtn.dataset.goto = 'barcode'; secIcon.textContent = '║█║'; secLabel.textContent = 'Barcode';
+    }
+  }
+
+  function renderTimers() {
+    state.timers.forEach((sec, idx) => {
+      const el = $(`timer-${idx}`);
+      el.querySelector('.t-min').textContent = String(Math.floor(sec / 60)).padStart(2, '0');
+      el.querySelector('.t-sec').textContent = String(sec % 60).padStart(2, '0');
+      const isSel = idx === state.selectedZone;
+      el.classList.toggle('is-selected', isSel);
+      el.querySelector('.t-min').classList.toggle('is-part-active', isSel && state.selectedPart === 'min');
+      el.querySelector('.t-sec').classList.toggle('is-part-active', isSel && state.selectedPart === 'sec');
+    });
+  }
+
+  function renderHeaderIcons(waterFresh, levelFresh, netFresh, usbFresh) {
+    // 1. Water Level SVG beaker (neutral / blue / green / yellow / red)
+    const known = levelFresh && state.waterLevel >= 0;
+    const lvl = known ? state.waterLevel : 0;
+    let tone = 'neutral';
+    if (known && waterFresh) {
+      if (state.waterTenths < 350) tone = 'blue';
+      else if (state.waterTenths < 370) tone = 'green';
+      else if (state.waterTenths <= 400) tone = 'yellow';
+      else tone = 'red';
+    }
+    const pal = {
+      neutral: ['#718D9F', '#A4B7C2', '#819DAE'],
+      blue:    ['#279EFA', '#8CD8FF', '#54BAFF'],
+      green:   ['#26C878', '#9AF4C3', '#52DF9B'],
+      yellow:  ['#E9B426', '#FFF0A0', '#FFCF52'],
+      red:     ['#E64D60', '#FFACB4', '#FF6570']
+    }[tone];
+    const stroke = known ? '#BDF7FF' : '#7E98AE';
+    let wlSvg = '';
+    if (lvl > 0) {
+      const top = 35 - lvl * 8;
+      wlSvg += `<rect x="12" y="${top}" width="28" height="${35 - top}" fill="${pal[0]}"/>`;
+      wlSvg += `<rect x="12" y="${top}" width="28" height="2" fill="${pal[1]}"/>`;
+      wlSvg += `<rect x="12" y="${top + 2}" width="3" height="${33 - top}" fill="${pal[2]}"/>`;
+    }
+    wlSvg += `<path d="M9 5 V35 L12 38 H40 L43 35 V5 M7 5 H12 M40 5 H45" fill="none" stroke="${stroke}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+    wlSvg += `<path d="M37 11 H42 M37 19 H42 M37 27 H42" stroke="${stroke}" stroke-width="1.8" stroke-linecap="round"/>`;
+    if (!known) wlSvg += `<line x1="21" y1="22" x2="31" y2="22" stroke="#A4B7C2" stroke-width="2.6" stroke-linecap="round"/>`;
+    else if (lvl === 0) wlSvg += `<line x1="15" y1="33" x2="37" y2="33" stroke="#F3B563" stroke-width="2.6" stroke-linecap="round"/>`;
+    $('icon-wl').innerHTML = wlSvg;
+
+    // 2. USB 1 & USB 2 SVGs
+    const drawUsb = (id, kind) => {
+      if (!usbFresh) {
+        $(id).innerHTML = `<rect x="4" y="7" width="26" height="14" rx="2.5" fill="none" stroke="#738EAD" stroke-width="1.8"/><rect x="9" y="11" width="16" height="6" fill="none" stroke="#738EAD" stroke-width="1.6"/><text x="27" y="10" fill="#F2C14E" font-size="11" font-weight="800">?</text>`;
+      } else if (kind === 0) {
+        $(id).innerHTML = `<rect x="4" y="7" width="26" height="14" rx="2.5" fill="none" stroke="#9AB7D8" stroke-width="1.8"/><rect x="9" y="11" width="16" height="6" fill="none" stroke="#9AB7D8" stroke-width="1.6"/>`;
+      } else if (kind === 1) {
+        $(id).innerHTML = `<rect x="11" y="2" width="12" height="7" fill="none" stroke="#45F0A8" stroke-width="1.8"/><rect x="8" y="9" width="18" height="15" rx="3" fill="none" stroke="#45F0A8" stroke-width="1.9"/><rect x="14" y="4" width="2" height="3" fill="#45F0A8"/><rect x="18" y="4" width="2" height="3" fill="#45F0A8"/><rect x="13" y="19" width="8" height="2" fill="#45F0A8"/>`;
+      } else {
+        $(id).innerHTML = `<polygon points="5,7 21,2 28,11 16,15 22,23 16,24 10,15 5,12" fill="none" stroke="#44E5FF" stroke-width="2" stroke-linejoin="round"/><path d="M11 8 L13 12 M15 7 L17 11 M19 6 L21 10" stroke="#44E5FF" stroke-width="1.8" stroke-linecap="round"/>`;
+      }
+    };
+    drawUsb('icon-usba', state.usbNat);
+    drawUsb('icon-usbb', state.usbCh376);
+
+    // 3. Wi-Fi SVG
+    const wState = netFresh ? state.netCloud : 0;
+    const wCol = ['#7C93B0', '#F4F8FF', '#FF8A65', '#56EA8A'][wState] || '#7C93B0';
+    let wSvg = `<path d="M6 12 A14 14 0 0 1 26 12 M9 15 A9.5 9.5 0 0 1 23 15 M12.5 18 A4.8 4.8 0 0 1 19.5 18" fill="none" stroke="${wCol}" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="22" r="2.2" fill="${wCol}"/>`;
+    if (wState === 0) wSvg += `<line x1="6" y1="22" x2="26" y2="4" stroke="#FF6B7B" stroke-width="2.2" stroke-linecap="round"/>`;
+    else if (wState === 2) wSvg += `<text x="24" y="10" fill="#FFD166" font-size="11" font-weight="800">!</text>`;
+    $('icon-wifi').innerHTML = wSvg;
+  }
+
+  function renderAll() {
+    const now = Date.now();
+    const waterFresh = state.waterTenths !== null;
+    const boardFresh = state.boardTenths !== null;
+    const zoneAFresh = state.zoneATenths !== null;
+    const zoneBFresh = state.zoneBTenths !== null;
+    const levelFresh = state.waterLevel !== null;
+    const netFresh = state.seenNet;
+    const usbFresh = state.seenUsb;
+
+    // 3s LPC write confirmation timeout
+    if (state.cfgPending && (now - state.cfgSentAt) >= 3000) {
+      state.cfgPending = false;
+      state.cfgResult = 2;
+    }
+
+    const cntA = state.barcodes.slice(0, 8).filter(Boolean).length;
+    const cntB = state.barcodes.slice(8, 16).filter(Boolean).length;
+    $('bags-a').textContent = `${cntA} / 8 bags`;
+    $('bags-b').textContent = `${cntB} / 8 bags`;
+    $('bc-count-a').textContent = `${cntA} / 8`;
+    $('bc-count-b').textContent = `${cntB} / 8`;
+
+    // 1. Bath Temp (W12 — strictly read-only)
+    const shownBath = waterFresh ? state.waterTenths : null;
+    $('bath-temp').textContent = shownBath === null ? '--' : (shownBath / 10).toFixed(1);
+    const box = $('temp-box');
+    box.classList.remove('temp-blue', 'temp-green', 'temp-yellow', 'temp-red');
+    if (shownBath !== null) box.classList.add(tempColorClass(shownBath));
+
+    // 2. Dedicated Setpoint (W40)
+    const shownSp = state.editingTarget ? state.editTargetTenths : state.calibRaw[0];
+    $('sp-val').textContent = shownSp === null ? '--' : (shownSp / 10).toFixed(1);
+    $('sp-box').classList.toggle('is-editing', state.editingTarget);
+
+    // 3. Zone A / Zone B Temps (W14 / W15)
+    const za = $('zone-temp-a');
+    za.textContent = zoneAFresh ? (state.zoneATenths / 10).toFixed(1) : '--';
+    za.className = 'zone-temp ' + (zoneAFresh ? tempColorClass(state.zoneATenths) : '');
+    $('age-a').textContent = zoneAFresh ? 'Live (W14)' : 'Waiting';
+
+    const zb = $('zone-temp-b');
+    zb.textContent = zoneBFresh ? (state.zoneBTenths / 10).toFixed(1) : '--';
+    zb.className = 'zone-temp ' + (zoneBFresh ? tempColorClass(state.zoneBTenths) : '');
+    $('age-b').textContent = zoneBFresh ? 'Live (W15)' : 'Waiting';
+
+    let statusMsg = 'W40 Ready';
+    let calMsg = 'Tap tile to edit';
+    if (state.editingTarget) statusMsg = 'Tap Save';
+    if (state.cfgPending) { statusMsg = 'Waiting LPC...'; calMsg = 'Waiting LPC readback...'; }
+    else if (state.cfgResult === 1) { statusMsg = 'Confirmed'; calMsg = 'Confirmed by LPC'; }
+    else if (state.cfgResult === 2) { statusMsg = 'No confirm'; calMsg = 'No confirmation. Retry.'; }
+    else if (state.cfgResult === 3) { statusMsg = 'Out of range'; calMsg = 'Range: -99.9 to 999.9'; }
+    else if (state.cfgResult === 4) { statusMsg = 'Adjust SP first'; calMsg = 'Enter a value first'; }
+    $('save-notice').textContent = statusMsg;
+    $('cal-oper-status').textContent = calMsg;
+    if (!$('cal-modal').hidden) {
+      $('cal-modal-conf').textContent = state.calibText[state.cfgSel];
+      $('cal-modal-notice').textContent = calMsg;
+    }
+
+    // 4. Central Start / Stop / Done button (unlocks ONLY when W31 === '0000')
+    const startBtn = $('btn-start');
+    const startHint = $('start-hint');
+    if (state.runPhase === 'running') {
+      startBtn.disabled = false;
+      startBtn.textContent = 'Stop';
+      startBtn.classList.add('is-running');
+      startBtn.classList.remove('is-done');
+      startHint.textContent = 'Running...';
+      startHint.className = 'start-hint is-running';
+    } else if (state.runPhase === 'done') {
+      startBtn.disabled = false;
+      startBtn.textContent = 'Done';
+      startBtn.classList.remove('is-running');
+      startBtn.classList.add('is-done');
+      startHint.textContent = 'Tap Done (W18)';
+      startHint.className = 'start-hint is-done';
+    } else if (state.fsmCode === '0000') {
+      startBtn.disabled = false;
+      startBtn.textContent = 'Start';
+      startBtn.classList.remove('is-running', 'is-done');
+      startHint.textContent = 'Ready to start';
+      startHint.className = 'start-hint is-ready';
+    } else {
+      startBtn.disabled = true;
+      startBtn.textContent = 'Start';
+      startBtn.classList.remove('is-running', 'is-done');
+      startHint.textContent = state.fsmCode === '0005' ? 'Locked (Warm)' : (state.fsmCode === '0003' ? 'Locked (Err)' : 'Locked (Wait)');
+      startHint.className = 'start-hint';
+    }
+
+    // Header, Icons & Footer
+    renderHeaderIcons(waterFresh, levelFresh, netFresh, usbFresh);
+
+    $('info-board-temp').textContent = boardFresh ? `${(state.boardTenths / 10).toFixed(1)} C` : '--';
+
+    const netLabels = ['Cloud: Offline', 'Cloud: Wi-Fi', 'Cloud: Error', 'Cloud: Online'];
+    const netText = netFresh ? (netLabels[state.netCloud] || 'Cloud: Offline') : 'Cloud: Waiting';
+    $('net-badge-text').textContent = netText;
+    $('net-badge').classList.toggle('is-online', netFresh && state.netCloud === 3);
+    $('net-badge').classList.toggle('is-warn', netFresh && state.netCloud === 1);
+
+    // Network page (strictly "Waiting" when W20 unseen)
+    $('net-local-ip').textContent = state.netLocal;
+    $('net-subnet-mask').textContent = state.netMask;
+    $('net-server-ip').textContent = state.netServer;
+    $('net-server-port').textContent = state.netPort;
+    if (!netFresh) {
+      $('net-wifi-pill').textContent = 'Waiting';
+      $('net-wifi-pill').className = 'status-pill is-wait';
+      $('net-tcp-pill').textContent = 'Waiting';
+      $('net-tcp-pill').className = 'status-pill is-wait';
+      $('net-cloud-pill').textContent = 'Waiting';
+      $('net-cloud-pill').className = 'status-pill is-wait';
+      $('net-cloud-desc').textContent = 'Waiting for network data (W20).';
+    } else {
+      const wifiOk = state.netCloud > 0;
+      const tcpOk = state.netTcp === 1;
+      $('net-wifi-pill').textContent = wifiOk ? 'Connected' : 'Offline';
+      $('net-wifi-pill').className = 'status-pill ' + (wifiOk ? 'is-ok' : 'is-bad');
+      $('net-tcp-pill').textContent = tcpOk ? 'Connected' : 'Offline';
+      $('net-tcp-pill').className = 'status-pill ' + (tcpOk ? 'is-ok' : 'is-bad');
+      const cldMeta = [
+        ['Offline', 'is-bad', 'Wi-Fi is not connected.'],
+        ['Wi-Fi', 'is-warn', 'Wi-Fi linked; waiting for cloud confirmation.'],
+        ['Error', 'is-bad', 'Cloud connection error.'],
+        ['Online', 'is-ok', 'Two-way cloud connection confirmed.']
+      ][state.netCloud] || ['Offline', 'is-bad', 'Wi-Fi is not connected.'];
+      $('net-cloud-pill').textContent = cldMeta[0];
+      $('net-cloud-pill').className = 'status-pill ' + cldMeta[1];
+      $('net-cloud-desc').textContent = cldMeta[2];
+    }
+
+    // Calibration tabs
+    [0, 1, 2, 3, 4].forEach(i => { $(`cal-v${i}`).textContent = state.calibText[i]; });
+    for (let s = 1; s <= 4; s++) {
+      $(`sens-off-${s}`).textContent = state.calibText[5 + (s - 1) * 2];
+      $(`sens-r-${s}`).textContent = state.calibText[6 + (s - 1) * 2];
+    }
+    $('pid-kp').textContent = state.calibText[13];
+    $('pid-ti').textContent = state.calibText[14];
+    $('pid-td').textContent = state.calibText[15];
+
+    // Barcodes, History & Service Mode
+    renderBarcodeLists();
+    renderHistory();
+    renderService();
+  }
+
+  function renderService() {
+    for (let i = 0; i < 5; i++) {
+      const btn = $(`svc-p${i + 1}`);
+      if (!btn) continue;
+      btn.textContent = `P${i + 1}: ${state.svcPumps[i] ? 'ON' : 'OFF'}`;
+      btn.classList.toggle('is-on', state.svcPumps[i]);
+    }
+    const aux = [
+      ['svc-fan', 'Fan P1.29', state.svcFan, 'is-on'],
+      ['svc-drn', 'Drain P1.10', state.svcDrn, 'is-on'],
+      ['svc-ledg', 'Run LED', state.svcLedG, 'is-on'],
+      ['svc-ledr', 'Fault LED', state.svcLedR, 'is-fault-on']
+    ];
+    aux.forEach(([id, lbl, on, cls]) => {
+      const el = $(id);
+      if (!el) return;
+      el.textContent = `${lbl}: ${on ? 'ON' : 'OFF'}`;
+      el.classList.toggle(cls, on);
+    });
+    const modeLabel = state.svcHMode === 1 ? `Direct PWM | Duty: ${state.svcHDuty}%`
+      : (state.svcHMode === 2 ? `Dual | ${state.svcHDuty}% | ${state.svcHPer}/${state.svcHTon}ms` : 'OFF | Duty: 0%');
+    $('svc-heat-stat').textContent = `Mode: ${modeLabel}`;
+    if (document.activeElement !== $('svc-per-in')) $('svc-per-in').value = String(state.svcHPer);
+    if (document.activeElement !== $('svc-ton-in')) $('svc-ton-in').value = String(state.svcHTon);
+    document.querySelectorAll('.svc-heat-btn').forEach(b => {
+      const pay = b.dataset.svcheat;
+      const m = Number(pay[0]);
+      const d = Number(pay.slice(1));
+      b.classList.toggle('is-primary', m === 2 ? state.svcHMode === 2 : (state.svcHMode === m && state.svcHDuty === d));
+    });
+    for (let i = 0; i < 4; i++) $(`svc-pt${i}`).textContent = state.svcPt[i];
+    $('svc-spi').textContent = state.svcSpi;
+    $('svc-ds18').textContent = state.svcDs18;
+    $('svc-wl').textContent = state.svcWl;
+    $('svc-p130').textContent = state.svcP130;
+    $('svc-p130-adc').classList.toggle('is-primary', state.svcP130M === 0);
+    $('svc-p130-ds28').classList.toggle('is-primary', state.svcP130M === 1);
+    $('svc-eep').textContent = state.svcEep;
+    $('svc-p25').textContent = state.svcP25;
+    $('svc-u1').textContent = state.svcU1;
+    $('svc-u2').textContent = state.svcU2;
+  }
+
+  function renderHistory() {
+    const list = state.history.filter(r => state.histFilter === 'all' || r.kind === state.histFilter);
+    $('hist-count').textContent = `${list.length} records`;
+    const wrap = $('hist-rows');
+    wrap.innerHTML = '';
+    if (!list.length) {
+      wrap.innerHTML = '<div class="hist-empty">No runs recorded yet. Completed or stopped runs appear here.</div>';
+      return;
+    }
+    list.forEach(r => {
+      const row = document.createElement('div');
+      row.className = 'hist-row';
+      row.innerHTML = `<span>${r.time}</span><span>${r.temp}</span><span>${r.bags}</span><span class="${r.kind === 'completed' ? 'res-ok' : 'res-stop'}">${r.result}</span>`;
+      wrap.appendChild(row);
+    });
+  }
+
+  function renderBarcodeLists() {
+    const buildCol = (containerId, startIdx) => {
+      const wrap = $(containerId);
+      wrap.innerHTML = '';
+      for (let i = 0; i < 8; i++) {
+        const slot = startIdx + i;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bc-item' + (state.selectedSlot === slot ? ' is-selected' : '');
+        btn.dataset.slot = String(slot);
+        btn.innerHTML = `<span class="bc-idx">${String(slot + 1).padStart(2, '0')}</span><span class="bc-code">${state.barcodes[slot] || '--'}</span>`;
+        btn.addEventListener('click', () => {
+          state.selectedSlot = slot;
+          renderBarcodeLists();
+        });
+        wrap.appendChild(btn);
+      }
+    };
+    buildCol('bc-list-a', 0);
+    buildCol('bc-list-b', 8);
+  }
+
+  function applyFsm(code) {
+    if (state.fsmCode === '0002' && code !== '0002') {
+      const d = new Date(Date.now() + state.rtcOffsetMs);
+      const pad = n => String(n).padStart(2, '0');
+      const time = `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      const temp = state.waterTenths === null ? '--' : `${(state.waterTenths / 10).toFixed(1)} °C`;
+      const cntA = state.barcodes.slice(0, 8).filter(Boolean).length;
+      const cntB = state.barcodes.slice(8, 16).filter(Boolean).length;
+      const completed = code === '0000' || code === '0004';
+      state.history.unshift({
+        time, temp, bags: `A:${cntA} / B:${cntB}`,
+        kind: completed ? 'completed' : 'stopped',
+        result: completed ? 'Completed' : 'Stopped'
+      });
+      if (state.history.length > 20) state.history.length = 20;
+      if (completed) {
+        state.runPhase = 'done';
+        state.hadTimer = false;
+      }
+    }
+    if (code === '0002' && state.runPhase === 'idle') state.runPhase = 'running';
+    if (code === '0003' && state.runPhase === 'running') {
+      state.runPhase = 'idle';
+      state.hadTimer = false;
+    }
+    state.fsmCode = code;
+    const map = {
+      '0000': ['ready', 'Ready'],
+      '0001': ['warming', 'Initializing'],
+      '0002': ['ready', 'Running'],
+      '0003': ['error', 'Error'],
+      '0004': ['ready', 'Ready'],
+      '0005': ['warming', 'Warming']
+    };
+    const [st, label] = map[code] || ['error', 'Error'];
+    $('status-led').dataset.state = st;
+    $('status-text').textContent = label;
+  }
+
+  function processRxFrame(raw) {
+    const res = decodeAndVerifyFrame(raw);
+    if (!res.ok) {
+      $('uart-log').textContent = `Bỏ khung lỗi: ${res.reason}`;
+      return;
+    }
+    const { fc, payload } = res;
+    if (fc === 0x11 && isValidInt32(payload)) {
+      state.boardTenths = parseInt(payload, 10);
+      $('uart-log').textContent = `RX W11: Nhiệt độ bo mạch = ${(state.boardTenths / 10).toFixed(1)}°C`;
+    } else if (fc === 0x12 && isValidInt32(payload)) {
+      state.waterTenths = parseInt(payload, 10);
+      $('uart-log').textContent = `RX W12: Bể chính = ${(state.waterTenths / 10).toFixed(1)}°C`;
+    } else if (fc === 0x14 && isValidInt32(payload)) {
+      state.zoneATenths = parseInt(payload, 10);
+      $('uart-log').textContent = `RX W14: Mẻ trên (Zone A) = ${(state.zoneATenths / 10).toFixed(1)}°C`;
+    } else if (fc === 0x15 && isValidInt32(payload)) {
+      state.zoneBTenths = parseInt(payload, 10);
+      $('uart-log').textContent = `RX W15: Mẻ dưới (Zone B) = ${(state.zoneBTenths / 10).toFixed(1)}°C`;
+    } else if (fc === 0x1A && isValidIpv4(payload)) {
+      state.netLocal = payload; $('uart-log').textContent = `RX W1A: Local IP = ${payload}`;
+    } else if (fc === 0x1B && isValidIpv4(payload)) {
+      state.netMask = payload; $('uart-log').textContent = `RX W1B: Subnet Mask = ${payload}`;
+    } else if (fc === 0x1C && isValidIpv4(payload)) {
+      state.netServer = payload; $('uart-log').textContent = `RX W1C: Server IP = ${payload}`;
+    } else if (fc === 0x1D && /^\d{1,5}$/.test(payload) && Number(payload) <= 65535) {
+      state.netPort = String(Number(payload)); $('uart-log').textContent = `RX W1D: TCP Port = ${state.netPort}`;
+    } else if (fc === 0x1E && /^0[0-3]$/.test(payload)) {
+      state.waterLevel = Number(payload);
+      $('uart-log').textContent = `RX W1E: Mức nước = Lv ${state.waterLevel}`;
+    } else if (fc === 0x20 && /^[01][0-3]$/.test(payload)) {
+      state.netTcp = Number(payload[0]); state.netCloud = Number(payload[1]); state.seenNet = true;
+      $('uart-log').textContent = `RX W20: TCP=${state.netTcp}, Cloud=${state.netCloud}`;
+    } else if (fc === 0x30 && /^[0-2]{2}$/.test(payload)) {
+      state.usbNat = Number(payload[0]); state.usbCh376 = Number(payload[1]); state.seenUsb = true;
+      $('uart-log').textContent = `RX W30: USB Native=${state.usbNat}, CH376=${state.usbCh376}`;
+    } else if (fc === 0x31 && /^000[0-5]$/.test(payload)) {
+      applyFsm(payload); $('uart-log').textContent = `RX W31: FSM = ${payload}`;
+    } else if (fc === 0x32 && /^[0-9A-Fa-f]{4}$/.test(payload)) {
+      state.errorCode = payload.toUpperCase();
+      $('uart-log').textContent = `RX W32: Mã lỗi phần cứng = ${state.errorCode}`;
+    } else if (fc === 0x33 && /^[0-3]$/.test(payload)) {
+      state.sensorMask = Number(payload); $('uart-log').textContent = `RX W33: Sensor mask = ${state.sensorMask}`;
+    } else if (fc >= 0x40 && fc <= 0x4F && /^(?:\d{4}|-\d{3})$/.test(payload)) {
+      const idx = fc - 0x40;
+      const val = parseInt(payload, 10);
+      state.calibText[idx] = (val / 10).toFixed(1);
+      if (idx < 5) {
+        state.calibRaw[idx] = val;
+        if (idx === 0 && !state.editingTarget) state.editTargetTenths = val;
+        if (state.cfgPending && state.cfgSel === idx && state.cfgWant === val) {
+          state.cfgPending = false; state.cfgResult = 1;
+        }
+      }
+      $('uart-log').textContent = `RX W${fc.toString(16).toUpperCase()}: ${(val / 10).toFixed(1)}`;
+    } else if (fc >= 0x01 && fc <= 0x10 && payload.length === 32) {
+      state.barcodes[fc - 1] = payload.replace(/ +$/, '');
+      $('uart-log').textContent = `RX FC${fc.toString(16).toUpperCase().padStart(2, '0')}: "${state.barcodes[fc - 1] || '(Cleared)'}"`;
+    } else if (fc === 0x50 && /^[01]{9}[0-2]\d{3}[01]{2}$/.test(payload)) {
+      for (let i = 0; i < 5; i++) state.svcPumps[i] = payload[i] === '1';
+      state.svcFan = payload[5] === '1';
+      state.svcDrn = payload[6] === '1';
+      state.svcLedG = payload[7] === '1';
+      state.svcLedR = payload[8] === '1';
+      state.svcHMode = Number(payload[9]);
+      state.svcHDuty = Math.min(100, Number(payload.slice(10, 13)));
+      state.svcP130M = Number(payload[13]);
+      state.svcP25A = Number(payload[14]);
+      $('uart-log').textContent = `RX W50: Pumps=${payload.slice(0, 5)} Heat=M${state.svcHMode}/${state.svcHDuty}%`;
+    } else if (fc >= 0x51 && fc <= 0x54) {
+      state.svcPt[fc - 0x51] = payload || '--';
+      $('uart-log').textContent = `RX W${fc.toString(16).toUpperCase()}: ${payload}`;
+    } else if (fc === 0x55) {
+      state.svcSpi = payload || '--'; $('uart-log').textContent = `RX W55: ${payload}`;
+    } else if (fc === 0x56) {
+      state.svcDs18 = payload || '--'; $('uart-log').textContent = `RX W56: ${payload}`;
+    } else if (fc === 0x57) {
+      state.svcWl = payload || '--'; $('uart-log').textContent = `RX W57: ${payload}`;
+    } else if (fc === 0x58) {
+      state.svcP130 = payload || '--'; $('uart-log').textContent = `RX W58: ${payload}`;
+    } else if (fc === 0x59) {
+      state.svcEep = payload || '--'; $('uart-log').textContent = `RX W59: ${payload}`;
+    } else if (fc === 0x5A) {
+      state.svcP25 = payload || '--'; $('uart-log').textContent = `RX W5A: ${payload}`;
+    } else if (fc === 0x5B) {
+      state.svcU1 = payload || '--'; $('uart-log').textContent = `RX W5B: ${payload}`;
+    } else if (fc === 0x5C) {
+      state.svcU2 = payload || '--'; $('uart-log').textContent = `RX W5C: ${payload}`;
+    } else if (fc === 0x5D && /^\d{10}$/.test(payload)) {
+      const per = Math.max(20, Math.min(60000, Number(payload.slice(0, 5))));
+      const ton = Math.max(0, Math.min(per, Number(payload.slice(5, 10))));
+      state.svcHPer = per;
+      state.svcHTon = ton;
+      $('uart-log').textContent = `RX W5D: Heater Dual T=${per}ms Ton=${ton}ms`;
+    }
+    renderAll();
+  }
+
+  function sendServiceCmd(fc, payload, desc) {
+    const frame = encodeTest1Frame(fc, payload);
+    $('uart-log').textContent = `TX -> LPC (Service): ${frame}\\r\\n (${desc})`;
+    renderService();
+  }
+
+  function sendDualHeaterCmd() {
+    const ddd = String(Math.max(1, Math.min(100, state.svcHDuty || 50))).padStart(3, '0');
+    const ppp = String(state.svcHPer).padStart(5, '0');
+    const ttt = String(state.svcHTon).padStart(5, '0');
+    sendServiceCmd(0x62, `2${ddd}${ppp}${ttt}`, `Heater Dual ${Number(ddd)}% T=${state.svcHPer}ms Ton=${state.svcHTon}ms`);
+  }
+
+  function sendCalibWrite(idx, tenths) {
+    const val = Math.max(-999, Math.min(9999, Math.trunc(tenths)));
+    const payload = val < 0 ? '-' + String(Math.abs(val)).padStart(3, '0') : String(val).padStart(4, '0');
+    const frame = encodeTest1Frame(0x40 + idx, payload);
+    state.cfgSel = idx;
+    state.cfgPending = true;
+    state.cfgWant = val;
+    state.cfgSentAt = Date.now();
+    state.cfgResult = 0;
+    renderAll();
+    $('uart-log').textContent = `TX -> LPC: ${frame}\\r\\n (chờ readback W${(0x40 + idx).toString(16).toUpperCase()} trong 3s)`;
+  }
+
+  // Navigation & Calibration tabs
+  document.addEventListener('click', e => {
+    const gotoEl = e.target.closest('[data-goto]');
+    if (gotoEl) { showPage(gotoEl.dataset.goto); return; }
+
+    const tabEl = e.target.closest('[data-caltab]');
+    if (tabEl) {
+      state.calTab = tabEl.dataset.caltab;
+      document.querySelectorAll('.cal-tab').forEach(b => b.classList.toggle('is-active', b === tabEl));
+      ['oper', 'sens', 'pid'].forEach(t => { $(`cal-panel-${t}`).hidden = t !== state.calTab; });
+      return;
+    }
+
+    const svcTabEl = e.target.closest('[data-svctab]');
+    if (svcTabEl) {
+      state.svcTab = svcTabEl.dataset.svctab;
+      document.querySelectorAll('.svc-tab').forEach(b => b.classList.toggle('is-active', b === svcTabEl));
+      ['out', 'sens', 'bus'].forEach(t => { $(`svc-panel-${t}`).hidden = t !== state.svcTab; });
+      return;
+    }
+
+    const svcOutEl = e.target.closest('[data-svcout]');
+    if (svcOutEl) {
+      const id = svcOutEl.dataset.svcout;
+      let on = false;
+      if (id >= '1' && id <= '5') {
+        const idx = Number(id) - 1;
+        state.svcPumps[idx] = !state.svcPumps[idx];
+        on = state.svcPumps[idx];
+      } else if (id === '7') { state.svcFan = !state.svcFan; on = state.svcFan; }
+      else if (id === '8') { state.svcDrn = !state.svcDrn; on = state.svcDrn; }
+      else if (id === '9') { state.svcLedG = !state.svcLedG; on = state.svcLedG; }
+      else if (id === 'A') { state.svcLedR = !state.svcLedR; on = state.svcLedR; }
+      sendServiceCmd(0x61, `${id}${on ? '1' : '0'}`, `Output ${id} -> ${on ? 'ON' : 'OFF'}`);
+      return;
+    }
+
+    const svcHeatEl = e.target.closest('[data-svcheat]');
+    if (svcHeatEl) {
+      const pay = svcHeatEl.dataset.svcheat;
+      const mode = Number(pay[0]);
+      if (mode === 2) {
+        if (state.svcHDuty === 0) state.svcHDuty = 50;
+        state.svcHMode = 2;
+        sendDualHeaterCmd();
+      } else {
+        state.svcHMode = mode;
+        state.svcHDuty = Number(pay.slice(1));
+        sendServiceCmd(0x62, pay, `Heater M${state.svcHMode} ${state.svcHDuty}%`);
+      }
+      return;
+    }
+
+    const svcP130El = e.target.closest('[data-svcp130]');
+    if (svcP130El) {
+      state.svcP130M = Number(svcP130El.dataset.svcp130);
+      sendServiceCmd(0x63, String(state.svcP130M), `P1.30 -> ${state.svcP130M ? 'DS28' : 'ADC0'}`);
+      return;
+    }
+
+    const svcP25El = e.target.closest('[data-svcp25]');
+    if (svcP25El) {
+      const act = svcP25El.dataset.svcp25;
+      if (act === '1') state.svcP25A = 1;
+      if (act === '0') state.svcP25A = 0;
+      sendServiceCmd(0x65, act, `P2.5 EINT3 cmd ${act}`);
+      return;
+    }
+
+    const svcUartEl = e.target.closest('[data-svcuart]');
+    if (svcUartEl) {
+      const cmd = svcUartEl.dataset.svcuart;
+      sendServiceCmd(0x66, cmd, cmd === '1' ? 'Ping ESP32 (:R31)' : 'Reset UART stats');
+      return;
+    }
+
+    const hfltEl = e.target.closest('[data-hflt]');
+    if (hfltEl) {
+      state.histFilter = hfltEl.dataset.hflt;
+      document.querySelectorAll('.hist-flt').forEach(b => b.classList.toggle('is-active', b === hfltEl));
+      renderHistory();
+      return;
+    }
+
+    const tileEl = e.target.closest('[data-calidx]');
+    if (tileEl) {
+      if (state.cfgPending) return;
+      const idx = Number(tileEl.dataset.calidx);
+      state.cfgSel = idx;
+      state.cfgEntry = state.calibRaw[idx] !== null ? (state.calibRaw[idx] / 10).toFixed(1) : '0.0';
+      state.cfgFresh = true; state.cfgDirty = false; state.cfgResult = 0;
+      $('cal-modal-title').textContent = calLabels[idx];
+      $('cal-modal-entry').textContent = state.cfgEntry;
+      $('cal-modal').hidden = false;
+      renderAll();
+    }
+  });
+
+  // Home Timers & Center Target
+  [0, 1].forEach(i => {
+    $(`timer-${i}`).addEventListener('click', () => {
+      if (state.selectedZone === i) state.selectedPart = state.selectedPart === 'min' ? 'sec' : 'min';
+      else state.selectedZone = i;
+      renderTimers();
+    });
+  });
+
+  document.querySelectorAll('.circle-chevron[data-ch]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const ch = Number(btn.dataset.ch), dir = Number(btn.dataset.dir);
+      state.selectedZone = ch;
+      const step = state.selectedPart === 'min' ? 60 : 1;
+      state.timers[ch] = Math.max(0, Math.min(5999, state.timers[ch] + dir * step));
+      renderTimers();
+    });
+  });
+
+  function adjustTarget(delta) {
+    if (state.cfgPending) return;
+    if (!state.editingTarget && state.calibRaw[0] !== null) state.editTargetTenths = state.calibRaw[0];
+    state.editingTarget = true;
+    state.cfgResult = 0;
+    state.editTargetTenths = Math.max(-999, Math.min(9999, state.editTargetTenths + delta));
+    renderAll();
+  }
+  $('temp-up').addEventListener('click', () => adjustTarget(1));
+  $('temp-down').addEventListener('click', () => adjustTarget(-1));
+  $('btn-save').addEventListener('click', () => {
+    if (state.cfgPending) return;
+    if (!state.editingTarget) {
+      state.cfgResult = 4;
+      renderAll();
+      return;
+    }
+    state.editingTarget = false;
+    sendCalibWrite(0, state.editTargetTenths);
+  });
+
+  $('btn-start').addEventListener('click', () => {
+    if (state.runPhase === 'running') {
+      state.runPhase = 'done';
+      state.hadTimer = false;
+      $('uart-log').textContent = 'Chu trình đã dừng (Standby/Ready). Bấm Done để gửi W18.';
+    } else if (state.runPhase === 'done') {
+      sendBatchTimestamp(0x18);
+      state.runPhase = 'idle';
+      state.hadTimer = false;
+    } else if (state.fsmCode === '0000') {
+      sendBatchTimestamp(0x17);
+      state.runPhase = 'running';
+      state.hadTimer = state.timers[0] > 0 || state.timers[1] > 0;
+    }
+    renderAll();
+  });
+
+  // Calibration Keypad Modal
+  const keypadKeys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '+/-', '0', '.', 'Clear', 'Backspace'];
+  keypadKeys.forEach(k => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'med-btn' + (k === 'Clear' ? ' span2' : '');
+    btn.textContent = k;
+    btn.addEventListener('click', () => {
+      if (state.cfgPending) return;
+      if (k === 'Clear') {
+        state.cfgEntry = '0'; state.cfgFresh = false; state.cfgDirty = true;
+      } else if (k === 'Backspace') {
+        state.cfgFresh = false; state.cfgDirty = true;
+        state.cfgEntry = state.cfgEntry.length <= 1 ? '0' : state.cfgEntry.slice(0, -1);
+        if (state.cfgEntry === '-') state.cfgEntry = '0';
+      } else if (k === '+/-') {
+        state.cfgFresh = false; state.cfgDirty = true;
+        state.cfgEntry = state.cfgEntry.startsWith('-') ? state.cfgEntry.slice(1) : '-' + state.cfgEntry;
+      } else if (k === '.') {
+        if (state.cfgFresh) { state.cfgEntry = '0.'; state.cfgFresh = false; }
+        else if (!state.cfgEntry.includes('.')) state.cfgEntry += '.';
+        state.cfgDirty = true;
+      } else {
+        if (state.cfgFresh) { state.cfgEntry = k; state.cfgFresh = false; }
+        else if (state.cfgEntry === '0') state.cfgEntry = k;
+        else if (state.cfgEntry === '-0') state.cfgEntry = '-' + k;
+        else if (state.cfgEntry.includes('.')) {
+          if (state.cfgEntry.split('.')[1].length < 1) state.cfgEntry += k;
+        } else if (state.cfgEntry.replace('-', '').length < 3) {
+          state.cfgEntry += k;
+        }
+        state.cfgDirty = true;
+      }
+      $('cal-modal-entry').textContent = state.cfgEntry;
+    });
+    $('cal-keypad').appendChild(btn);
+  });
+
+  $('btn-cal-cancel').addEventListener('click', () => { $('cal-modal').hidden = true; });
+  $('btn-cal-save').addEventListener('click', () => {
+    if (state.cfgPending) return;
+    if (!state.cfgDirty) { state.cfgResult = 4; $('cal-modal-notice').textContent = 'Enter a value first'; return; }
+    const tenths = Math.round(Number(state.cfgEntry) * 10);
+    if (!Number.isFinite(tenths) || tenths < -999 || tenths > 9999) {
+      state.cfgResult = 3; $('cal-modal-notice').textContent = 'Range: -99.9 to 999.9'; return;
+    }
+    sendCalibWrite(state.cfgSel, tenths);
+  });
+
+  // RTC Modal (Time / Date explicit Save only)
+  function openRtcModal(kind) {
+    state.rtcKind = kind;
+    const d = new Date(Date.now() + state.rtcOffsetMs);
+    state.rtcEditVals = kind === 'time'
+      ? [d.getHours(), d.getMinutes(), d.getSeconds()]
+      : [d.getFullYear(), d.getMonth() + 1, d.getDate()];
+    $('rtc-modal-title').textContent = kind === 'time' ? 'Edit Time' : 'Edit Date';
+    $('rtc-err').textContent = '';
+    const labels = kind === 'time' ? ['Hour', 'Minute', 'Second'] : ['Year', 'Month', 'Day'];
+    const bounds = kind === 'time' ? [[0, 23], [0, 59], [0, 59]] : [[2000, 2099], [1, 12], [1, 31]];
+    $('rtc-cols').innerHTML = '';
+    labels.forEach((lbl, idx) => {
+      const col = document.createElement('div');
+      col.className = 'rtc-col';
+      col.innerHTML = `<span>${lbl}</span><button type="button" class="med-btn" data-rtc-step="1">+</button><input type="number" min="${bounds[idx][0]}" max="${bounds[idx][1]}" value="${state.rtcEditVals[idx]}"><button type="button" class="med-btn" data-rtc-step="-1">-</button>`;
+      const inp = col.querySelector('input');
+      inp.addEventListener('input', () => { state.rtcEditVals[idx] = Number(inp.value); });
+      col.querySelectorAll('[data-rtc-step]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const step = Number(btn.dataset.rtcStep);
+          const next = Math.max(bounds[idx][0], Math.min(bounds[idx][1], state.rtcEditVals[idx] + step));
+          state.rtcEditVals[idx] = next; inp.value = String(next);
+        });
+      });
+      $('rtc-cols').appendChild(col);
+    });
+    $('rtc-modal').hidden = false;
+  }
+
+  $('btn-open-rtc-time').addEventListener('click', () => openRtcModal('time'));
+  $('btn-open-rtc-date').addEventListener('click', () => openRtcModal('date'));
+  $('btn-rtc-cancel').addEventListener('click', () => { $('rtc-modal').hidden = true; });
+  $('btn-rtc-close').addEventListener('click', () => { $('rtc-modal').hidden = true; });
+  $('btn-rtc-save').addEventListener('click', () => {
+    const [a, b, c] = state.rtcEditVals.map(v => Math.trunc(v));
+    const base = new Date(Date.now() + state.rtcOffsetMs);
+    if (state.rtcKind === 'time') {
+      if (a < 0 || a > 23 || b < 0 || b > 59 || c < 0 || c > 59) {
+        $('rtc-err').textContent = 'Invalid time: use 00:00:00 to 23:59:59'; return;
+      }
+      base.setHours(a, b, c);
+    } else {
+      const maxDay = b === 2 ? (a % 4 === 0 ? 29 : 28) : ([4, 6, 9, 11].includes(b) ? 30 : 31);
+      if (a < 2000 || a > 2099 || b < 1 || b > 12 || c < 1 || c > maxDay) {
+        $('rtc-err').textContent = 'Invalid date. Check month length / leap year.'; return;
+      }
+      base.setFullYear(a, b - 1, c);
+    }
+    state.rtcOffsetMs = base.getTime() - Date.now();
+    $('rtc-modal').hidden = true;
+    updateClock();
+    $('uart-log').textContent = 'RTC updated via explicit Save (rtc0–rtc5).';
+  });
+
+  // Barcodes Keyboard Wedge & Clear
+  function commitBarcodeScan(code) {
+    const clean = code.trim().slice(0, 32);
+    if (!clean) return;
+    state.barcodes[state.selectedSlot] = clean;
+    const nextEmpty = state.barcodes.findIndex(v => !v);
+    if (nextEmpty >= 0) state.selectedSlot = nextEmpty;
+    $('bc-scan-input').value = '';
+    $('uart-log').textContent = `Scanned into slot ${String(state.selectedSlot + 1).padStart(2, '0')}: "${clean}"`;
+    renderAll();
+  }
+  $('btn-bc-add').addEventListener('click', () => commitBarcodeScan($('bc-scan-input').value));
+  $('bc-scan-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); commitBarcodeScan($('bc-scan-input').value); }
+  });
+  $('btn-bc-clear').addEventListener('click', () => {
+    state.barcodes[state.selectedSlot] = '';
+    renderAll();
+  });
+  $('btn-hist-clear').addEventListener('click', () => {
+    state.history = [];
+    renderHistory();
+  });
+  $('btn-svc-stop').addEventListener('click', () => {
+    state.svcPumps.fill(false);
+    state.svcFan = false; state.svcDrn = false; state.svcLedG = false; state.svcLedR = false;
+    state.svcHMode = 0; state.svcHDuty = 0;
+    sendServiceCmd(0x60, '0000', 'STOP ALL actuators');
+  });
+  $('svc-pumps-on').addEventListener('click', () => {
+    state.svcPumps.fill(true);
+    sendServiceCmd(0x61, '61', 'All 5 Pumps ON');
+  });
+  $('svc-pumps-off').addEventListener('click', () => {
+    state.svcPumps.fill(false);
+    sendServiceCmd(0x61, '60', 'All 5 Pumps OFF');
+  });
+  $('svc-eep-run').addEventListener('click', () => {
+    sendServiceCmd(0x64, '1', 'EEPROM 24C256 non-destructive R/W test');
+  });
+  function updateDualTiming(nextPer, nextTon) {
+    state.svcHPer = Math.max(20, Math.min(60000, Math.trunc(nextPer)));
+    state.svcHTon = Math.max(0, Math.min(state.svcHPer, Math.trunc(nextTon)));
+    if (state.svcHMode === 2) sendDualHeaterCmd();
+    else renderService();
+  }
+  $('svc-per-dn').addEventListener('click', () => updateDualTiming(state.svcHPer - 100, state.svcHTon));
+  $('svc-per-up').addEventListener('click', () => updateDualTiming(state.svcHPer + 100, state.svcHTon));
+  $('svc-ton-dn').addEventListener('click', () => updateDualTiming(state.svcHPer, state.svcHTon - 100));
+  $('svc-ton-up').addEventListener('click', () => updateDualTiming(state.svcHPer, state.svcHTon + 100));
+  $('svc-per-in').addEventListener('change', () => {
+    const v = Number($('svc-per-in').value);
+    if (Number.isFinite(v)) updateDualTiming(v, state.svcHTon);
+  });
+  $('svc-ton-in').addEventListener('change', () => {
+    const v = Number($('svc-ton-in').value);
+    if (Number.isFinite(v)) updateDualTiming(state.svcHPer, v);
+  });
+
+  // UART Test Deck
+  document.querySelectorAll('.preset-btn').forEach(b => {
+    b.addEventListener('click', () => processRxFrame(b.dataset.rx));
+  });
+  $('btn-send-rx').addEventListener('click', () => processRxFrame($('uart-rx-input').value));
+
+  function updateClock() {
+    const d = new Date(Date.now() + state.rtcOffsetMs);
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0');
+    const min = String(d.getMinutes()).padStart(2, '0');
+    const ss = String(d.getSeconds()).padStart(2, '0');
+    $('footer-clock').textContent = `${dd}/${mm}/${d.getFullYear()}  ${hh}:${min}`;
+    $('dt-time').textContent = `${hh} : ${min} : ${ss}`;
+    $('dt-date').textContent = `${d.getFullYear()} - ${mm} - ${dd}`;
+  }
+
+  setInterval(() => {
+    if (state.runPhase === 'running') {
+      if (state.timers[0] > 0 || state.timers[1] > 0) state.hadTimer = true;
+      if (state.timers[0] > 0) state.timers[0]--;
+      if (state.timers[1] > 0) state.timers[1]--;
+      renderTimers();
+      if (state.hadTimer && state.timers[0] === 0 && state.timers[1] === 0) {
+        state.runPhase = 'done';
+        state.hadTimer = false;
+        $('uart-log').textContent = 'Chu trình hoàn tất (00:00). Nút chuyển thành Done — bấm để gửi W18.';
+      }
+    }
+    updateClock();
+    renderAll();
+  }, 1000);
+
+  applyFsm('0000');
+  updateClock();
+  renderTimers();
+  renderAll();
+  showPage('home');
+})();

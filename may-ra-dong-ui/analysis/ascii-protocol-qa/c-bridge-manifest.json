@@ -1,0 +1,49 @@
+{
+  "generator": "hmi-export/tools/generate-ascii-fixture.cjs",
+  "compiler": {
+    "path": "C:\\Users\\Noplayer\\AppData\\Local\\Temp\\nextion-operating-tools\\tcc\\tcc.exe",
+    "sha256": "e9cb3e89e20a9efead83cc9e6b100314275634c2f705056da71f424ea9b0cdf0"
+  },
+  "sources": [
+    {
+      "path": "C:\\Users\\Noplayer\\Desktop\\Python.exe\\Nextion\\may-ra-dong-ui\\hmi-export\\tools\\ascii-bridge-fixture.c",
+      "sha256": "5305172ae8e17ba40c507daf89734d2aed2809fc3c7dca840abafe4f0135abe6"
+    },
+    {
+      "path": "C:\\Users\\Noplayer\\Documents\\PlatformIO\\Projects\\test1\\src\\hmi_bridge.c",
+      "sha256": "0cda0114cd9d3dbafb94e25005b3f36e318497009f43b7d2ea64b9cc0a1a1774"
+    },
+    {
+      "path": "C:\\Users\\Noplayer\\Documents\\PlatformIO\\Projects\\test1\\src\\protocol_frame.c",
+      "sha256": "0504309b9548e2ed2cbd683d0c0c1950c42888d7e6e192ce66166198223bc64f"
+    },
+    {
+      "path": "C:\\Users\\Noplayer\\Documents\\PlatformIO\\Projects\\test1\\include\\hmi_bridge.h",
+      "sha256": "2e83fb6409a605e7c1dfcd91f962baff77961ea366eee78a56dd960aa7579e20"
+    },
+    {
+      "path": "C:\\Users\\Noplayer\\Documents\\PlatformIO\\Projects\\test1\\include\\protocol_frame.h",
+      "sha256": "b5df1abf1dde7ea3c191696ac4f96c8e8691789560ee23247b49a6cad54d132f"
+    }
+  ],
+  "fixtures": {
+    "error": {
+      "file": "c-bridge-error.uart",
+      "bytes": 1105,
+      "frames": 46,
+      "sha256": "aace41a28a3bc13197ad1b847ec09ba7def3b0392e088f638f7d0c4aaa809726"
+    },
+    "warming": {
+      "file": "c-bridge-warming.uart",
+      "bytes": 1105,
+      "frames": 46,
+      "sha256": "ba25f7b199f28fd9609576f043e737a24370334506282dd9b9a01fd749df51cf"
+    },
+    "ready": {
+      "file": "c-bridge-ready.uart",
+      "bytes": 1105,
+      "frames": 46,
+      "sha256": "260c962b763f9a1cc88c35e2a137539d58a2915ad090fbe6af7d79b3c5c707a5"
+    }
+  }
+}

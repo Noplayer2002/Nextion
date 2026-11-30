@@ -1,0 +1,2710 @@
+{
+  "source": "C:\\Users\\Noplayer\\Desktop\\Python.exe\\Nextion\\may_ra_dong.HMI",
+  "snapshotSha256": "deacb3fdf44bbff7a4cb9fdef9da356aa87cc97451e48fbdf6c26163d479ff28",
+  "bytes": 10050286,
+  "manifest": {
+    "editorVersion": "1.68.2",
+    "seriesMark": 3,
+    "orientation": 0,
+    "encoding": 1,
+    "modelCrcHex": "55953d88",
+    "resources": [
+      {
+        "type": "i",
+        "file": "0.i"
+      },
+      {
+        "type": "i",
+        "file": "1.i"
+      },
+      {
+        "type": "i",
+        "file": "2.i"
+      },
+      {
+        "type": "i",
+        "file": "3.i"
+      },
+      {
+        "type": "zi",
+        "file": "0.zi"
+      },
+      {
+        "type": "zi",
+        "file": "3.zi"
+      },
+      {
+        "type": "zi",
+        "file": "4.zi"
+      },
+      {
+        "type": "pa",
+        "file": "0.pa"
+      },
+      {
+        "type": "pa",
+        "file": "1.pa"
+      }
+    ]
+  },
+  "liveEntries": [
+    {
+      "index": 1,
+      "name": "Program.s",
+      "offset": 7340256,
+      "size": 715,
+      "deleted": false
+    },
+    {
+      "index": 2,
+      "name": "main.HMI",
+      "offset": 7340971,
+      "size": 240,
+      "deleted": false
+    },
+    {
+      "index": 5,
+      "name": "0.is",
+      "offset": 7341588,
+      "size": 523131,
+      "deleted": false
+    },
+    {
+      "index": 6,
+      "name": "1.is",
+      "offset": 7864719,
+      "size": 1600,
+      "deleted": false
+    },
+    {
+      "index": 10,
+      "name": "2.is",
+      "offset": 7867759,
+      "size": 1465,
+      "deleted": false
+    },
+    {
+      "index": 11,
+      "name": "1.i",
+      "offset": 7869224,
+      "size": 1680,
+      "deleted": false
+    },
+    {
+      "index": 12,
+      "name": "2.i",
+      "offset": 7870904,
+      "size": 1500,
+      "deleted": false
+    },
+    {
+      "index": 13,
+      "name": "1.pa",
+      "offset": 7872404,
+      "size": 3102,
+      "deleted": false
+    },
+    {
+      "index": 15,
+      "name": "0.zi",
+      "offset": 7875988,
+      "size": 2537,
+      "deleted": false
+    },
+    {
+      "index": 16,
+      "name": "0.pa",
+      "offset": 7878525,
+      "size": 6822,
+      "deleted": false
+    },
+    {
+      "index": 20,
+      "name": "3.zi",
+      "offset": 7892926,
+      "size": 15081,
+      "deleted": false
+    },
+    {
+      "index": 21,
+      "name": "4.zi",
+      "offset": 7908007,
+      "size": 5653,
+      "deleted": false
+    },
+    {
+      "index": 22,
+      "name": "0.i",
+      "offset": 7913660,
+      "size": 302956,
+      "deleted": false
+    },
+    {
+      "index": 23,
+      "name": "3.is",
+      "offset": 8216616,
+      "size": 72893,
+      "deleted": false
+    },
+    {
+      "index": 24,
+      "name": "3.i",
+      "offset": 8289509,
+      "size": 182272,
+      "deleted": false
+    }
+  ],
+  "deletedEntryCount": 17,
+  "program": "//The following code is only run once when power on, and is generally used for global variable definition and power on initialization data\r\nint sys0=0,sys1=0,sys2=0     //At present, the definition of global variable only supports 4-byte signed integer (int), and other types of global quantity declaration are not supported. If you want to use string type, you can use variable control in the page to implement\r\nbaud=9600//Configure baudrate\r\ndim=100//Configure backlight\r\nrecmod=0//Serial data parsing mode:0-Passive mode;1-Active mode\r\nprinth 00 00 00 ff ff ff 88 ff ff ff//Output power on information to serial port\r\npage 0                       //Power on start page 0\r\nrecmod=1\r\n// C?i m?c th?i gian ban ??u\r\n",
+  "images": [
+    {
+      "source": "0.is",
+      "file": "resources\\0.png",
+      "width": 800,
+      "height": 480,
+      "bytes": 523104
+    },
+    {
+      "source": "1.is",
+      "file": "resources\\1.png",
+      "width": 42,
+      "height": 35,
+      "bytes": 1573
+    },
+    {
+      "source": "2.is",
+      "file": "resources\\2.png",
+      "width": 42,
+      "height": 35,
+      "bytes": 1438
+    },
+    {
+      "source": "3.is",
+      "file": "resources\\3.jpg",
+      "width": 800,
+      "height": 481,
+      "bytes": 72866
+    }
+  ],
+  "pages": [
+    {
+      "file": "0.pa",
+      "name": "page0",
+      "offset": 7878525,
+      "componentCount": 8,
+      "components": [
+        {
+          "index": 0,
+          "offset": 7878677,
+          "byteLength": 713,
+          "attributes": {
+            "type": 121,
+            "id": 0,
+            "objname": "page0",
+            "vscope": 0,
+            "drag": 0,
+            "sendkey": 0,
+            "aph": 127,
+            "movex": 0,
+            "movey": 0,
+            "x": 0,
+            "y": 0,
+            "w": 800,
+            "h": 480,
+            "endx": 799,
+            "endy": 479,
+            "effect": 0,
+            "first": 0,
+            "time": 300,
+            "lockobj": 0,
+            "groupid0": 0,
+            "groupid1": 0,
+            "up": 255,
+            "down": 255,
+            "left": 255,
+            "right": 255,
+            "sta": 1,
+            "bco": 65535,
+            "pic": 65535
+          },
+          "rawAttributes": [
+            {
+              "name": "type",
+              "attrType": 17,
+              "width": 1,
+              "hex": "79"
+            },
+            {
+              "name": "id",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "objname",
+              "attrType": 21,
+              "width": 5,
+              "hex": "7061676530"
+            },
+            {
+              "name": "vscope",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "drag",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "sendkey",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "aph",
+              "attrType": 17,
+              "width": 1,
+              "hex": "7f"
+            },
+            {
+              "name": "movex",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "movey",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "x",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "y",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "w",
+              "attrType": 18,
+              "width": 2,
+              "hex": "2003"
+            },
+            {
+              "name": "h",
+              "attrType": 18,
+              "width": 2,
+              "hex": "e001"
+            },
+            {
+              "name": "endx",
+              "attrType": 18,
+              "width": 2,
+              "hex": "1f03"
+            },
+            {
+              "name": "endy",
+              "attrType": 18,
+              "width": 2,
+              "hex": "df01"
+            },
+            {
+              "name": "effect",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "first",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "time",
+              "attrType": 18,
+              "width": 2,
+              "hex": "2c01"
+            },
+            {
+              "name": "lockobj",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "groupid0",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "groupid1",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "up",
+              "attrType": 17,
+              "width": 1,
+              "hex": "ff"
+            },
+            {
+              "name": "down",
+              "attrType": 17,
+              "width": 1,
+              "hex": "ff"
+            },
+            {
+              "name": "left",
+              "attrType": 17,
+              "width": 1,
+              "hex": "ff"
+            },
+            {
+              "name": "right",
+              "attrType": 17,
+              "width": 1,
+              "hex": "ff"
+            },
+            {
+              "name": "sta",
+              "attrType": 17,
+              "width": 1,
+              "hex": "01"
+            },
+            {
+              "name": "bco",
+              "attrType": 18,
+              "width": 2,
+              "hex": "ffff"
+            },
+            {
+              "name": "pic",
+              "attrType": 18,
+              "width": 2,
+              "hex": "ffff"
+            }
+          ],
+          "events": [
+            {
+              "kind": "codesload",
+              "lines": []
+            },
+            {
+              "kind": "codesloadend",
+              "lines": [
+                "recmod=1"
+              ]
+            },
+            {
+              "kind": "codesdown",
+              "lines": []
+            },
+            {
+              "kind": "codesup",
+              "lines": []
+            },
+            {
+              "kind": "codesunload",
+              "lines": []
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "offset": 7879390,
+          "byteLength": 521,
+          "attributes": {
+            "type": 112,
+            "id": 1,
+            "objname": "p0",
+            "vscope": 0,
+            "drag": 0,
+            "sendkey": 0,
+            "aph": 127,
+            "movex": 0,
+            "movey": 0,
+            "x": 65534,
+            "y": 0,
+            "w": 800,
+            "h": 480,
+            "endx": 797,
+            "endy": 479,
+            "effect": 0,
+            "first": 0,
+            "time": 300,
+            "lockobj": 0,
+            "groupid0": 0,
+            "groupid1": 0,
+            "pic": 0
+          },
+          "rawAttributes": [
+            {
+              "name": "type",
+              "attrType": 17,
+              "width": 1,
+              "hex": "70"
+            },
+            {
+              "name": "id",
+              "attrType": 17,
+              "width": 1,
+              "hex": "01"
+            },
+            {
+              "name": "objname",
+              "attrType": 18,
+              "width": 2,
+              "hex": "7030"
+            },
+            {
+              "name": "vscope",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "drag",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "sendkey",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "aph",
+              "attrType": 17,
+              "width": 1,
+              "hex": "7f"
+            },
+            {
+              "name": "movex",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "movey",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "x",
+              "attrType": 18,
+              "width": 2,
+              "hex": "feff"
+            },
+            {
+              "name": "y",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "w",
+              "attrType": 18,
+              "width": 2,
+              "hex": "2003"
+            },
+            {
+              "name": "h",
+              "attrType": 18,
+              "width": 2,
+              "hex": "e001"
+            },
+            {
+              "name": "endx",
+              "attrType": 18,
+              "width": 2,
+              "hex": "1d03"
+            },
+            {
+              "name": "endy",
+              "attrType": 18,
+              "width": 2,
+              "hex": "df01"
+            },
+            {
+              "name": "effect",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "first",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "time",
+              "attrType": 18,
+              "width": 2,
+              "hex": "2c01"
+            },
+            {
+              "name": "lockobj",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "groupid0",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "groupid1",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "pic",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            }
+          ],
+          "events": [
+            {
+              "kind": "codesdown",
+              "lines": []
+            },
+            {
+              "kind": "codesup",
+              "lines": []
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "offset": 7879911,
+          "byteLength": 991,
+          "attributes": {
+            "type": 51,
+            "id": 2,
+            "objname": "tmTime",
+            "vscope": 0,
+            "lockobj": 0,
+            "groupid0": 0,
+            "groupid1": 0,
+            "tim": 1000,
+            "en": 1
+          },
+          "rawAttributes": [
+            {
+              "name": "type",
+              "attrType": 17,
+              "width": 1,
+              "hex": "33"
+            },
+            {
+              "name": "id",
+              "attrType": 17,
+              "width": 1,
+              "hex": "02"
+            },
+            {
+              "name": "objname",
+              "attrType": 22,
+              "width": 6,
+              "hex": "746d54696d65"
+            },
+            {
+              "name": "vscope",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "lockobj",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "groupid0",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "groupid1",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "tim",
+              "attrType": 18,
+              "width": 2,
+              "hex": "e803"
+            },
+            {
+              "name": "en",
+              "attrType": 17,
+              "width": 1,
+              "hex": "01"
+            }
+          ],
+          "events": [
+            {
+              "kind": "codestimer",
+              "lines": [
+                "// 1. Reset chu?i hi?n th? v? r?ng",
+                "txtTime.txt=\"\"",
+                "// 2. X? L? GI? (rtc3)",
+                "if(rtc3<10)",
+                "{",
+                "  txtTime.txt+=\"0\"",
+                "}",
+                "cov rtc3,vaTemp.txt,0",
+                "txtTime.txt+=vaTemp.txt",
+                "txtTime.txt+=\":\"",
+                "// 3. X? L? PH?T (rtc4)",
+                "if(rtc4<10)",
+                "{",
+                "  txtTime.txt+=\"0\"",
+                "}",
+                "cov rtc4,vaTemp.txt,0",
+                "txtTime.txt+=vaTemp.txt",
+                "txtTime.txt+=\" | \"",
+                "// 4. X? L? NG?Y (rtc2)",
+                "if(rtc2<10)",
+                "{",
+                "  txtTime.txt+=\"0\"",
+                "}",
+                "cov rtc2,vaTemp.txt,0",
+                "txtTime.txt+=vaTemp.txt",
+                "txtTime.txt+=\"/\"",
+                "// 5. X? L? TH?NG (rtc1)",
+                "if(rtc1<10)",
+                "{",
+                "  txtTime.txt+=\"0\"",
+                "}",
+                "cov rtc1,vaTemp.txt,0",
+                "txtTime.txt+=vaTemp.txt",
+                "txtTime.txt+=\"/\"",
+                "// 6. X? L? N?M (rtc0) - N?m c? 4 ch? s? n?n kh?ng c?n b? s? 0",
+                "cov rtc0,vaTemp.txt,0",
+                "txtTime.txt+=vaTemp.txt"
+              ]
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "offset": 7880902,
+          "byteLength": 903,
+          "attributes": {
+            "type": 116,
+            "id": 3,
+            "objname": "txtTime",
+            "vscope": 0,
+            "drag": 0,
+            "sendkey": 0,
+            "aph": 127,
+            "movex": 0,
+            "movey": 0,
+            "x": 574,
+            "y": 1,
+            "w": 224,
+            "h": 34,
+            "endx": 797,
+            "endy": 34,
+            "effect": 0,
+            "first": 0,
+            "time": 300,
+            "lockobj": 0,
+            "groupid0": 0,
+            "groupid1": 0,
+            "sta": 0,
+            "style": 0,
+            "key": 255,
+            "borderc": 0,
+            "borderw": 2,
+            "font": 2,
+            "bco": 65535,
+            "picc": 0,
+            "pic": 65535,
+            "pco": 65535,
+            "xcen": 1,
+            "ycen": 1,
+            "pw": 0,
+            "txt": "00:00 00/00/0000",
+            "txt_maxl": 25,
+            "isbr": 1,
+            "spax": 0,
+            "spay": 0
+          },
+          "rawAttributes": [
+            {
+              "name": "type",
+              "attrType": 17,
+              "width": 1,
+              "hex": "74"
+            },
+            {
+              "name": "id",
+              "attrType": 17,
+              "width": 1,
+              "hex": "03"
+            },
+            {
+              "name": "objname",
+              "attrType": 23,
+              "width": 7,
+              "hex": "74787454696d65"
+            },
+            {
+              "name": "vscope",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "drag",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "sendkey",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "aph",
+              "attrType": 17,
+              "width": 1,
+              "hex": "7f"
+            },
+            {
+              "name": "movex",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "movey",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "x",
+              "attrType": 18,
+              "width": 2,
+              "hex": "3e02"
+            },
+            {
+              "name": "y",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0100"
+            },
+            {
+              "name": "w",
+              "attrType": 18,
+              "width": 2,
+              "hex": "e000"
+            },
+            {
+              "name": "h",
+              "attrType": 18,
+              "width": 2,
+              "hex": "2200"
+            },
+            {
+              "name": "endx",
+              "attrType": 18,
+              "width": 2,
+              "hex": "1d03"
+            },
+            {
+              "name": "endy",
+              "attrType": 18,
+              "width": 2,
+              "hex": "2200"
+            },
+            {
+              "name": "effect",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "first",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "time",
+              "attrType": 18,
+              "width": 2,
+              "hex": "2c01"
+            },
+            {
+              "name": "lockobj",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "groupid0",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "groupid1",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "sta",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "style",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "key",
+              "attrType": 17,
+              "width": 1,
+              "hex": "ff"
+            },
+            {
+              "name": "borderc",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "borderw",
+              "attrType": 17,
+              "width": 1,
+              "hex": "02"
+            },
+            {
+              "name": "font",
+              "attrType": 17,
+              "width": 1,
+              "hex": "02"
+            },
+            {
+              "name": "bco",
+              "attrType": 18,
+              "width": 2,
+              "hex": "ffff"
+            },
+            {
+              "name": "picc",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "pic",
+              "attrType": 18,
+              "width": 2,
+              "hex": "ffff"
+            },
+            {
+              "name": "pco",
+              "attrType": 18,
+              "width": 2,
+              "hex": "ffff"
+            },
+            {
+              "name": "xcen",
+              "attrType": 17,
+              "width": 1,
+              "hex": "01"
+            },
+            {
+              "name": "ycen",
+              "attrType": 17,
+              "width": 1,
+              "hex": "01"
+            },
+            {
+              "name": "pw",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "txt",
+              "attrType": 32,
+              "width": 16,
+              "hex": "30303a30302030302f30302f30303030"
+            },
+            {
+              "name": "txt_maxl",
+              "attrType": 18,
+              "width": 2,
+              "hex": "1900"
+            },
+            {
+              "name": "isbr",
+              "attrType": 17,
+              "width": 1,
+              "hex": "01"
+            },
+            {
+              "name": "spax",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "spay",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            }
+          ],
+          "events": [
+            {
+              "kind": "codesdown",
+              "lines": []
+            },
+            {
+              "kind": "codesup",
+              "lines": []
+            }
+          ]
+        },
+        {
+          "index": 4,
+          "offset": 7881805,
+          "byteLength": 265,
+          "attributes": {
+            "type": 52,
+            "id": 4,
+            "objname": "vaTemp",
+            "vscope": 0,
+            "lockobj": 0,
+            "groupid0": 0,
+            "groupid1": 0,
+            "sta": 1,
+            "txt": "newtxt",
+            "txt_maxl": 10,
+            "val": 0
+          },
+          "rawAttributes": [
+            {
+              "name": "type",
+              "attrType": 17,
+              "width": 1,
+              "hex": "34"
+            },
+            {
+              "name": "id",
+              "attrType": 17,
+              "width": 1,
+              "hex": "04"
+            },
+            {
+              "name": "objname",
+              "attrType": 22,
+              "width": 6,
+              "hex": "766154656d70"
+            },
+            {
+              "name": "vscope",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "lockobj",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "groupid0",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "groupid1",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "sta",
+              "attrType": 17,
+              "width": 1,
+              "hex": "01"
+            },
+            {
+              "name": "txt",
+              "attrType": 22,
+              "width": 6,
+              "hex": "6e6577747874"
+            },
+            {
+              "name": "txt_maxl",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0a00"
+            },
+            {
+              "name": "val",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            }
+          ],
+          "events": []
+        },
+        {
+          "index": 5,
+          "offset": 7882070,
+          "byteLength": 1799,
+          "attributes": {
+            "type": 51,
+            "id": 5,
+            "objname": "tm0",
+            "vscope": 0,
+            "lockobj": 0,
+            "groupid0": 0,
+            "groupid1": 0,
+            "tim": 50,
+            "en": 1
+          },
+          "rawAttributes": [
+            {
+              "name": "type",
+              "attrType": 17,
+              "width": 1,
+              "hex": "33"
+            },
+            {
+              "name": "id",
+              "attrType": 17,
+              "width": 1,
+              "hex": "05"
+            },
+            {
+              "name": "objname",
+              "attrType": 19,
+              "width": 3,
+              "hex": "746d30"
+            },
+            {
+              "name": "vscope",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "lockobj",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "groupid0",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "groupid1",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "tim",
+              "attrType": 18,
+              "width": 2,
+              "hex": "3200"
+            },
+            {
+              "name": "en",
+              "attrType": 17,
+              "width": 1,
+              "hex": "01"
+            }
+          ],
+          "events": [
+            {
+              "kind": "codestimer",
+              "lines": [
+                "// 1. M?Y CH?M R?C: X?a s?ch m?i th? cho ??n khi g?p d?u ':' (M? Decimal 58)",
+                "sys0=usize",
+                "while(sys0>0)",
+                "{",
+                "  if(u[0]!=58)",
+                "  {",
+                "    udelete 1",
+                "    sys0-=1",
+                "  }else",
+                "  {",
+                "    sys0=0 // ?? ch?t ???c ??u g?i tin",
+                "  }",
+                "}",
+                "// 2. CH? C?N 10 BYTE L? ?? L?M VI?C (Tr?nh k?t b? ??m do thi?u \\r\\n)",
+                "if(usize>=10)",
+                "{",
+                "  sys1=1 // B?t c? gi? ??nh ??y l? ??ng g?i FC11",
+                "  if(u[1]!=87) // 'W' (M? 87)",
+                "  {",
+                "    sys1=0",
+                "  }",
+                "  if(u[2]!=49) // '1' (M? 49)",
+                "  {",
+                "    sys1=0",
+                "  }",
+                "  if(u[3]!=49) // '1' (M? 49)",
+                "  {",
+                "    sys1=0",
+                "  }",
+                "  if(u[4]!=48) // '0' (M? 48) - DataLen",
+                "  {",
+                "    sys1=0",
+                "  }",
+                "  if(u[5]!=52) // '4' (M? 52) - DataLen",
+                "  {",
+                "    sys1=0",
+                "  }",
+                "  // 3. ??NG G?I TIN -> B?C S? V? HI?N TH?",
+                "  if(sys1==1)",
+                "  {",
+                "    // K? t? h?ng ngh?n",
+                "    sys2=u[6]",
+                "    sys2-=48",
+                "    sys2*=1000",
+                "    // K? t? h?ng tr?m",
+                "    sys0=u[7]",
+                "    sys0-=48",
+                "    sys0*=100",
+                "    sys2+=sys0",
+                "    // K? t? h?ng ch?c",
+                "    sys0=u[8]",
+                "    sys0-=48",
+                "    sys0*=10",
+                "    sys2+=sys0",
+                "    // K? t? ??n v?",
+                "    sys0=u[9]",
+                "    sys0-=48",
+                "    sys2+=sys0",
+                "    // ??y th?ng v?o Xfloat (M?y s? t? ch?n d?u ph?y th?nh 37.5)",
+                "    temp0.val=sys2",
+                "    // CH?T H?: Ch? x?a ??ng 10 byte l?i.",
+                "    // C?c byte th?a ph?a sau s? b? m?y ch?m r?c ? ph?n 1 d?n s?ch v?o 50ms ti?p theo!",
+                "    udelete 10",
+                "  }else",
+                "  {",
+                "    // C?u h?: N?u c? d?u ':' nh?ng kh?ng ph?i FC11 (VD: g?i qu?t Barcode),",
+                "    // ch? x?a 1 byte ':' ?? m?y ti?p t?c d? t?m g?i nhi?t ?? ti?p theo.",
+                "    udelete 1",
+                "  }",
+                "}"
+              ]
+            }
+          ]
+        },
+        {
+          "index": 6,
+          "offset": 7883869,
+          "byteLength": 888,
+          "attributes": {
+            "type": 59,
+            "id": 6,
+            "objname": "temp0",
+            "vscope": 0,
+            "drag": 0,
+            "sendkey": 0,
+            "aph": 127,
+            "movex": 0,
+            "movey": 0,
+            "x": 351,
+            "y": 26,
+            "w": 100,
+            "h": 55,
+            "endx": 450,
+            "endy": 80,
+            "effect": 0,
+            "first": 0,
+            "time": 300,
+            "lockobj": 0,
+            "groupid0": 0,
+            "groupid1": 0,
+            "sta": 0,
+            "style": 0,
+            "key": 255,
+            "borderc": 0,
+            "borderw": 2,
+            "font": 1,
+            "bco": 65535,
+            "picc": 0,
+            "pic": 65535,
+            "pco": 65535,
+            "xcen": 1,
+            "ycen": 1,
+            "val": 0,
+            "vvs0": 0,
+            "vvs1": 0,
+            "isbr": 1,
+            "spax": 0,
+            "spay": 0
+          },
+          "rawAttributes": [
+            {
+              "name": "type",
+              "attrType": 17,
+              "width": 1,
+              "hex": "3b"
+            },
+            {
+              "name": "id",
+              "attrType": 17,
+              "width": 1,
+              "hex": "06"
+            },
+            {
+              "name": "objname",
+              "attrType": 21,
+              "width": 5,
+              "hex": "74656d7030"
+            },
+            {
+              "name": "vscope",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "drag",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "sendkey",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "aph",
+              "attrType": 17,
+              "width": 1,
+              "hex": "7f"
+            },
+            {
+              "name": "movex",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "movey",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "x",
+              "attrType": 18,
+              "width": 2,
+              "hex": "5f01"
+            },
+            {
+              "name": "y",
+              "attrType": 18,
+              "width": 2,
+              "hex": "1a00"
+            },
+            {
+              "name": "w",
+              "attrType": 18,
+              "width": 2,
+              "hex": "6400"
+            },
+            {
+              "name": "h",
+              "attrType": 18,
+              "width": 2,
+              "hex": "3700"
+            },
+            {
+              "name": "endx",
+              "attrType": 18,
+              "width": 2,
+              "hex": "c201"
+            },
+            {
+              "name": "endy",
+              "attrType": 18,
+              "width": 2,
+              "hex": "5000"
+            },
+            {
+              "name": "effect",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "first",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "time",
+              "attrType": 18,
+              "width": 2,
+              "hex": "2c01"
+            },
+            {
+              "name": "lockobj",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "groupid0",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "groupid1",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "sta",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "style",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "key",
+              "attrType": 17,
+              "width": 1,
+              "hex": "ff"
+            },
+            {
+              "name": "borderc",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "borderw",
+              "attrType": 17,
+              "width": 1,
+              "hex": "02"
+            },
+            {
+              "name": "font",
+              "attrType": 17,
+              "width": 1,
+              "hex": "01"
+            },
+            {
+              "name": "bco",
+              "attrType": 18,
+              "width": 2,
+              "hex": "ffff"
+            },
+            {
+              "name": "picc",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "pic",
+              "attrType": 18,
+              "width": 2,
+              "hex": "ffff"
+            },
+            {
+              "name": "pco",
+              "attrType": 18,
+              "width": 2,
+              "hex": "ffff"
+            },
+            {
+              "name": "xcen",
+              "attrType": 17,
+              "width": 1,
+              "hex": "01"
+            },
+            {
+              "name": "ycen",
+              "attrType": 17,
+              "width": 1,
+              "hex": "01"
+            },
+            {
+              "name": "val",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "vvs0",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "vvs1",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "isbr",
+              "attrType": 17,
+              "width": 1,
+              "hex": "01"
+            },
+            {
+              "name": "spax",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "spay",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            }
+          ],
+          "events": [
+            {
+              "kind": "codesdown",
+              "lines": []
+            },
+            {
+              "kind": "codesup",
+              "lines": []
+            }
+          ]
+        },
+        {
+          "index": 7,
+          "offset": 7884757,
+          "byteLength": 590,
+          "attributes": {
+            "type": 112,
+            "id": 7,
+            "objname": "p1",
+            "vscope": 0,
+            "drag": 0,
+            "sendkey": 0,
+            "aph": 127,
+            "movex": 0,
+            "movey": 0,
+            "x": 734,
+            "y": 33,
+            "w": 42,
+            "h": 35,
+            "endx": 775,
+            "endy": 67,
+            "effect": 0,
+            "first": 0,
+            "time": 300,
+            "lockobj": 0,
+            "groupid0": 0,
+            "groupid1": 0,
+            "pic": 1
+          },
+          "rawAttributes": [
+            {
+              "name": "type",
+              "attrType": 17,
+              "width": 1,
+              "hex": "70"
+            },
+            {
+              "name": "id",
+              "attrType": 17,
+              "width": 1,
+              "hex": "07"
+            },
+            {
+              "name": "objname",
+              "attrType": 18,
+              "width": 2,
+              "hex": "7031"
+            },
+            {
+              "name": "vscope",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "drag",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "sendkey",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "aph",
+              "attrType": 17,
+              "width": 1,
+              "hex": "7f"
+            },
+            {
+              "name": "movex",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "movey",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "x",
+              "attrType": 18,
+              "width": 2,
+              "hex": "de02"
+            },
+            {
+              "name": "y",
+              "attrType": 18,
+              "width": 2,
+              "hex": "2100"
+            },
+            {
+              "name": "w",
+              "attrType": 18,
+              "width": 2,
+              "hex": "2a00"
+            },
+            {
+              "name": "h",
+              "attrType": 18,
+              "width": 2,
+              "hex": "2300"
+            },
+            {
+              "name": "endx",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0703"
+            },
+            {
+              "name": "endy",
+              "attrType": 18,
+              "width": 2,
+              "hex": "4300"
+            },
+            {
+              "name": "effect",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "first",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "time",
+              "attrType": 18,
+              "width": 2,
+              "hex": "2c01"
+            },
+            {
+              "name": "lockobj",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "groupid0",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "groupid1",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "pic",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0100"
+            }
+          ],
+          "events": [
+            {
+              "kind": "codesdown",
+              "lines": [
+                "if(p1.pic==1)",
+                "{",
+                "  p1.pic=2",
+                "}else",
+                "{",
+                "  p1.pic=1",
+                "}"
+              ]
+            },
+            {
+              "kind": "codesup",
+              "lines": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "file": "1.pa",
+      "name": "page1",
+      "offset": 7872404,
+      "componentCount": 4,
+      "components": [
+        {
+          "index": 0,
+          "offset": 7872508,
+          "byteLength": 701,
+          "attributes": {
+            "type": 121,
+            "id": 0,
+            "objname": "page1",
+            "vscope": 0,
+            "drag": 0,
+            "sendkey": 0,
+            "aph": 127,
+            "movex": 0,
+            "movey": 0,
+            "x": 0,
+            "y": 0,
+            "w": 800,
+            "h": 480,
+            "endx": 799,
+            "endy": 479,
+            "effect": 0,
+            "first": 0,
+            "time": 300,
+            "lockobj": 0,
+            "groupid0": 0,
+            "groupid1": 0,
+            "up": 255,
+            "down": 255,
+            "left": 255,
+            "right": 255,
+            "sta": 1,
+            "bco": 65535,
+            "pic": 65535
+          },
+          "rawAttributes": [
+            {
+              "name": "type",
+              "attrType": 17,
+              "width": 1,
+              "hex": "79"
+            },
+            {
+              "name": "id",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "objname",
+              "attrType": 21,
+              "width": 5,
+              "hex": "7061676531"
+            },
+            {
+              "name": "vscope",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "drag",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "sendkey",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "aph",
+              "attrType": 17,
+              "width": 1,
+              "hex": "7f"
+            },
+            {
+              "name": "movex",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "movey",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "x",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "y",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "w",
+              "attrType": 18,
+              "width": 2,
+              "hex": "2003"
+            },
+            {
+              "name": "h",
+              "attrType": 18,
+              "width": 2,
+              "hex": "e001"
+            },
+            {
+              "name": "endx",
+              "attrType": 18,
+              "width": 2,
+              "hex": "1f03"
+            },
+            {
+              "name": "endy",
+              "attrType": 18,
+              "width": 2,
+              "hex": "df01"
+            },
+            {
+              "name": "effect",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "first",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "time",
+              "attrType": 18,
+              "width": 2,
+              "hex": "2c01"
+            },
+            {
+              "name": "lockobj",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "groupid0",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "groupid1",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "up",
+              "attrType": 17,
+              "width": 1,
+              "hex": "ff"
+            },
+            {
+              "name": "down",
+              "attrType": 17,
+              "width": 1,
+              "hex": "ff"
+            },
+            {
+              "name": "left",
+              "attrType": 17,
+              "width": 1,
+              "hex": "ff"
+            },
+            {
+              "name": "right",
+              "attrType": 17,
+              "width": 1,
+              "hex": "ff"
+            },
+            {
+              "name": "sta",
+              "attrType": 17,
+              "width": 1,
+              "hex": "01"
+            },
+            {
+              "name": "bco",
+              "attrType": 18,
+              "width": 2,
+              "hex": "ffff"
+            },
+            {
+              "name": "pic",
+              "attrType": 18,
+              "width": 2,
+              "hex": "ffff"
+            }
+          ],
+          "events": [
+            {
+              "kind": "codesload",
+              "lines": []
+            },
+            {
+              "kind": "codesloadend",
+              "lines": []
+            },
+            {
+              "kind": "codesdown",
+              "lines": []
+            },
+            {
+              "kind": "codesup",
+              "lines": []
+            },
+            {
+              "kind": "codesunload",
+              "lines": []
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "offset": 7873209,
+          "byteLength": 521,
+          "attributes": {
+            "type": 112,
+            "id": 1,
+            "objname": "p0",
+            "vscope": 0,
+            "drag": 0,
+            "sendkey": 0,
+            "aph": 127,
+            "movex": 0,
+            "movey": 0,
+            "x": 0,
+            "y": 0,
+            "w": 800,
+            "h": 481,
+            "endx": 799,
+            "endy": 480,
+            "effect": 0,
+            "first": 0,
+            "time": 300,
+            "lockobj": 0,
+            "groupid0": 0,
+            "groupid1": 0,
+            "pic": 3
+          },
+          "rawAttributes": [
+            {
+              "name": "type",
+              "attrType": 17,
+              "width": 1,
+              "hex": "70"
+            },
+            {
+              "name": "id",
+              "attrType": 17,
+              "width": 1,
+              "hex": "01"
+            },
+            {
+              "name": "objname",
+              "attrType": 18,
+              "width": 2,
+              "hex": "7030"
+            },
+            {
+              "name": "vscope",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "drag",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "sendkey",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "aph",
+              "attrType": 17,
+              "width": 1,
+              "hex": "7f"
+            },
+            {
+              "name": "movex",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "movey",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "x",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "y",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "w",
+              "attrType": 18,
+              "width": 2,
+              "hex": "2003"
+            },
+            {
+              "name": "h",
+              "attrType": 18,
+              "width": 2,
+              "hex": "e101"
+            },
+            {
+              "name": "endx",
+              "attrType": 18,
+              "width": 2,
+              "hex": "1f03"
+            },
+            {
+              "name": "endy",
+              "attrType": 18,
+              "width": 2,
+              "hex": "e001"
+            },
+            {
+              "name": "effect",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "first",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "time",
+              "attrType": 18,
+              "width": 2,
+              "hex": "2c01"
+            },
+            {
+              "name": "lockobj",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "groupid0",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "groupid1",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "pic",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0300"
+            }
+          ],
+          "events": [
+            {
+              "kind": "codesdown",
+              "lines": []
+            },
+            {
+              "kind": "codesup",
+              "lines": []
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "offset": 7873730,
+          "byteLength": 888,
+          "attributes": {
+            "type": 116,
+            "id": 2,
+            "objname": "t0",
+            "vscope": 0,
+            "drag": 0,
+            "sendkey": 0,
+            "aph": 127,
+            "movex": 0,
+            "movey": 0,
+            "x": 212,
+            "y": 144,
+            "w": 329,
+            "h": 33,
+            "endx": 540,
+            "endy": 176,
+            "effect": 0,
+            "first": 0,
+            "time": 300,
+            "lockobj": 0,
+            "groupid0": 0,
+            "groupid1": 0,
+            "sta": 0,
+            "style": 0,
+            "key": 255,
+            "borderc": 0,
+            "borderw": 2,
+            "font": 0,
+            "bco": 65535,
+            "picc": 3,
+            "pic": 65535,
+            "pco": 0,
+            "xcen": 1,
+            "ycen": 1,
+            "pw": 0,
+            "txt": "newtxt",
+            "txt_maxl": 10,
+            "isbr": 0,
+            "spax": 0,
+            "spay": 0
+          },
+          "rawAttributes": [
+            {
+              "name": "type",
+              "attrType": 17,
+              "width": 1,
+              "hex": "74"
+            },
+            {
+              "name": "id",
+              "attrType": 17,
+              "width": 1,
+              "hex": "02"
+            },
+            {
+              "name": "objname",
+              "attrType": 18,
+              "width": 2,
+              "hex": "7430"
+            },
+            {
+              "name": "vscope",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "drag",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "sendkey",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "aph",
+              "attrType": 17,
+              "width": 1,
+              "hex": "7f"
+            },
+            {
+              "name": "movex",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "movey",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "x",
+              "attrType": 18,
+              "width": 2,
+              "hex": "d400"
+            },
+            {
+              "name": "y",
+              "attrType": 18,
+              "width": 2,
+              "hex": "9000"
+            },
+            {
+              "name": "w",
+              "attrType": 18,
+              "width": 2,
+              "hex": "4901"
+            },
+            {
+              "name": "h",
+              "attrType": 18,
+              "width": 2,
+              "hex": "2100"
+            },
+            {
+              "name": "endx",
+              "attrType": 18,
+              "width": 2,
+              "hex": "1c02"
+            },
+            {
+              "name": "endy",
+              "attrType": 18,
+              "width": 2,
+              "hex": "b000"
+            },
+            {
+              "name": "effect",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "first",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "time",
+              "attrType": 18,
+              "width": 2,
+              "hex": "2c01"
+            },
+            {
+              "name": "lockobj",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "groupid0",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "groupid1",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "sta",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "style",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "key",
+              "attrType": 17,
+              "width": 1,
+              "hex": "ff"
+            },
+            {
+              "name": "borderc",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "borderw",
+              "attrType": 17,
+              "width": 1,
+              "hex": "02"
+            },
+            {
+              "name": "font",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "bco",
+              "attrType": 18,
+              "width": 2,
+              "hex": "ffff"
+            },
+            {
+              "name": "picc",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0300"
+            },
+            {
+              "name": "pic",
+              "attrType": 18,
+              "width": 2,
+              "hex": "ffff"
+            },
+            {
+              "name": "pco",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "xcen",
+              "attrType": 17,
+              "width": 1,
+              "hex": "01"
+            },
+            {
+              "name": "ycen",
+              "attrType": 17,
+              "width": 1,
+              "hex": "01"
+            },
+            {
+              "name": "pw",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "txt",
+              "attrType": 22,
+              "width": 6,
+              "hex": "6e6577747874"
+            },
+            {
+              "name": "txt_maxl",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0a00"
+            },
+            {
+              "name": "isbr",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "spax",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "spay",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            }
+          ],
+          "events": [
+            {
+              "kind": "codesdown",
+              "lines": []
+            },
+            {
+              "kind": "codesup",
+              "lines": []
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "offset": 7874618,
+          "byteLength": 888,
+          "attributes": {
+            "type": 116,
+            "id": 3,
+            "objname": "t1",
+            "vscope": 0,
+            "drag": 0,
+            "sendkey": 0,
+            "aph": 127,
+            "movex": 0,
+            "movey": 0,
+            "x": 210,
+            "y": 222,
+            "w": 335,
+            "h": 34,
+            "endx": 544,
+            "endy": 255,
+            "effect": 0,
+            "first": 0,
+            "time": 300,
+            "lockobj": 0,
+            "groupid0": 0,
+            "groupid1": 0,
+            "sta": 0,
+            "style": 0,
+            "key": 255,
+            "borderc": 0,
+            "borderw": 2,
+            "font": 0,
+            "bco": 65535,
+            "picc": 3,
+            "pic": 65535,
+            "pco": 0,
+            "xcen": 1,
+            "ycen": 1,
+            "pw": 0,
+            "txt": "newtxt",
+            "txt_maxl": 10,
+            "isbr": 0,
+            "spax": 0,
+            "spay": 0
+          },
+          "rawAttributes": [
+            {
+              "name": "type",
+              "attrType": 17,
+              "width": 1,
+              "hex": "74"
+            },
+            {
+              "name": "id",
+              "attrType": 17,
+              "width": 1,
+              "hex": "03"
+            },
+            {
+              "name": "objname",
+              "attrType": 18,
+              "width": 2,
+              "hex": "7431"
+            },
+            {
+              "name": "vscope",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "drag",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "sendkey",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "aph",
+              "attrType": 17,
+              "width": 1,
+              "hex": "7f"
+            },
+            {
+              "name": "movex",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "movey",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "x",
+              "attrType": 18,
+              "width": 2,
+              "hex": "d200"
+            },
+            {
+              "name": "y",
+              "attrType": 18,
+              "width": 2,
+              "hex": "de00"
+            },
+            {
+              "name": "w",
+              "attrType": 18,
+              "width": 2,
+              "hex": "4f01"
+            },
+            {
+              "name": "h",
+              "attrType": 18,
+              "width": 2,
+              "hex": "2200"
+            },
+            {
+              "name": "endx",
+              "attrType": 18,
+              "width": 2,
+              "hex": "2002"
+            },
+            {
+              "name": "endy",
+              "attrType": 18,
+              "width": 2,
+              "hex": "ff00"
+            },
+            {
+              "name": "effect",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "first",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "time",
+              "attrType": 18,
+              "width": 2,
+              "hex": "2c01"
+            },
+            {
+              "name": "lockobj",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "groupid0",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "groupid1",
+              "attrType": 20,
+              "width": 4,
+              "hex": "00000000"
+            },
+            {
+              "name": "sta",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "style",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "key",
+              "attrType": 17,
+              "width": 1,
+              "hex": "ff"
+            },
+            {
+              "name": "borderc",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "borderw",
+              "attrType": 17,
+              "width": 1,
+              "hex": "02"
+            },
+            {
+              "name": "font",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "bco",
+              "attrType": 18,
+              "width": 2,
+              "hex": "ffff"
+            },
+            {
+              "name": "picc",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0300"
+            },
+            {
+              "name": "pic",
+              "attrType": 18,
+              "width": 2,
+              "hex": "ffff"
+            },
+            {
+              "name": "pco",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0000"
+            },
+            {
+              "name": "xcen",
+              "attrType": 17,
+              "width": 1,
+              "hex": "01"
+            },
+            {
+              "name": "ycen",
+              "attrType": 17,
+              "width": 1,
+              "hex": "01"
+            },
+            {
+              "name": "pw",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "txt",
+              "attrType": 22,
+              "width": 6,
+              "hex": "6e6577747874"
+            },
+            {
+              "name": "txt_maxl",
+              "attrType": 18,
+              "width": 2,
+              "hex": "0a00"
+            },
+            {
+              "name": "isbr",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "spax",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            },
+            {
+              "name": "spay",
+              "attrType": 17,
+              "width": 1,
+              "hex": "00"
+            }
+          ],
+          "events": [
+            {
+              "kind": "codesdown",
+              "lines": []
+            },
+            {
+              "kind": "codesup",
+              "lines": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

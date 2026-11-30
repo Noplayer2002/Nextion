@@ -1,0 +1,231 @@
+{
+  "updated": "2026-11-18",
+  "artifact": "hmi-export/build/may_ra_dong_ui_preparation_barcode.HMI",
+  "model": "NX8048P050_011",
+  "width": 800,
+  "height": 480,
+  "pages": 22,
+  "sha256": "8f53017842894a76913dbf9a79949a623564d3a8de30ec67cbd9cf902145c7b7",
+  "bytes": 30259475,
+  "compile": {
+    "editor": "1.68.2.3035",
+    "errors": 0,
+    "warnings": 0,
+    "firmwareBytes": 6972888,
+    "log": "hmi-export/preparation-editor.log"
+  },
+  "verification": {
+    "nodeTests": 93,
+    "domScenarios": 17,
+    "serializedHmiTests": 9,
+    "realKeyboardWedgeWithEnter": false,
+    "browserLayout": false,
+    "rtcSaveHandlers": 2,
+    "hardwareFlashed": false,
+    "keyboardInput": "17 DOM scenarios passed; browser input test not repeated for this alignment",
+    "serializedHmiGeometry": true
+  },
+  "changes": [
+    "Centered Preparation title",
+    "Internet and Settings on the left without descriptive sublines",
+    "Compact USB below left controls",
+    "Sixteen shared barcode rows on home",
+    "Barcode reception while Warming independent of Start",
+    "Equal 136px Internet/Settings buttons; narrower 242px barcode column; bath and Start centered at x=400; shared bottom edge y=464; no barcode wrapping"
+  ],
+  "protocolChanged": false,
+  "firmwareEdited": false,
+  "validation": {
+    "valid": true,
+    "entries": 218,
+    "liveEntries": 159,
+    "results": [
+      {
+        "name": "directory",
+        "expected": 3954117605,
+        "actual": 3954117605,
+        "valid": true
+      },
+      {
+        "name": "directory mirror",
+        "expected": 3954117605,
+        "actual": 3954117605,
+        "valid": true
+      },
+      {
+        "name": "directory copies identical",
+        "valid": true
+      },
+      {
+        "name": "main.HMI",
+        "expected": 1490011227,
+        "actual": 1490011227,
+        "valid": true
+      },
+      {
+        "name": "0.pa",
+        "expected": 69020643,
+        "actual": 69020643,
+        "valid": true
+      },
+      {
+        "name": "1.pa",
+        "expected": 486331688,
+        "actual": 486331688,
+        "valid": true
+      },
+      {
+        "name": "2.pa",
+        "expected": 3844112354,
+        "actual": 3844112354,
+        "valid": true
+      },
+      {
+        "name": "3.pa",
+        "expected": 2978895515,
+        "actual": 2978895515,
+        "valid": true
+      },
+      {
+        "name": "4.pa",
+        "expected": 624191257,
+        "actual": 624191257,
+        "valid": true
+      },
+      {
+        "name": "5.pa",
+        "expected": 3651191276,
+        "actual": 3651191276,
+        "valid": true
+      },
+      {
+        "name": "6.pa",
+        "expected": 1301403788,
+        "actual": 1301403788,
+        "valid": true
+      },
+      {
+        "name": "7.pa",
+        "expected": 2949659857,
+        "actual": 2949659857,
+        "valid": true
+      },
+      {
+        "name": "8.pa",
+        "expected": 2970263781,
+        "actual": 2970263781,
+        "valid": true
+      },
+      {
+        "name": "9.pa",
+        "expected": 3269679922,
+        "actual": 3269679922,
+        "valid": true
+      },
+      {
+        "name": "10.pa",
+        "expected": 503426507,
+        "actual": 503426507,
+        "valid": true
+      },
+      {
+        "name": "11.pa",
+        "expected": 2441939867,
+        "actual": 2441939867,
+        "valid": true
+      },
+      {
+        "name": "12.pa",
+        "expected": 1676733730,
+        "actual": 1676733730,
+        "valid": true
+      },
+      {
+        "name": "13.pa",
+        "expected": 2797876187,
+        "actual": 2797876187,
+        "valid": true
+      },
+      {
+        "name": "14.pa",
+        "expected": 971978562,
+        "actual": 971978562,
+        "valid": true
+      },
+      {
+        "name": "15.pa",
+        "expected": 3804884646,
+        "actual": 3804884646,
+        "valid": true
+      },
+      {
+        "name": "16.pa",
+        "expected": 2333591257,
+        "actual": 2333591257,
+        "valid": true
+      },
+      {
+        "name": "17.pa",
+        "expected": 2496688533,
+        "actual": 2496688533,
+        "valid": true
+      },
+      {
+        "name": "18.pa",
+        "expected": 4171857337,
+        "actual": 4171857337,
+        "valid": true
+      },
+      {
+        "name": "19.pa",
+        "expected": 762715171,
+        "actual": 762715171,
+        "valid": true
+      },
+      {
+        "name": "20.pa",
+        "expected": 2280635278,
+        "actual": 2280635278,
+        "valid": true
+      },
+      {
+        "name": "21.pa",
+        "expected": 2064072931,
+        "actual": 2064072931,
+        "valid": true
+      }
+    ]
+  },
+  "layout": {
+    "left": {
+      "x": 24,
+      "y": 80,
+      "width": 242,
+      "height": 384
+    },
+    "bath": {
+      "x": 282,
+      "y": 80,
+      "width": 236,
+      "height": 304
+    },
+    "start": {
+      "x": 282,
+      "y": 400,
+      "width": 236,
+      "height": 64
+    },
+    "barcodes": {
+      "x": 534,
+      "y": 80,
+      "width": 242,
+      "height": 384,
+      "rowHeight": 19
+    },
+    "center": 400
+  },
+  "preview": {
+    "file": "hmi-export/build/preparation-preview.png",
+    "method": "GDI with sample values from serialized HMI events; not browser or hardware screenshot"
+  }
+}

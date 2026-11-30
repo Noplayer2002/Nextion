@@ -1,0 +1,56 @@
+[
+  {
+    "file": "SegoeUI18.zi",
+    "family": "Segoe UI Semibold",
+    "height": 18,
+    "characters": 95,
+    "encoding": "ASCII",
+    "antialiasBits": 3,
+    "bytes": 4525
+  },
+  {
+    "file": "SegoeUI24.zi",
+    "family": "Segoe UI Semibold",
+    "height": 24,
+    "characters": 95,
+    "encoding": "ASCII",
+    "antialiasBits": 3,
+    "bytes": 6212
+  },
+  {
+    "file": "SegoeUI32.zi",
+    "family": "Segoe UI Semibold",
+    "height": 32,
+    "characters": 95,
+    "encoding": "ASCII",
+    "antialiasBits": 3,
+    "bytes": 8986
+  },
+  {
+    "file": "SegoeUI72.zi",
+    "family": "Segoe UI Semibold",
+    "height": 72,
+    "characters": 95,
+    "encoding": "ASCII",
+    "antialiasBits": 3,
+    "bytes": 21728
+  },
+  {
+    "file": "SegoeUI88.zi",
+    "family": "Segoe UI Semibold",
+    "height": 88,
+    "characters": 95,
+    "encoding": "ASCII",
+    "antialiasBits": 3,
+    "bytes": 27964
+  },
+  {
+    "file": "SegoeUI48.zi",
+    "family": "Segoe UI Semibold",
+    "height": 48,
+    "characters": 95,
+    "encoding": "ASCII",
+    "antialiasBits": 3,
+    "bytes": 13978
+  }
+]
