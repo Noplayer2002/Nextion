@@ -27,9 +27,9 @@ bool DS18B20_Reset(void) {
     delay_us(10);
     if (OneWire_Read() == 0) return false;
 
-    __disable_irq();
     OneWire_Low();
     delay_us(480);
+    __disable_irq();
     OneWire_Release();
     delay_us(70);
     bool presence = (OneWire_Read() == 0);

@@ -19,7 +19,7 @@
  *   12: info      (System Information via Home 'i')
  *   13: history   (Data Logs / Run History via Header Data logs)
  *   14: svc_out   (Service Mode Tab 1: Outputs & Heater PWM W50/W60..W62)
- *   15: svc_sens  (Service Mode Tab 2: Sensors & Analog W51..W58/W63)
+ *   15: svc_sens  (Service Mode Tab 2: Sensors & Analog W51..W58)
  *   16: svc_bus   (Service Mode Tab 3: Bus, IRQ & UART W59..W5C/W64..W66)
  */
 const fs = require('node:fs');
@@ -1913,9 +1913,7 @@ const svcSensComps = [
   apply(text('spiVal',  42,  368, 346, 26, '--', 19, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
   apply(text('dsVal',   492, 179, 264, 26, '--', 19, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
   apply(text('wlVal',   492, 225, 264, 26, '--', 19, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
-  apply(text('p130Val', 444, 322, 312, 26, '--', 19, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
-  pressHotspot(19, 'mAdc',  438, 366, 156, 38, [`${H('svcP130M')}=0`, ...txFixed(0x63, '0')]),
-  pressHotspot(19, 'mDs28', 606, 366, 156, 38, [`${H('svcP130M')}=1`, ...txFixed(0x63, '1')]),
+  apply(text('p130Val', 444, 332, 312, 28, '--', 19, FONT_18), { xcen: 1, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
   pressHotspot(19, 'tabOut',  22,  106, 184, 32, ['page 14']),
   pressHotspot(19, 'tabBus',  406, 106, 184, 32, ['page 16']),
   pressHotspot(19, 'btnStop', 636, 106, 142, 32, buildStopAllLines(renderSvcSensLines)),

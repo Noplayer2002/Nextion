@@ -30,7 +30,7 @@ Nhánh **`main`** lưu trữ phiên bản giao diện chính (**`Radio-Meter-sty
 ### 2. Service Mode (`Menu → Service`, `pages 14..16`) & Firmware LPC
 Tích hợp 11 module test phần cứng chia làm 3 tab:
 - **Tab 1 — `1. Outputs & PWM` (`svc_out`, `W50`/`W5D` ↔ `W60`–`W62`):** 5 bơm (`P2.1–2.4, P2.6`) + `All 5 Pumps ON/OFF`, **Heater `PWM1.1` (`P2.0`, 10 kHz)** (`OFF`, `25–100%`, chế độ **Dual** chỉnh được cả chu kỳ **`T`** `20..60000 ms` và **`Ton`** `0..T`), Fan `P1.29`, Drain `P1.10`, Run/Fault LED, **`STOP ALL`**.
-- **Tab 2 — `2. Sensors & Analog` (`svc_sens`, `W51`–`W58` ↔ `W63`):** 4 kênh PT1000 (`MAX31865 + TMUX1108`), `SPI0 / DRDY P1.18`, `DS18B20 P0.22`, 3 phao nước (`P2.7–2.9`), Multi-Port `P1.30` (`ADC0 AD0.4` ↔ `1-Wire DS28`).
+- **Tab 2 — `2. Sensors & Analog` (`svc_sens`, `W51`–`W58`):** 4 kênh PT1000 (`MAX31865 + TMUX1108`), `SPI0 / DRDY P1.18`, `DS18B20 P0.22`, 3 phao nước (`P2.7–2.9`), và đầu vào `ADC0` trên `P1.30` (`AD0.4`, hiển thị giá trị số `0..4095`, `mV / V`).
 - **Tab 3 — `3. Bus, IRQ & UART` (`svc_bus`, `W59`–`W5C` ↔ `W64`–`W66`):** `EEPROM 24C256` (`I2C1`), `P2.5 EINT3 Guard` (`Arm`/`Disarm`/`Pull`/`Clear`), thống kê `UART1`/`UART2` + `Ping ESP32` / `Reset Stats`.
 
 ---

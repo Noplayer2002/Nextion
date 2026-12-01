@@ -398,8 +398,6 @@
     $('svc-ds18').textContent = state.svcDs18;
     $('svc-wl').textContent = state.svcWl;
     $('svc-p130').textContent = state.svcP130;
-    $('svc-p130-adc').classList.toggle('is-primary', state.svcP130M === 0);
-    $('svc-p130-ds28').classList.toggle('is-primary', state.svcP130M === 1);
     $('svc-eep').textContent = state.svcEep;
     $('svc-p25').textContent = state.svcP25;
     $('svc-u1').textContent = state.svcU1;
@@ -658,13 +656,6 @@
         state.svcHDuty = Number(pay.slice(1));
         sendServiceCmd(0x62, pay, `Heater M${state.svcHMode} ${state.svcHDuty}%`);
       }
-      return;
-    }
-
-    const svcP130El = e.target.closest('[data-svcp130]');
-    if (svcP130El) {
-      state.svcP130M = Number(svcP130El.dataset.svcp130);
-      sendServiceCmd(0x63, String(state.svcP130M), `P1.30 -> ${state.svcP130M ? 'DS28' : 'ADC0'}`);
       return;
     }
 

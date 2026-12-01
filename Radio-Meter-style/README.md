@@ -21,7 +21,7 @@ Dự án `Radio-Meter-style` (`NX8048P050_011`, `800×480`) kết hợp gam màu
 12. **`info`:** System Information (`Device Overview`, `Software Versions`, nhiệt độ bo mạch `W11`), mở qua nút **`i`** trên `home`.
 13. **`history` (`Data Logs`):** Lịch sử vận hành (tự động ghi 5 phiên gần nhất trên HMI khi `W31` chuyển từ `Running` → `Ready`/`End`/`Error`, có nút `Clear logs`), mở qua nút **`Data logs`** trên header.
 14. **`svc_out` (Service Tab 1 — Outputs & PWM):** Điều khiển 5 bơm (`P2.1–2.4, P2.6` từng kênh + All ON/OFF), Heater PWM `P2.0` (`OFF, 25%, 50%, 75%, 100%, Dual` kèm chỉnh chu kỳ `T` và `Ton` ms qua `W62` 14-byte / `W5D`), Fan `P1.29`, Drain `P1.10`, Run/Fault LED `P0.18/P0.17`, và **`STOP ALL`** (`W60..W62` / `W50`, `W5D`).
-15. **`svc_sens` (Service Tab 2 — Sensors & Analog):** Đọc 4 kênh PT1000 (`MAX31865 + TMUX1108`), trạng thái `SPI0 / DRDY P1.18`, `DS18B20` (`P0.22`), 3 phao mức nước (`P2.7–2.9`), và chuyển chế độ Multi-Port `P1.30` (`ADC0` ↔ `1-Wire DS28`) (`W51..W58` / `W63`).
+15. **`svc_sens` (Service Tab 2 — Sensors & Analog):** Đọc 4 kênh PT1000 (`MAX31865 + TMUX1108`), trạng thái `SPI0 / DRDY P1.18`, `DS18B20` (`P0.22`), 3 phao mức nước (`P2.7–2.9`), và đọc giá trị số `ADC0` trên `P1.30` (`AD0.4`, `0..4095` / `mV` / `V`) (`W51..W58`).
 16. **`svc_bus` (Service Tab 3 — Bus, IRQ & UART):** Kiểm tra `EEPROM 24C256` (`I2C1 P0.0/P0.1`), `P2.5 EINT3 Guard` (`Arm/Disarm/Pull/Clear`), và bộ đếm `UART1` (HMI) / `UART2` (ESP32) + `Ping ESP32` / `Reset Stats` (`W59..W5C` / `W64..W66`).
 
 ## Firmware LPC Service Mode đi kèm

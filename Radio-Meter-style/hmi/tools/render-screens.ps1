@@ -1350,7 +1350,7 @@ function Render-SvcSens([bool]$withSampleText, [string]$outFile) {
 
     Draw-Card $g 22  146 386 270 'PT1000 4-CH (MAX31865 + TMUX1108)'
     Draw-Card $g 422 146 356 130 'DS18B20 (P0.22) & WATER FLOATS'
-    Draw-Card $g 422 286 356 130 'MULTI-PORT P1.30 (ADC0 / DS28)'
+    Draw-Card $g 422 286 356 130 'ANALOG INPUT P1.30 (ADC0 · AD0.4)'
 
     $fL = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
     $fV = [Drawing.Font]::new('Consolas', 13, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
@@ -1377,10 +1377,13 @@ function Render-SvcSens([bool]$withSampleText, [string]$outFile) {
         $g.DrawString('Lv 3 [P2.7:0 P2.8:0 P2.9:0]', $fV, $bD, 494, 230)
     }
 
-    Draw-Well $g 438 316 324 38 '#C8D6E8' '#48648B' 5
-    if ($withSampleText) { $g.DrawString('ADC:2048 (1650mV / 1.65V)', $fV, $bD, 446, 327) }
-    Draw-MedButton $g 438 366 156 38 'ADC0 (AD0.4)' 'center' $true
-    Draw-MedButton $g 606 366 156 38 '1-Wire DS28'  'center' $false
+    Draw-Well $g 438 320 324 52 '#C8D6E8' '#48648B' 6
+    if ($withSampleText) {
+        $sfC = [Drawing.StringFormat]::new(); $sfC.Alignment = [Drawing.StringAlignment]::Center; $sfC.LineAlignment = [Drawing.StringAlignment]::Center
+        $g.DrawString('ADC:2048 (1650mV / 1.65V)', $fV, $bD, [Drawing.RectangleF]::new(438, 320, 324, 52), $sfC)
+        $sfC.Dispose()
+    }
+    $g.DrawString('12-bit ADC0 ch4 (0..4095) · 3.3V ref', $fL, $bM, 444, 384)
 
     $fL.Dispose(); $fV.Dispose(); $bM.Dispose(); $bD.Dispose()
     Save-Canvas $bmp $outFile

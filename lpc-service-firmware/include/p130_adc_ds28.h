@@ -5,7 +5,7 @@
 #include <stdbool.h>
 #include "defrost_config.h"
 
-#define P130_TEST_PIN       30    // P1.30 (PINSEL3 bits [29:28]: 00=GPIO/DS28, 11=AD0.4)
+#define P130_TEST_PIN       30    // P1.30 (PINSEL3 bits [29:28]: 11=AD0.4; Service Mode dung ADC0)
 #define P130_ADC_CHANNEL    4U    // AD0.4 (Kênh 4 của bộ ADC0 trên LPC1758)
 #define P130_ADC_VREF_MV    3300U
 #define P130_ADC_MAX_COUNTS 4095U

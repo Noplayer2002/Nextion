@@ -223,9 +223,9 @@ void UART1_IRQHandler(void) {
     if((iir&0x0EU)==0x04U || (iir&0x0EU)==0x0CU || (iir&0x0EU)==0x06U) {
         for(;;) {
             uint32_t lsr=LPC_UART1->LSR;
-            if(lsr&0x1EU) s_hmi_overflow=true;
             if(!(lsr&1U)) break;
             uint8_t byte=(uint8_t)LPC_UART1->RBR;
+            if(lsr&0x0EU) continue;
             s_uart1_diag.rx_bytes++;
             uint16_t next=(uint16_t)((s_hmi_head+1U)%RX_BUFFER_SIZE);
             if(next==s_hmi_tail) s_hmi_overflow=true;

@@ -470,9 +470,8 @@ assert.equal(vm.context.spiVal.txt, 'SPI:OK(55/AA) DRDY:OK 62ms');
 assert.equal(vm.context.dsVal.txt, '42.5 C | 12bit | CRC:OK');
 assert.equal(vm.context.wlVal.txt, 'Lv 3 [P2.7:0 P2.8:0 P2.9:0]');
 assert.equal(vm.context.p130Val.txt, 'ADC:2048 (1650mV / 1.65V)');
-vm.tx.length = 0;
-clickHotspot(15, 'mDs28');
-assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x63, '1'));
+assert.equal(findComp(15, 'mDs28'), undefined, 'DS28 mode button must be removed from svc_sens');
+assert.equal(findComp(15, 'mAdc'), undefined, 'P1.30 is ADC-only without mode toggle');
 
 clickHotspot(15, 'tabBus');
 assert.equal(vm.context.page, 16);

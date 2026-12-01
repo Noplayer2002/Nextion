@@ -443,9 +443,11 @@ bool SWD_Diag_PollDs18b20(uint32_t now_ms) {
 
     switch (s_state) {
         case POLL_DS_IDLE:
-            if ((now_ms - s_last) >= 1000U) {
+            if ((now_ms - s_last) >= 250U) {
                 uint8_t pin_idle = (LPC_GPIO0->FIOPIN & (1U << DS18B20_PIN)) ? 1U : 0U;
-                s_rom_ok = DS18B20_ReadROM(s_rom);
+                if (!s_rom_ok) {
+                    s_rom_ok = DS18B20_ReadROM(s_rom);
+                }
                 if (DS18B20_Reset()) {
                     DS18B20_WriteByte(0xCC);
                     DS18B20_WriteByte(0x44);
@@ -476,7 +478,8 @@ bool SWD_Diag_PollDs18b20(uint32_t now_ms) {
 
 bool SWD_Diag_PollEeprom(uint32_t now_ms) {
     static uint32_t s_last_ms = 0U;
-    if ((now_ms - s_last_ms) < 500U) {
+    uint32_t interval_ms = (g_swd_diag.eeprom.detected == 1U) ? 500U : 2000U;
+    if ((now_ms - s_last_ms) < interval_ms) {
         return false;
     }
     s_last_ms = now_ms;
@@ -497,6 +500,21 @@ bool SWD_Diag_PollEeprom(uint32_t now_ms) {
             g_swd_diag.eeprom.last_i2c_stat = EEPROM_GetLastI2CStatus();
             return false;
         }
+    }
+    if ((g_swd_diag.active_mask & SWD_DIAG_MASK_EEPROM) && !EEPROM_Probe(EEPROM_24C256_I2C_ADDR)) {
+        bool sda = false, scl = false;
+        EEPROM_CheckBusIdle(&sda, &scl);
+        g_swd_diag.eeprom.sda_idle      = sda ? 1U : 0U;
+        g_swd_diag.eeprom.scl_idle      = scl ? 1U : 0U;
+        g_swd_diag.eeprom.dev_addr      = EEPROM_24C256_I2C_ADDR;
+        g_swd_diag.eeprom.last_i2c_stat = EEPROM_GetLastI2CStatus();
+        if (g_swd_diag.eeprom.detected != 0U) {
+            g_swd_diag.eeprom.detected      = 0U;
+            g_swd_diag.eeprom.prev_detected = 0U;
+            g_swd_diag.eeprom.change_count++;
+            g_swd_diag.total_change_count++;
+        }
+        return (g_swd_diag.eeprom.change_count != before);
     }
     SWD_Diag_RefreshEeprom(false);
     return (g_swd_diag.eeprom.change_count != before);
@@ -612,67 +630,22 @@ void SWD_Diag_RefreshP130(P130_Mode_t mode, bool ds_do_convert) {
 }
 
 bool SWD_Diag_PollP130(uint32_t now_ms) {
-    typedef enum {
-        POLL_P130_IDLE = 0,
-        POLL_P130_DS_WAIT
-    } poll_p130_state_t;
+    static uint32_t s_last_ms = 0U;
 
-    static poll_p130_state_t s_state = POLL_P130_IDLE;
-    static uint32_t s_last_ms        = 0U;
-    static uint32_t s_t0             = 0U;
-    static uint8_t  s_rom[8]         = {0};
-    static bool     s_rom_ok         = false;
-
-    /* Cho phép Live Studio đổi mode live qua SWD bằng cách ghi g_swd_diag.p130.mode (0=ADC, 1=DS28) */
-    if ((g_swd_diag.active_mask & SWD_DIAG_MASK_P130) &&
-        (g_swd_diag.p130.mode <= (uint8_t)P130_MODE_DS28) &&
-        ((P130_Mode_t)g_swd_diag.p130.mode != P130_GetMode())) {
-        P130_SetMode((P130_Mode_t)g_swd_diag.p130.mode);
-        s_state = POLL_P130_IDLE;
+    /* Service Mode locks P1.30 to continuous ADC0 (AD0.4) sampling */
+    if (P130_GetMode() != P130_MODE_ADC) {
+        P130_SetMode(P130_MODE_ADC);
     }
 
-    if (P130_GetMode() == P130_MODE_ADC) {
-        if ((now_ms - s_last_ms) < 200U) {
-            return false;
-        }
-        s_last_ms = now_ms;
-        uint16_t avg = 0U, mn = 0U, mx = 0U;
-        uint32_t mv = 0U;
-        float volts = 0.0f;
-        bool ok = P130_Adc_ReadAvg(16U, &avg, &mn, &mx, &mv, &volts);
-        return p130_commit_adc(ok, avg, mn, mx, mv, volts);
+    if ((now_ms - s_last_ms) < 200U) {
+        return false;
     }
-
-    bool changed = false;
-    switch (s_state) {
-        case POLL_P130_IDLE:
-            if ((now_ms - s_last_ms) >= 1000U) {
-                uint8_t pin_idle = (LPC_GPIO1->FIOPIN & (1U << P130_TEST_PIN)) ? 1U : 0U;
-                s_rom_ok = P130_Ds28_ReadRom(s_rom);
-                if (P130_Ds28_StartConvert()) {
-                    s_t0    = now_ms;
-                    s_state = POLL_P130_DS_WAIT;
-                } else {
-                    uint8_t empty_sp[9] = {0};
-                    changed   = p130_commit_ds28(pin_idle, s_rom_ok, s_rom, false, false, empty_sp, 0.0f);
-                    s_last_ms = now_ms;
-                }
-            }
-            break;
-
-        case POLL_P130_DS_WAIT:
-            if ((now_ms - s_t0) >= 760U) {
-                uint8_t pin_idle = (LPC_GPIO1->FIOPIN & (1U << P130_TEST_PIN)) ? 1U : 0U;
-                uint8_t sp[9] = {0};
-                float temp_c = 0.0f;
-                bool sp_ok = P130_Ds28_ReadScratchpad(sp, &temp_c);
-                changed    = p130_commit_ds28(pin_idle, s_rom_ok, s_rom, true, sp_ok, sp, temp_c);
-                s_last_ms  = now_ms;
-                s_state    = POLL_P130_IDLE;
-            }
-            break;
-    }
-    return changed;
+    s_last_ms = now_ms;
+    uint16_t avg = 0U, mn = 0U, mx = 0U;
+    uint32_t mv = 0U;
+    float volts = 0.0f;
+    bool ok = P130_Adc_ReadAvg(16U, &avg, &mn, &mx, &mv, &volts);
+    return p130_commit_adc(ok, avg, mn, mx, mv, volts);
 }
 
 static bool uart_sync_port_diag(volatile SWD_UartPortDiag_t *dst, const Protocol_UartPortDiag_t *src, bool init_ok) {
