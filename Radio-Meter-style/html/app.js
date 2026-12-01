@@ -551,25 +551,18 @@
       state.svcP130M = Number(payload[13]);
       state.svcP25A = Number(payload[14]);
       $('uart-log').textContent = `RX W50: Pumps=${payload.slice(0, 5)} Heat=M${state.svcHMode}/${state.svcHDuty}%`;
-    } else if (fc >= 0x51 && fc <= 0x54) {
-      state.svcPt[fc - 0x51] = payload || '--';
-      $('uart-log').textContent = `RX W${fc.toString(16).toUpperCase()}: ${payload}`;
-    } else if (fc === 0x55) {
-      state.svcSpi = payload || '--'; $('uart-log').textContent = `RX W55: ${payload}`;
-    } else if (fc === 0x56) {
-      state.svcDs18 = payload || '--'; $('uart-log').textContent = `RX W56: ${payload}`;
-    } else if (fc === 0x57) {
-      state.svcWl = payload || '--'; $('uart-log').textContent = `RX W57: ${payload}`;
-    } else if (fc === 0x58) {
-      state.svcP130 = payload || '--'; $('uart-log').textContent = `RX W58: ${payload}`;
-    } else if (fc === 0x59) {
-      state.svcEep = payload || '--'; $('uart-log').textContent = `RX W59: ${payload}`;
-    } else if (fc === 0x5A) {
-      state.svcP25 = payload || '--'; $('uart-log').textContent = `RX W5A: ${payload}`;
-    } else if (fc === 0x5B) {
-      state.svcU1 = payload || '--'; $('uart-log').textContent = `RX W5B: ${payload}`;
-    } else if (fc === 0x5C) {
-      state.svcU2 = payload || '--'; $('uart-log').textContent = `RX W5C: ${payload}`;
+    } else if (fc >= 0x51 && fc <= 0x5C) {
+      const text = formatServiceCsv(fc, payload);
+      if (fc >= 0x51 && fc <= 0x54) state.svcPt[fc - 0x51] = text;
+      else if (fc === 0x55) state.svcSpi = text;
+      else if (fc === 0x56) state.svcDs18 = text;
+      else if (fc === 0x57) state.svcWl = text;
+      else if (fc === 0x58) state.svcP130 = text;
+      else if (fc === 0x59) state.svcEep = text;
+      else if (fc === 0x5A) state.svcP25 = text;
+      else if (fc === 0x5B) state.svcU1 = text;
+      else if (fc === 0x5C) state.svcU2 = text;
+      $('uart-log').textContent = `RX W${fc.toString(16).toUpperCase()}: ${text}`;
     } else if (fc === 0x5D && /^\d{10}$/.test(payload)) {
       const per = Math.max(20, Math.min(60000, Number(payload.slice(0, 5))));
       const ton = Math.max(0, Math.min(per, Number(payload.slice(5, 10))));
@@ -578,6 +571,45 @@
       $('uart-log').textContent = `RX W5D: Heater Dual T=${per}ms Ton=${ton}ms`;
     }
     renderAll();
+  }
+
+  function formatServiceCsv(fc, payload) {
+    if (!/^-?\d+(?:,-?\d+)*$/.test(payload)) return payload || '--';
+    const v = payload.split(',').map(Number);
+    const hex2 = n => (n & 0xFF).toString(16).toUpperCase().padStart(2, '0');
+    const t1 = n => `${n < 0 ? '-' : ''}${Math.trunc(Math.abs(n) / 10)}.${Math.abs(n) % 10}`;
+    if (fc >= 0x51 && fc <= 0x54 && v.length === 4) {
+      return v[0] === 1 ? `${t1(v[1])} C | ${t1(v[2])} R | OK` : `--.- C | ${t1(v[2])} R | F${hex2(v[3])}`;
+    }
+    if (fc === 0x55 && v.length === 5) {
+      return `SPI:${v[0] === 1 ? 'OK' : 'ER'}(${hex2(v[1])}/${hex2(v[2])}) DRDY:${v[3] === 1 ? 'TO' : 'OK'} ${v[4]}ms`;
+    }
+    if (fc === 0x56 && v.length === 4) {
+      if (v[0] === 2) return `${t1(v[1])} C | ${v[2]}bit | CRC:OK`;
+      if (v[0] === 1) return `Pres:1 | SP:ERR | Idle:${v[3]}`;
+      return `No sensor (Idle:${v[3]})`;
+    }
+    if (fc === 0x57 && v.length === 4) return `Lv ${v[0]} [P2.7:${v[1]} P2.8:${v[2]} P2.9:${v[3]}]`;
+    if (fc === 0x58 && v.length === 2) {
+      const vw = Math.trunc(v[1] / 1000);
+      const vf = String(Math.trunc((v[1] % 1000) / 10)).padStart(2, '0');
+      return `ADC:${v[0]} (${v[1]}mV / ${vw}.${vf}V)`;
+    }
+    if (fc === 0x59 && v.length === 6) {
+      if (v[0] === 1) {
+        const rw = v[4] === 1 ? 'RW:PASS' : v[4] === 2 ? 'RW:FAIL' : 'RW:WAIT';
+        return `0x${hex2(v[1])} ACK | Bus:${v[2]}/${v[3]} | ${rw}`;
+      }
+      return `NO ACK | Bus:${v[2]}/${v[3]} | St:${hex2(v[5])}`;
+    }
+    if (fc === 0x5A && v.length === 6) {
+      const pull = v[1] === 0 ? 'Up' : v[1] === 1 ? 'No' : 'Dn';
+      return `${v[0] === 1 ? 'ARM' : 'DIS'} ${pull} L:${v[2]}/${v[3]} IRQ:${v[5]} ${v[4] === 1 ? 'FLT' : 'OK'}`;
+    }
+    if ((fc === 0x5B || fc === 0x5C) && v.length === 4) {
+      return `TX:${v[0]} RX:${v[1]} ERR:${v[2]} ${v[3] === 1 ? 'OK' : 'DN'}`;
+    }
+    return payload || '--';
   }
 
   function sendServiceCmd(fc, payload, desc) {

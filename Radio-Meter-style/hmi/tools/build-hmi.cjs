@@ -435,15 +435,15 @@ function buildSaveCalibLines(isHomeW40 = false) {
   ];
 }
 
-// ==================== UART PARSER (FULL TEST1 PROTOCOL) ====================
+// ==================== UART PARSER (CONSTANT u[0..5] STREAMING) ====================
 function buildUartParserLines(pageRenderLines) {
-  const nibble = (src, out) => [
+  const nibble = (src, out, failVal = 0) => [
     `${H('rxCh')}=${src}`,
     `${H(out)}=-1`,
     `if(${H('rxCh')}>=48&&${H('rxCh')}<=57)`, `{`, `${H(out)}=${H('rxCh')}-48`, `}`,
     `if(${H('rxCh')}>=65&&${H('rxCh')}<=70)`, `{`, `${H(out)}=${H('rxCh')}-55`, `}`,
     `if(${H('rxCh')}>=97&&${H('rxCh')}<=102)`, `{`, `${H(out)}=${H('rxCh')}-87`, `}`,
-    `if(${H(out)}<0)`, `{`, `${H('rxOk')}=0`, `}`
+    `if(${H(out)}<0)`, `{`, `${H('rxOk')}=${failVal}`, `}`
   ];
   const byteAt = (a, b, out) => [
     ...nibble(`u[${a}]`, 'rxHi'),
@@ -451,52 +451,33 @@ function buildUartParserLines(pageRenderLines) {
     `${H(out)}=${H('rxHi')}*16`,
     `${H(out)}+=${H('rxLo')}`
   ];
-  const parseSignedNumber = () => [
-    `${H('rxNum')}=0`, `${H('rxNeg')}=0`, `${H('rxStart')}=0`,
-    `if(${H('rxLen')}==0||${H('rxLen')}>11)`, `{`, `${H('rxOk')}=0`, `}`,
-    `if(u[6]==45)`, `{`, `${H('rxNeg')}=1`, `${H('rxStart')}=1`, `}`,
-    `if(${H('rxLen')}==11&&${H('rxNeg')}==0)`, `{`, `${H('rxOk')}=0`, `}`,
-    `if(${H('rxStart')}==${H('rxLen')})`, `{`, `${H('rxOk')}=0`, `}`,
-    `${H('rxI')}=${H('rxStart')}`,
-    `while(${H('rxI')}<${H('rxLen')}&&${H('rxOk')}==1)`, `{`,
-    `${H('rxPos')}=${H('rxI')}+6`,
-    `${H('rxDig')}=u[${H('rxPos')}]`,
-    `if(${H('rxDig')}>=48&&${H('rxDig')}<=57)`, `{`,
-    `${H('rxDig')}-=48`,
-    `if(${H('rxNum')}>214748364)`, `{`, `${H('rxOk')}=0`, `}`,
-    `if(${H('rxNum')}==214748364&&${H('rxDig')}>7)`, `{`, `${H('rxOk')}=0`, `}`,
-    `if(${H('rxOk')}==1)`, `{`,
-    `${H('rxNum')}=${H('rxNum')}*10`,
-    `${H('rxNum')}+=${H('rxDig')}`,
-    `}`,
-    `}else`, `{`, `${H('rxOk')}=0`, `}`,
-    `${H('rxI')}++`,
-    `}`,
-    `if(${H('rxNeg')}==1)`, `{`, `${H('rxNum')}=0-${H('rxNum')}`, `}`
-  ];
 
-  const parseIpLines = () => [
-    `${H('rxIpNum')}=0`, `${H('rxIpDig')}=0`, `${H('rxIpPart')}=0`, `${H('rxI')}=0`,
-    `if(${H('rxLen')}<7||${H('rxLen')}>15)`, `{`, `${H('rxOk')}=0`, `}`,
-    `while(${H('rxI')}<${H('rxLen')}&&${H('rxOk')}==1)`, `{`,
-    `${H('rxPos')}=${H('rxI')}+6`,
-    `${H('rxCh')}=u[${H('rxPos')}]`,
-    `if(${H('rxCh')}>=48&&${H('rxCh')}<=57)`, `{`,
-    `${H('rxDig')}=${H('rxCh')}-48`,
-    `${H('rxIpNum')}=${H('rxIpNum')}*10`,
-    `${H('rxIpNum')}+=${H('rxDig')}`,
-    `${H('rxIpDig')}++`,
-    `if(${H('rxIpNum')}>255||${H('rxIpDig')}>3)`, `{`, `${H('rxOk')}=0`, `}`,
-    `}else`, `{`,
-    `if(${H('rxCh')}==46)`, `{`,
-    `if(${H('rxIpDig')}>0&&${H('rxIpPart')}<3)`, `{`,
-    `${H('rxIpPart')}++`, `${H('rxIpDig')}=0`, `${H('rxIpNum')}=0`,
-    `}else`, `{`, `${H('rxOk')}=0`, `}`,
-    `}else`, `{`, `${H('rxOk')}=0`, `}`,
-    `}`,
-    `${H('rxI')}++`,
-    `}`,
-    `if(${H('rxIpPart')}!=3||${H('rxIpDig')}==0)`, `{`, `${H('rxOk')}=0`, `}`
+  const appendHexByteTo = (txt, expr) => {
+    const nib = (nExpr) => [
+      `nMin.val=${nExpr}`,
+      `if(nMin.val>=0&&nMin.val<=9)`, `{`, `cov nMin.val,tmpTime.txt,0`, `${txt}+=tmpTime.txt`, `}`,
+      ...[10, 11, 12, 13, 14, 15].flatMap((v, idx) => [
+        `if(nMin.val==${v})`, `{`, `${txt}+="${'ABCDEF'[idx]}"`, `}`
+      ])
+    ];
+    return [
+      `nSec.val=${expr}`,
+      `nSec.val=nSec.val%256`,
+      ...nib('nSec.val/16'),
+      ...nib('nSec.val%16')
+    ];
+  };
+
+  const appendTenthsToTmpPay = (expr) => [
+    `nTmp.val=${expr}`,
+    `if(nTmp.val<0)`, `{`, `tmpPay.txt+="-"`, `nTmp.val=0-nTmp.val`, `}`,
+    `nMin.val=nTmp.val/10`,
+    `cov nMin.val,tmpTime.txt,0`,
+    `tmpPay.txt+=tmpTime.txt`,
+    `tmpPay.txt+="."`,
+    `nSec.val=nTmp.val%10`,
+    `cov nSec.val,tmpTime.txt,0`,
+    `tmpPay.txt+=tmpTime.txt`
   ];
 
   const formatRxNumTo = (targetTxt) => [
@@ -512,96 +493,230 @@ function buildUartParserLines(pageRenderLines) {
     `${HT(targetTxt)}+=${HT('rxNumStr')}`
   ];
 
-  const dispatch = [
-    `${HT('rxPay')}=""`,
-    `if(${H('rxLen')}>0)`, `{`, `ucopy ${HT('rxPay')},6,${H('rxLen')},0`, `}`,
+  const initStreamState = [
+    `${H('rxSum')}=87+${H('rxFc')}`,
+    `${H('rxSum')}+=${H('rxLen')}`,
     `${H('rxKind')}=0`,
+    `${H('rxStart')}=1`,
+    `${H('rxNum')}=0`, `${H('rxNeg')}=0`,
+    `${H('rxIpNum')}=0`, `${H('rxIpDig')}=0`, `${H('rxIpPart')}=0`,
+    `rxF0.val=0`, `rxF1.val=0`, `rxF2.val=0`, `rxF3.val=0`, `rxF4.val=0`, `rxF5.val=0`,
     `if(${H('rxFc')}==17||${H('rxFc')}==18)`, `{`, `${H('rxKind')}=1`, `}`,
     `if(${H('rxFc')}==20||${H('rxFc')}==21)`, `{`, `${H('rxKind')}=1`, `}`,
     `if(${H('rxFc')}==29||${H('rxFc')}==51)`, `{`, `${H('rxKind')}=1`, `}`,
     `if(${H('rxFc')}>=64&&${H('rxFc')}<=79)`, `{`, `${H('rxKind')}=1`, `}`,
-    `if(${H('rxKind')}==1)`, `{`, ...parseSignedNumber(), `}`,
-    // W11 (17): Board temp
-    `if(${H('rxFc')}==17&&${H('rxOk')}==1)`, `{`,
-    `${H('tempBoard')}=${H('rxNum')}`, `${H('seenBoard')}=1`, `}`,
-    // W12 (18): Main Water Bath temp
-    `if(${H('rxFc')}==18&&${H('rxOk')}==1)`, `{`,
-    `${H('tempWater')}=${H('rxNum')}`, `${H('seenWater')}=1`, `}`,
-    // W14 (20): Zone A temp
-    `if(${H('rxFc')}==20&&${H('rxOk')}==1)`, `{`,
-    `${H('tempZoneAVal')}=${H('rxNum')}`, `${H('seenZoneA')}=1`, `}`,
-    // W15 (21): Zone B temp
-    `if(${H('rxFc')}==21&&${H('rxOk')}==1)`, `{`,
-    `${H('tempZoneBVal')}=${H('rxNum')}`, `${H('seenZoneB')}=1`, `}`,
-    // W1A (26), W1B (27), W1C (28): IPv4 addresses
-    ...[[26, 'netLocal'], [27, 'netMask'], [28, 'netServer']].flatMap(([fc, target]) => [
-      `if(${H('rxFc')}==${fc})`, `{`,
-      ...parseIpLines(),
-      `if(${H('rxOk')}==1)`, `{`,
-      `${HT(target)}=""`,
-      `substr ${HT('rxPay')},${HT(target)},0,${H('rxLen')}`,
-      `}`,
-      `}`
-    ]),
-    // W1D (29): TCP Port 0..65535
-    `if(${H('rxFc')}==29&&${H('rxOk')}==1)`, `{`,
-    `if(${H('rxNeg')}==0&&${H('rxLen')}<=5)`, `{`,
-    `if(${H('rxNum')}>=0&&${H('rxNum')}<=65535)`, `{`,
-    `cov ${H('rxNum')},${HT('netPort')},0`,
+    `if(${H('rxFc')}>=26&&${H('rxFc')}<=28)`, `{`, `${H('rxKind')}=2`, `}`,
+    `if(${H('rxFc')}==30||${H('rxFc')}==32)`, `{`, `${H('rxKind')}=3`, `}`,
+    `if(${H('rxFc')}==48)`, `{`, `${H('rxKind')}=3`, `}`,
+    `if(${H('rxFc')}==49||${H('rxFc')}==50)`, `{`, `${H('rxKind')}=4`, `}`,
+    `if(${H('rxFc')}>=1&&${H('rxFc')}<=16)`, `{`, `${H('rxKind')}=5`, `}`,
+    `if(${H('rxFc')}==80)`, `{`, `${H('rxKind')}=6`, `}`,
+    `if(${H('rxFc')}>=81&&${H('rxFc')}<=92)`, `{`, `${H('rxKind')}=7`, `}`,
+    `if(${H('rxFc')}==93)`, `{`, `${H('rxKind')}=8`, `}`,
+    `if(${H('rxKind')}==1&&${H('rxLen')}==0)`, `{`, `${H('rxStart')}=0`, `}`,
+    `if(${H('rxKind')}==1&&${H('rxLen')}>11)`, `{`, `${H('rxStart')}=0`, `}`,
+    `if(${H('rxKind')}==2&&${H('rxLen')}<7)`, `{`, `${H('rxStart')}=0`, `}`,
+    `if(${H('rxKind')}==2&&${H('rxLen')}>15)`, `{`, `${H('rxStart')}=0`, `}`,
+    `if(${H('rxKind')}==3&&${H('rxLen')}!=2)`, `{`, `${H('rxStart')}=0`, `}`,
+    `if(${H('rxKind')}==4&&${H('rxLen')}!=4)`, `{`, `${H('rxStart')}=0`, `}`,
+    `if(${H('rxKind')}==5&&${H('rxLen')}!=32)`, `{`, `${H('rxStart')}=0`, `}`,
+    `if(${H('rxKind')}==5)`, `{`, `tmpPay.txt=""`, `tmpTime.txt=""`, `}`,
+    `if(${H('rxKind')}==6&&${H('rxLen')}!=15)`, `{`, `${H('rxStart')}=0`, `}`,
+    `if(${H('rxKind')}==7&&${H('rxLen')}==0)`, `{`, `${H('rxStart')}=0`, `}`,
+    `if(${H('rxKind')}==8&&${H('rxLen')}!=10)`, `{`, `${H('rxStart')}=0`, `}`
+  ];
+
+  const feedStreamByte = [
+    // rxKind == 1: Signed 32-bit decimal
+    `if(${H('rxKind')}==1)`, `{`,
+    `if(${H('rxI')}==0&&${H('rxCh')}==45)`, `{`,
+    `${H('rxNeg')}=1`,
+    `if(${H('rxLen')}==1)`, `{`, `${H('rxStart')}=0`, `}`,
+    `}else`, `{`,
+    `if(${H('rxI')}==0&&${H('rxLen')}==11)`, `{`, `${H('rxStart')}=0`, `}`,
+    `if(${H('rxCh')}>=48&&${H('rxCh')}<=57)`, `{`,
+    `${H('rxDig')}=${H('rxCh')}-48`,
+    `if(${H('rxNum')}>214748364)`, `{`, `${H('rxStart')}=0`, `}`,
+    `if(${H('rxNum')}==214748364&&${H('rxDig')}>7)`, `{`, `${H('rxStart')}=0`, `}`,
+    `if(${H('rxStart')}==1)`, `{`, `${H('rxNum')}=${H('rxNum')}*10`, `${H('rxNum')}+=${H('rxDig')}`, `}`,
+    `}else`, `{`, `${H('rxStart')}=0`, `}`,
     `}`,
     `}`,
+    // rxKind == 2: IPv4 octets -> rxF0..rxF3 (flat to keep brace depth <= 8)
+    `if(${H('rxKind')}==2)`, `{`,
+    `${H('rxWork')}=0`,
+    `if(${H('rxCh')}>=48&&${H('rxCh')}<=57)`, `{`,
+    `${H('rxWork')}=1`,
+    `${H('rxDig')}=${H('rxCh')}-48`,
+    `${H('rxIpNum')}=${H('rxIpNum')}*10`,
+    `${H('rxIpNum')}+=${H('rxDig')}`,
+    `${H('rxIpDig')}++`,
+    `if(${H('rxIpNum')}>255||${H('rxIpDig')}>3)`, `{`, `${H('rxStart')}=0`, `}`,
     `}`,
-    // W1E (30): Water Level 00..03
-    `if(${H('rxFc')}==30&&${H('rxLen')}==2)`, `{`,
-    `if(u[6]==48)`, `{`,
-    `if(u[7]>=48&&u[7]<=51)`, `{`,
-    `${H('waterLevel')}=u[7]-48`,
+    `if(${H('rxCh')}==46)`, `{`,
+    `${H('rxWork')}=1`,
+    `if(${H('rxIpDig')}==0||${H('rxIpPart')}>=3)`, `{`, `${H('rxStart')}=0`, `}`,
+    `if(${H('rxStart')}==1&&${H('rxIpPart')}==0)`, `{`, `rxF0.val=${H('rxIpNum')}`, `}`,
+    `if(${H('rxStart')}==1&&${H('rxIpPart')}==1)`, `{`, `rxF1.val=${H('rxIpNum')}`, `}`,
+    `if(${H('rxStart')}==1&&${H('rxIpPart')}==2)`, `{`, `rxF2.val=${H('rxIpNum')}`, `}`,
+    `if(${H('rxStart')}==1)`, `{`, `${H('rxIpPart')}++`, `${H('rxIpDig')}=0`, `${H('rxIpNum')}=0`, `}`,
+    `}`,
+    `if(${H('rxWork')}==0)`, `{`, `${H('rxStart')}=0`, `}`,
+    `}`,
+    // rxKind == 3: 2-byte fixed (W1E, W20, W30)
+    `if(${H('rxKind')}==3)`, `{`,
+    `if(${H('rxI')}==0)`, `{`, `rxF0.val=${H('rxCh')}`, `}`,
+    `if(${H('rxI')}==1)`, `{`, `rxF1.val=${H('rxCh')}`, `}`,
+    `}`,
+    // rxKind == 4: 4-hex (W31, W32)
+    `if(${H('rxKind')}==4)`, `{`,
+    `${H('rxDig')}=-1`,
+    `if(${H('rxCh')}>=48&&${H('rxCh')}<=57)`, `{`, `${H('rxDig')}=${H('rxCh')}-48`, `}`,
+    `if(${H('rxCh')}>=65&&${H('rxCh')}<=70)`, `{`, `${H('rxDig')}=${H('rxCh')}-55`, `}`,
+    `if(${H('rxCh')}>=97&&${H('rxCh')}<=102)`, `{`, `${H('rxDig')}=${H('rxCh')}-87`, `}`,
+    `if(${H('rxDig')}<0)`, `{`, `${H('rxStart')}=0`, `}`,
+    `if(${H('rxStart')}==1)`, `{`, `${H('rxNum')}=${H('rxNum')}*16`, `${H('rxNum')}+=${H('rxDig')}`, `}`,
+    `}`,
+    // rxKind == 5: 32-byte ASCII barcode with space trim
+    `if(${H('rxKind')}==5)`, `{`,
+    `if(${H('rxCh')}==32)`, `{`,
+    `tmpTime.txt+=" "`,
+    `}else`, `{`,
+    `tmpPay.txt+=tmpTime.txt`,
+    `tmpTime.txt=""`,
+    `tmpCh.txt=" "`,
+    `ucopy tmpCh.txt,0,1,0`,
+    `tmpPay.txt+=tmpCh.txt`,
     `}`,
     `}`,
+    // rxKind == 6: W50 (15 bytes)
+    `if(${H('rxKind')}==6)`, `{`,
+    `if(${H('rxI')}<9)`, `{`,
+    `if(${H('rxCh')}<48||${H('rxCh')}>49)`, `{`, `${H('rxStart')}=0`, `}`,
+    `rxF0.val=rxF0.val*2`,
+    `if(${H('rxCh')}==49)`, `{`, `rxF0.val++`, `}`,
     `}`,
-    // W20 (32): TCP (0..1) + Cloud (0..3)
-    `if(${H('rxFc')}==32&&${H('rxLen')}==2)`, `{`,
-    `if(u[6]>=48&&u[6]<=49)`, `{`,
-    `if(u[7]>=48&&u[7]<=51)`, `{`,
-    `${H('netTcp')}=u[6]-48`,
-    `${H('netCloud')}=u[7]-48`,
-    `${H('seenNet')}=1`,
+    `if(${H('rxI')}==9)`, `{`,
+    `if(${H('rxCh')}<48||${H('rxCh')}>50)`, `{`, `${H('rxStart')}=0`, `}`,
+    `rxF1.val=${H('rxCh')}-48`,
+    `}`,
+    `if(${H('rxI')}>=10&&${H('rxI')}<=12)`, `{`,
+    `if(${H('rxCh')}<48||${H('rxCh')}>57)`, `{`, `${H('rxStart')}=0`, `}`,
+    `${H('rxDig')}=${H('rxCh')}-48`,
+    `rxF2.val=rxF2.val*10`,
+    `rxF2.val+=${H('rxDig')}`,
+    `}`,
+    `if(${H('rxI')}==13)`, `{`,
+    `if(${H('rxCh')}<48||${H('rxCh')}>49)`, `{`, `${H('rxStart')}=0`, `}`,
+    `rxF3.val=${H('rxCh')}-48`,
+    `}`,
+    `if(${H('rxI')}==14)`, `{`,
+    `if(${H('rxCh')}<48||${H('rxCh')}>49)`, `{`, `${H('rxStart')}=0`, `}`,
+    `rxF4.val=${H('rxCh')}-48`,
     `}`,
     `}`,
+    // rxKind == 7: W51..W5C comma-separated signed/unsigned ints -> rxF0..rxF5 (flat <= 8 depth)
+    `if(${H('rxKind')}==7)`, `{`,
+    `${H('rxWork')}=0`,
+    `if(${H('rxCh')}==45)`, `{`,
+    `${H('rxWork')}=1`,
+    `if(${H('rxIpDig')}>0||${H('rxNeg')}==1)`, `{`, `${H('rxStart')}=0`, `}`,
+    `if(${H('rxStart')}==1)`, `{`, `${H('rxNeg')}=1`, `}`,
     `}`,
-    // W30 (48): USB native (0..2) + CH376 (0..2)
-    `if(${H('rxFc')}==48&&${H('rxLen')}==2)`, `{`,
-    `if(u[6]>=48&&u[6]<=50)`, `{`,
-    `if(u[7]>=48&&u[7]<=50)`, `{`,
-    `${H('usbNat')}=u[6]-48`,
-    `${H('usbCh376')}=u[7]-48`,
-    `${H('seenUsb')}=1`,
+    `if(${H('rxCh')}==44)`, `{`,
+    `${H('rxWork')}=1`,
+    `if(${H('rxIpDig')}==0||${H('rxIpPart')}>=5)`, `{`, `${H('rxStart')}=0`, `}`,
+    `if(${H('rxStart')}==1&&${H('rxNeg')}==1)`, `{`, `${H('rxIpNum')}=0-${H('rxIpNum')}`, `}`,
+    `if(${H('rxStart')}==1&&${H('rxIpPart')}==0)`, `{`, `rxF0.val=${H('rxIpNum')}`, `}`,
+    `if(${H('rxStart')}==1&&${H('rxIpPart')}==1)`, `{`, `rxF1.val=${H('rxIpNum')}`, `}`,
+    `if(${H('rxStart')}==1&&${H('rxIpPart')}==2)`, `{`, `rxF2.val=${H('rxIpNum')}`, `}`,
+    `if(${H('rxStart')}==1&&${H('rxIpPart')}==3)`, `{`, `rxF3.val=${H('rxIpNum')}`, `}`,
+    `if(${H('rxStart')}==1&&${H('rxIpPart')}==4)`, `{`, `rxF4.val=${H('rxIpNum')}`, `}`,
+    `if(${H('rxStart')}==1)`, `{`, `${H('rxIpPart')}++`, `${H('rxIpNum')}=0`, `${H('rxIpDig')}=0`, `${H('rxNeg')}=0`, `}`,
     `}`,
+    `if(${H('rxCh')}>=48&&${H('rxCh')}<=57)`, `{`,
+    `${H('rxWork')}=1`,
+    `${H('rxDig')}=${H('rxCh')}-48`,
+    `if(${H('rxIpNum')}>214748364)`, `{`, `${H('rxStart')}=0`, `}`,
+    `if(${H('rxIpNum')}==214748364&&${H('rxDig')}>7)`, `{`, `${H('rxStart')}=0`, `}`,
+    `if(${H('rxStart')}==1)`, `{`, `${H('rxIpNum')}=${H('rxIpNum')}*10`, `${H('rxIpNum')}+=${H('rxDig')}`, `${H('rxIpDig')}++`, `}`,
     `}`,
+    `if(${H('rxWork')}==0)`, `{`, `${H('rxStart')}=0`, `}`,
     `}`,
-    // W33 (51): Sensor Mask 0..3
+    // rxKind == 8: W5D (10 digits PPPPPTTTTT -> rxF0, rxF1)
+    `if(${H('rxKind')}==8)`, `{`,
+    `if(${H('rxCh')}<48||${H('rxCh')}>57)`, `{`, `${H('rxStart')}=0`, `}`,
+    `if(${H('rxStart')}==1)`, `{`,
+    `${H('rxDig')}=${H('rxCh')}-48`,
+    `if(${H('rxI')}<5)`, `{`, `rxF0.val=rxF0.val*10`, `rxF0.val+=${H('rxDig')}`, `}else`, `{`, `rxF1.val=rxF1.val*10`, `rxF1.val+=${H('rxDig')}`, `}`,
+    `}`,
+    `}`
+  ];
+
+  const commitParsed = [
+    // rxKind == 1: Signed integers
+    `if(${H('rxKind')}==1)`, `{`,
+    `if(${H('rxNeg')}==1)`, `{`, `${H('rxNum')}=0-${H('rxNum')}`, `}`,
+    `if(${H('rxFc')}==17)`, `{`, `${H('tempBoard')}=${H('rxNum')}`, `${H('seenBoard')}=1`, `}`,
+    `if(${H('rxFc')}==18)`, `{`, `${H('tempWater')}=${H('rxNum')}`, `${H('seenWater')}=1`, `}`,
+    `if(${H('rxFc')}==20)`, `{`, `${H('tempZoneAVal')}=${H('rxNum')}`, `${H('seenZoneA')}=1`, `}`,
+    `if(${H('rxFc')}==21)`, `{`, `${H('tempZoneBVal')}=${H('rxNum')}`, `${H('seenZoneB')}=1`, `}`,
+    `if(${H('rxFc')}==29&&${H('rxNeg')}==0)`, `{`,
+    `if(${H('rxLen')}<=5&&${H('rxNum')}<=65535)`, `{`, `cov ${H('rxNum')},${HT('netPort')},0`, `}`,
+    `}`,
     `if(${H('rxFc')}==51&&${H('rxLen')}==1)`, `{`,
-    `if(${H('rxOk')}==1)`, `{`,
-    `if(${H('rxNum')}>=0&&${H('rxNum')}<=3)`, `{`,
-    `${H('rxMask')}=${H('rxNum')}`,
-    `${H('seenMask')}=1`,
+    `if(${H('rxNum')}>=0&&${H('rxNum')}<=3)`, `{`, `${H('rxMask')}=${H('rxNum')}`, `${H('seenMask')}=1`, `}`,
+    `}`,
+    ...Array.from({ length: 16 }, (_, i) => [
+      `if(${H('rxFc')}==${64 + i}&&${H('rxLen')}==4)`, `{`,
+      ...formatRxNumTo(`cfg${i}`),
+      ...(i < 5 ? [
+        `${H('cfgRaw' + i)}=${H('rxNum')}`,
+        `${H('cfgKnown' + i)}=1`,
+        ...(i === 0 ? [`if(${H('gEditing')}==0)`, `{`, `${H('gTarget')}=${H('rxNum')}`, `}`] : []),
+        `if(${H('cfgPending')}==1&&${H('cfgSel')}==${i})`, `{`,
+        `if(${H('cfgWant')}==${H('rxNum')})`, `{`, `${H('cfgPending')}=0`, `${H('cfgResult')}=1`, `}`,
+        `}`
+      ] : []),
+      `}`
+    ]).flat(),
+    `}`,
+    // rxKind == 2: IPv4 addresses
+    `if(${H('rxKind')}==2)`, `{`,
+    `if(${H('rxIpPart')}==3&&${H('rxIpDig')}>0)`, `{`,
+    `rxF3.val=${H('rxIpNum')}`,
+    `cov rxF0.val,tmpPay.txt,0`,
+    `tmpPay.txt+="."`,
+    `cov rxF1.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`, `tmpPay.txt+="."`,
+    `cov rxF2.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`, `tmpPay.txt+="."`,
+    `cov rxF3.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`,
+    `if(${H('rxFc')}==26)`, `{`, `${HT('netLocal')}=tmpPay.txt`, `}`,
+    `if(${H('rxFc')}==27)`, `{`, `${HT('netMask')}=tmpPay.txt`, `}`,
+    `if(${H('rxFc')}==28)`, `{`, `${HT('netServer')}=tmpPay.txt`, `}`,
+    `}`,
+    `}`,
+    // rxKind == 3: W1E, W20, W30
+    `if(${H('rxKind')}==3)`, `{`,
+    `if(${H('rxFc')}==30&&rxF0.val==48)`, `{`,
+    `if(rxF1.val>=48&&rxF1.val<=51)`, `{`, `${H('waterLevel')}=rxF1.val-48`, `}`,
+    `}`,
+    `if(${H('rxFc')}==32)`, `{`,
+    `if(rxF0.val>=48&&rxF0.val<=49)`, `{`,
+    `if(rxF1.val>=48&&rxF1.val<=51)`, `{`, `${H('netTcp')}=rxF0.val-48`, `${H('netCloud')}=rxF1.val-48`, `${H('seenNet')}=1`, `}`,
+    `}`,
+    `}`,
+    `if(${H('rxFc')}==48)`, `{`,
+    `if(rxF0.val>=48&&rxF0.val<=50)`, `{`,
+    `if(rxF1.val>=48&&rxF1.val<=50)`, `{`, `${H('usbNat')}=rxF0.val-48`, `${H('usbCh376')}=rxF1.val-48`, `${H('seenUsb')}=1`, `}`,
     `}`,
     `}`,
     `}`,
-    // W31 (49) & W32 (50): FSM State & Error Code
-    `if(${H('rxFc')}==49||${H('rxFc')}==50)`, `{`,
-    `if(${H('rxLen')}==4)`, `{`,
-    `${H('rxNum')}=0`, `${H('rxI')}=0`,
-    `while(${H('rxI')}<4&&${H('rxOk')}==1)`, `{`,
-    `${H('rxPos')}=${H('rxI')}+6`,
-    ...nibble(`u[${H('rxPos')}]`, 'rxHi'),
-    `${H('rxNum')}=${H('rxNum')}*16`,
-    `${H('rxNum')}+=${H('rxHi')}`,
-    `${H('rxI')}++`,
+    // rxKind == 4: W31 & W32
+    `${H('rxWork')}=0`,
+    `if(${H('rxKind')}==4&&${H('rxFc')}==49)`, `{`,
+    `if(${H('rxNum')}<=5)`, `{`, `${H('rxWork')}=1`, `}`,
     `}`,
-    ...`if(${H('rxOk')}==1)
-    {
-    if(${H('rxFc')}==49&&${H('rxNum')}<=5)
+    ...`if(${H('rxWork')}==1)
     {
     if(${H('gState')}==2&&${H('rxNum')}!=2)
     {
@@ -640,21 +755,21 @@ function buildUartParserLines(pageRenderLines) {
     ${HT('hist0')}+="   Bath "
     if(${H('seenWater')}==1)
     {
-    ${HT('rxPay')}=""
+    tmpPay.txt=""
     nTmp.val=${H('tempWater')}
     if(nTmp.val<0)
     {
-    ${HT('rxPay')}+="-"
+    tmpPay.txt+="-"
     nTmp.val=0-nTmp.val
     }
     nMin.val=nTmp.val/10
     cov nMin.val,tmpTime.txt,0
-    ${HT('rxPay')}+=tmpTime.txt
-    ${HT('rxPay')}+="."
+    tmpPay.txt+=tmpTime.txt
+    tmpPay.txt+="."
     nSec.val=nTmp.val%10
     cov nSec.val,tmpTime.txt,0
-    ${HT('rxPay')}+=tmpTime.txt
-    ${HT('hist0')}+=${HT('rxPay')}
+    tmpPay.txt+=tmpTime.txt
+    ${HT('hist0')}+=tmpPay.txt
     ${HT('hist0')}+=" C"
     }else
     {
@@ -684,167 +799,214 @@ function buildUartParserLines(pageRenderLines) {
     ${H('gHadTimer')}=0
     }
     ${H('gState')}=${H('rxNum')}
-    }
-    if(${H('rxFc')}==50)
-    {
-    ${H('errCode')}=${H('rxNum')}
-    ${HT('errHex')}=""
-    ucopy ${HT('errHex')},6,4,0
-    }
     }`.split('\n').map(l => l.trim()).filter(Boolean),
+    `if(${H('rxKind')}==4&&${H('rxFc')}==50)`, `{`,
+    `${H('errCode')}=${H('rxNum')}`,
+    `${HT('errHex')}=""`,
+    ...appendHexByteTo(HT('errHex'), `${H('rxNum')}/256`),
+    ...appendHexByteTo(HT('errHex'), `${H('rxNum')}%256`),
     `}`,
-    `}`,
-    // W40..W4F (64..79): Calibration & Operating Parameters
+    // rxKind == 5: FC01..FC10 barcodes
+    `if(${H('rxKind')}==5)`, `{`,
     ...Array.from({ length: 16 }, (_, i) => [
-      `if(${H('rxFc')}==${64 + i}&&${H('rxOk')}==1)`, `{`,
-      `if(${H('rxLen')}==4)`, `{`,
-      ...formatRxNumTo(`cfg${i}`),
-      ...(i < 5 ? [
-        `${H('cfgRaw' + i)}=${H('rxNum')}`,
-        `${H('cfgKnown' + i)}=1`,
-        ...(i === 0 ? [`if(${H('gEditing')}==0)`, `{`, `${H('gTarget')}=${H('rxNum')}`, `}`] : []),
-        `if(${H('cfgPending')}==1&&${H('cfgSel')}==${i})`, `{`,
-        `if(${H('cfgWant')}==${H('rxNum')})`, `{`,
-        `${H('cfgPending')}=0`,
-        `${H('cfgResult')}=1`,
-        `}`,
-        `}`
-      ] : []),
-      `}`,
-      `}`
-    ]).flat(),
-    // FC01..FC10 (1..16): 32-byte ASCII barcodes (right-padded with spaces; 32 spaces clears)
-    `if(${H('rxFc')}>=1&&${H('rxFc')}<=16)`, `{`,
-    `if(${H('rxLen')}==32)`, `{`,
-    `${H('rxEnd')}=32`, `${H('rxMore')}=1`,
-    `while(${H('rxEnd')}>0&&${H('rxMore')}==1)`, `{`,
-    `${H('rxPos')}=${H('rxEnd')}+5`,
-    `if(u[${H('rxPos')}]==32)`, `{`, `${H('rxEnd')}--`, `}else`, `{`, `${H('rxMore')}=0`, `}`,
-    `}`,
-    ...Array.from({ length: 16 }, (_, i) => [
-      `if(${H('rxFc')}==${i + 1})`, `{`,
-      `${HT('bc' + i)}=""`,
-      `if(${H('rxEnd')}>0)`, `{`, `substr ${HT('rxPay')},${HT('bc' + i)},0,${H('rxEnd')}`, `}`,
-      `}`
+      `if(${H('rxFc')}==${i + 1})`, `{`, `${HT('bc' + i)}=tmpPay.txt`, `}`
     ]).flat(),
     `}`,
+    // rxKind == 6: W50 outputs & mode
+    `if(${H('rxKind')}==6)`, `{`,
+    ...['svcP1', 'svcP2', 'svcP3', 'svcP4', 'svcP5', 'svcFan', 'svcDrn', 'svcLedG', 'svcLedR'].flatMap((g, idx) => {
+      const bit = 256 >> idx;
+      return [
+        `${H(g)}=rxF0.val/${bit}`,
+        ...(bit > 1 ? [`rxF0.val=rxF0.val%${bit}`] : [])
+      ];
+    }),
+    `${H('svcHMode')}=rxF1.val`,
+    `if(rxF2.val<=100)`, `{`, `${H('svcHDuty')}=rxF2.val`, `}`,
+    `${H('svcP130M')}=rxF3.val`,
+    `${H('svcP25A')}=rxF4.val`,
     `}`,
-    // W50 (80): Service outputs & mode packed bitmask (len == 15)
-    `if(${H('rxFc')}==80&&${H('rxLen')}==15)`, `{`,
-    ...[['svcP1', 6], ['svcP2', 7], ['svcP3', 8], ['svcP4', 9], ['svcP5', 10],
-        ['svcFan', 11], ['svcDrn', 12], ['svcLedG', 13], ['svcLedR', 14],
-        ['svcP130M', 19], ['svcP25A', 20]].flatMap(([g, idx]) => [
-      `if(u[${idx}]>=48&&u[${idx}]<=49)`, `{`,
-      `${H(g)}=u[${idx}]-48`,
-      `}`
-    ]),
-    `if(u[15]>=48&&u[15]<=50)`, `{`, `${H('svcHMode')}=u[15]-48`, `}`,
-    `if(u[16]>=48&&u[16]<=57)`, `{`,
-    `if(u[17]>=48&&u[17]<=57)`, `{`,
-    `if(u[18]>=48&&u[18]<=57)`, `{`,
-    `nMin.val=u[16]-48`,
-    `nMin.val=nMin.val*100`,
-    `nSec.val=u[17]-48`,
-    `nSec.val=nSec.val*10`,
-    `nMin.val+=nSec.val`,
-    `nSec.val=u[18]-48`,
-    `nMin.val+=nSec.val`,
-    `if(nMin.val<=100)`, `{`, `${H('svcHDuty')}=nMin.val`, `}`,
+    // rxKind == 7: W51..W5C CSV numeric -> formatted display text
+    `if(${H('rxKind')}==7&&${H('rxIpDig')}>0)`, `{`,
+    `if(${H('rxNeg')}==1)`, `{`, `${H('rxIpNum')}=0-${H('rxIpNum')}`, `}`,
+    `if(${H('rxIpPart')}==0)`, `{`, `rxF0.val=${H('rxIpNum')}`, `}`,
+    `if(${H('rxIpPart')}==1)`, `{`, `rxF1.val=${H('rxIpNum')}`, `}`,
+    `if(${H('rxIpPart')}==2)`, `{`, `rxF2.val=${H('rxIpNum')}`, `}`,
+    `if(${H('rxIpPart')}==3)`, `{`, `rxF3.val=${H('rxIpNum')}`, `}`,
+    `if(${H('rxIpPart')}==4)`, `{`, `rxF4.val=${H('rxIpNum')}`, `}`,
+    `if(${H('rxIpPart')}==5)`, `{`, `rxF5.val=${H('rxIpNum')}`, `}`,
+    // W51..W54 (81..84): PT1000 CH0..3 -> valid,temp_x10,r_x10,fault_dec
+    `${H('rxWork')}=0`,
+    `if(${H('rxFc')}>=81&&${H('rxFc')}<=84)`, `{`,
+    `if(${H('rxIpPart')}==3)`, `{`, `${H('rxWork')}=1`, `}`,
+    `}`,
+    `if(${H('rxWork')}==1)`, `{`,
+    `tmpPay.txt=""`,
+    `if(rxF0.val==1)`, `{`,
+    ...appendTenthsToTmpPay('rxF1.val'),
+    `tmpPay.txt+=" C | "`,
+    ...appendTenthsToTmpPay('rxF2.val'),
+    `tmpPay.txt+=" R | OK"`,
+    `}else`, `{`,
+    `tmpPay.txt="--.- C | "`,
+    ...appendTenthsToTmpPay('rxF2.val'),
+    `tmpPay.txt+=" R | F"`,
+    ...appendHexByteTo('tmpPay.txt', 'rxF3.val'),
+    `}`,
+    `if(${H('rxFc')}==81)`, `{`, `${HT('svcPt0')}=tmpPay.txt`, `}`,
+    `if(${H('rxFc')}==82)`, `{`, `${HT('svcPt1')}=tmpPay.txt`, `}`,
+    `if(${H('rxFc')}==83)`, `{`, `${HT('svcPt2')}=tmpPay.txt`, `}`,
+    `if(${H('rxFc')}==84)`, `{`, `${HT('svcPt3')}=tmpPay.txt`, `}`,
+    `}`,
+    // W55 (85): SPI/DRDY -> spi_ok,lb55,lbaa,drdy_to,conv_ms
+    `if(${H('rxFc')}==85&&${H('rxIpPart')}==4)`, `{`,
+    `tmpPay.txt="SPI:ER("`,
+    `if(rxF0.val==1)`, `{`, `tmpPay.txt="SPI:OK("`, `}`,
+    ...appendHexByteTo('tmpPay.txt', 'rxF1.val'),
+    `tmpPay.txt+="/"`,
+    ...appendHexByteTo('tmpPay.txt', 'rxF2.val'),
+    `if(rxF3.val==1)`, `{`, `tmpPay.txt+=") DRDY:TO "`, `}else`, `{`, `tmpPay.txt+=") DRDY:OK "`, `}`,
+    `cov rxF4.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`, `tmpPay.txt+="ms"`,
+    `${HT('svcSpi')}=tmpPay.txt`,
+    `}`,
+    // W56 (86): DS18B20 -> state,temp_x10,res_bits,idle
+    `if(${H('rxFc')}==86&&${H('rxIpPart')}==3)`, `{`,
+    `tmpPay.txt="No sensor (Idle:"`,
+    `cov rxF3.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`, `tmpPay.txt+=")"`,
+    `if(rxF0.val==1)`, `{`,
+    `tmpPay.txt="Pres:1 | SP:ERR | Idle:"`,
+    `cov rxF3.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`,
+    `}`,
+    `if(rxF0.val==2)`, `{`,
+    `tmpPay.txt=""`,
+    ...appendTenthsToTmpPay('rxF1.val'),
+    `tmpPay.txt+=" C | "`,
+    `cov rxF2.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`, `tmpPay.txt+="bit | CRC:OK"`,
+    `}`,
+    `${HT('svcDs18')}=tmpPay.txt`,
+    `}`,
+    // W57 (87): Water floats -> lvl,w1,w2,w3
+    `if(${H('rxFc')}==87&&${H('rxIpPart')}==3)`, `{`,
+    `tmpPay.txt="Lv "`,
+    `cov rxF0.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`,
+    `tmpPay.txt+=" [P2.7:"`, `cov rxF1.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`,
+    `tmpPay.txt+=" P2.8:"`, `cov rxF2.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`,
+    `tmpPay.txt+=" P2.9:"`, `cov rxF3.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`, `tmpPay.txt+="]"`,
+    `${HT('svcWl')}=tmpPay.txt`,
+    `}`,
+    // W58 (88): P1.30 ADC -> raw,mv
+    `if(${H('rxFc')}==88&&${H('rxIpPart')}==1)`, `{`,
+    `tmpPay.txt="ADC:"`,
+    `cov rxF0.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`,
+    `tmpPay.txt+=" ("`, `cov rxF1.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`, `tmpPay.txt+="mV / "`,
+    `nTmp.val=rxF1.val/1000`, `cov nTmp.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`, `tmpPay.txt+="."`,
+    `nTmp.val=rxF1.val%1000`, `nTmp.val=nTmp.val/10`,
+    `if(nTmp.val<10)`, `{`, `tmpPay.txt+="0"`, `}`,
+    `cov nTmp.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`, `tmpPay.txt+="V)"`,
+    `${HT('svcP130')}=tmpPay.txt`,
+    `}`,
+    // W59 (89): EEPROM -> det,addr,sda,scl,rw,i2stat
+    `if(${H('rxFc')}==89&&${H('rxIpPart')}==5)`, `{`,
+    `tmpPay.txt=""`,
+    `if(rxF0.val==1)`, `{`,
+    `tmpPay.txt="0x"`, ...appendHexByteTo('tmpPay.txt', 'rxF1.val'), `tmpPay.txt+=" ACK | Bus:"`,
+    `cov rxF2.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`, `tmpPay.txt+="/"`,
+    `cov rxF3.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`,
+    `if(rxF4.val==0)`, `{`, `tmpPay.txt+=" | RW:WAIT"`, `}`,
+    `if(rxF4.val==1)`, `{`, `tmpPay.txt+=" | RW:PASS"`, `}`,
+    `if(rxF4.val==2)`, `{`, `tmpPay.txt+=" | RW:FAIL"`, `}`,
+    `}else`, `{`,
+    `tmpPay.txt="NO ACK | Bus:"`,
+    `cov rxF2.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`, `tmpPay.txt+="/"`,
+    `cov rxF3.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`, `tmpPay.txt+=" | St:"`,
+    ...appendHexByteTo('tmpPay.txt', 'rxF5.val'),
+    `}`,
+    `${HT('svcEep')}=tmpPay.txt`,
+    `}`,
+    // W5A (90): P2.5 IRQ -> armed,pull,pin,exp,fault,irq_cnt
+    `if(${H('rxFc')}==90&&${H('rxIpPart')}==5)`, `{`,
+    `tmpPay.txt="DIS "`,
+    `if(rxF0.val==1)`, `{`, `tmpPay.txt="ARM "`, `}`,
+    `if(rxF1.val==0)`, `{`, `tmpPay.txt+="Up L:"`, `}`,
+    `if(rxF1.val==1)`, `{`, `tmpPay.txt+="No L:"`, `}`,
+    `if(rxF1.val==2)`, `{`, `tmpPay.txt+="Dn L:"`, `}`,
+    `cov rxF2.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`, `tmpPay.txt+="/"`,
+    `cov rxF3.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`, `tmpPay.txt+=" IRQ:"`,
+    `cov rxF5.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`,
+    `if(rxF4.val==1)`, `{`, `tmpPay.txt+=" FLT"`, `}else`, `{`, `tmpPay.txt+=" OK"`, `}`,
+    `${HT('svcP25')}=tmpPay.txt`,
+    `}`,
+    // W5B (91) & W5C (92): UART1 / UART2 -> tx,rx,err,init_ok
+    `if(${H('rxFc')}==91||${H('rxFc')}==92)`, `{`,
+    `if(${H('rxIpPart')}==3)`, `{`,
+    `tmpPay.txt="TX:"`,
+    `cov rxF0.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`, `tmpPay.txt+=" RX:"`,
+    `cov rxF1.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`, `tmpPay.txt+=" ERR:"`,
+    `cov rxF2.val,tmpTime.txt,0`, `tmpPay.txt+=tmpTime.txt`,
+    `if(rxF3.val==1)`, `{`, `tmpPay.txt+=" OK"`, `}else`, `{`, `tmpPay.txt+=" DN"`, `}`,
+    `if(${H('rxFc')}==91)`, `{`, `${HT('svcU1')}=tmpPay.txt`, `}else`, `{`, `${HT('svcU2')}=tmpPay.txt`, `}`,
     `}`,
     `}`,
     `}`,
-    `}`,
-    // W51..W5C (81..92): Service sensor & bus telemetry strings
-    ...[[81, 'svcPt0'], [82, 'svcPt1'], [83, 'svcPt2'], [84, 'svcPt3'],
-        [85, 'svcSpi'], [86, 'svcDs18'], [87, 'svcWl'], [88, 'svcP130'],
-        [89, 'svcEep'], [90, 'svcP25'], [91, 'svcU1'], [92, 'svcU2']].flatMap(([fc, target]) => [
-      `if(${H('rxFc')}==${fc})`, `{`,
-      `${HT(target)}=""`,
-      `if(${H('rxLen')}>0)`, `{`, `substr ${HT('rxPay')},${HT(target)},0,${H('rxLen')}`, `}`,
-      `}`
-    ]),
-    // W5D (93): Heater Dual timing [PPPPP][TTTTT] (len == 10, T in 20..60000 ms, Ton <= T)
-    `if(${H('rxFc')}==93&&${H('rxLen')}==10)`, `{`,
-    `nTmp.val=1`, `${H('rxI')}=0`,
-    `while(${H('rxI')}<10&&nTmp.val==1)`, `{`,
-    `${H('rxPos')}=${H('rxI')}+6`,
-    `if(u[${H('rxPos')}]<48||u[${H('rxPos')}]>57)`, `{`, `nTmp.val=0`, `}`,
-    `${H('rxI')}++`,
-    `}`,
-    `if(nTmp.val==1)`, `{`,
-    `nMin.val=0`, `${H('rxI')}=0`,
-    `while(${H('rxI')}<5)`, `{`,
-    `${H('rxPos')}=${H('rxI')}+6`,
-    `nMin.val=nMin.val*10`,
-    `nSec.val=u[${H('rxPos')}]-48`,
-    `nMin.val+=nSec.val`,
-    `${H('rxI')}++`,
-    `}`,
-    `if(nMin.val<20)`, `{`, `nMin.val=20`, `}`,
-    `if(nMin.val>60000)`, `{`, `nMin.val=60000`, `}`,
-    `${H('svcHPer')}=nMin.val`,
-    `nMin.val=0`, `${H('rxI')}=0`,
-    `while(${H('rxI')}<5)`, `{`,
-    `${H('rxPos')}=${H('rxI')}+11`,
-    `nMin.val=nMin.val*10`,
-    `nSec.val=u[${H('rxPos')}]-48`,
-    `nMin.val+=nSec.val`,
-    `${H('rxI')}++`,
-    `}`,
-    `if(nMin.val>${H('svcHPer')})`, `{`, `nMin.val=${H('svcHPer')}`, `}`,
-    `${H('svcHTon')}=nMin.val`,
-    `}`,
+    // rxKind == 8: W5D Heater Dual timing (T in 20..60000 ms, Ton <= T)
+    `if(${H('rxKind')}==8)`, `{`,
+    `if(rxF0.val<20)`, `{`, `rxF0.val=20`, `}`,
+    `if(rxF0.val>60000)`, `{`, `rxF0.val=60000`, `}`,
+    `if(rxF1.val>rxF0.val)`, `{`, `rxF1.val=rxF0.val`, `}`,
+    `${H('svcHPer')}=rxF0.val`,
+    `${H('svcHTon')}=rxF1.val`,
     `}`
   ];
 
   return [
-    `${H('rxCount')}=0`, `${H('rxLoops')}=0`, `${H('rxPending')}=0`,
-    `while(usize>0&&${H('rxCount')}<8&&${H('rxLoops')}<64)`, `{`,
+    `${H('rxCount')}=0`, `${H('rxLoops')}=0`, `${H('rxPending')}=0`, `${H('rxMore')}=1`,
+    `while(usize>0&&${H('rxMore')}==1)`, `{`,
     `${H('rxLoops')}++`,
-    `if(u[0]==58)`, `{`,
-    `if(usize>=6)`, `{`,
-    `if(u[1]==87)`, `{`,
     `${H('rxOk')}=1`,
+    `if(u[0]!=58)`, `{`, `${H('rxOk')}=0`, `}`,
+    `if(${H('rxOk')}==1&&usize<6)`, `{`, `${H('rxOk')}=2`, `}`,
+    `if(${H('rxOk')}==1&&u[1]!=87)`, `{`, `${H('rxOk')}=0`, `}`,
+    `if(${H('rxOk')}==1)`, `{`,
     ...byteAt('2', '3', 'rxFc'),
     ...byteAt('4', '5', 'rxLen'),
     `if(${H('rxLen')}>32)`, `{`, `${H('rxOk')}=0`, `}`,
+    `}`,
     `if(${H('rxOk')}==1)`, `{`,
     `${H('rxSize')}=${H('rxLen')}+10`,
-    `if(usize>=${H('rxSize')})`, `{`,
-    `${H('rxPos')}=${H('rxLen')}+8`,
-    `if(u[${H('rxPos')}]!=13)`, `{`, `${H('rxOk')}=0`, `}`,
-    `${H('rxPos')}++`,
-    `if(u[${H('rxPos')}]!=10)`, `{`, `${H('rxOk')}=0`, `}`,
+    `if(usize<${H('rxSize')})`, `{`, `${H('rxOk')}=2`, `}`,
+    `}`,
+    `if(${H('rxOk')}==0)`, `{`, `udelete 1`, `${H('rxWait')}=0`, `}`,
+    `if(${H('rxOk')}==2)`, `{`, `${H('rxPending')}=1`, `${H('rxMore')}=0`, `}`,
     `if(${H('rxOk')}==1)`, `{`,
-    `${H('rxSum')}=87+${H('rxFc')}`,
-    `${H('rxSum')}+=${H('rxLen')}`,
+    ...initStreamState,
+    `udelete 6`,
     `${H('rxI')}=0`,
     `while(${H('rxI')}<${H('rxLen')})`, `{`,
-    `${H('rxPos')}=${H('rxI')}+6`,
-    `${H('rxCh')}=u[${H('rxPos')}]`,
-    `if(${H('rxCh')}<32||${H('rxCh')}>126)`, `{`, `${H('rxOk')}=0`, `}`,
+    `${H('rxCh')}=u[0]`,
+    `if(${H('rxCh')}<32||${H('rxCh')}>126)`, `{`, `${H('rxStart')}=0`, `}`,
     `${H('rxSum')}+=${H('rxCh')}`,
+    `if(${H('rxStart')}==1)`, `{`, ...feedStreamByte, `}`,
+    `udelete 1`,
     `${H('rxI')}++`,
     `}`,
-    `${H('rxPos')}=${H('rxLen')}+6`,
-    ...nibble(`u[${H('rxPos')}]`, 'rxHi'),
-    `${H('rxPos')}++`,
-    ...nibble(`u[${H('rxPos')}]`, 'rxLo'),
-    `${H('rxHi')}=${H('rxHi')}*16`,
-    `${H('rxHi')}+=${H('rxLo')}`,
+    `if(u[2]==13&&u[3]==10)`, `{`,
+    ...byteAt('0', '1', 'rxHi'),
+    `udelete 4`,
     `${H('rxSum')}+=${H('rxHi')}`,
     `${H('rxSum')}=${H('rxSum')}%256`,
     `if(${H('rxSum')}!=0)`, `{`, `${H('rxOk')}=0`, `}`,
-    `if(${H('rxOk')}==1)`, `{`, ...dispatch, `}`,
-    `udelete ${H('rxSize')}`,
+    `${H('rxWait')}=0`,
+    `}else`, `{`,
+    `${H('rxOk')}=0`,
+    `}`,
+    `if(${H('rxOk')}==1)`, `{`,
+    `if(${H('rxStart')}==1)`, `{`, ...commitParsed, `}`,
     `${H('rxCount')}++`,
     `${H('rxWait')}=0`,
-    `}else`, `{`, `udelete 1`, `${H('rxWait')}=0`, `}`,
-    `}else`, `{`, `${H('rxPending')}=1`, `${H('rxLoops')}=64`, `}`,
-    `}else`, `{`, `udelete 1`, `${H('rxWait')}=0`, `}`,
-    `}else`, `{`, `udelete 1`, `${H('rxWait')}=0`, `}`,
-    `}else`, `{`, `${H('rxPending')}=1`, `${H('rxLoops')}=64`, `}`,
-    `}else`, `{`, `udelete 1`, `${H('rxWait')}=0`, `}`,
+    `}`,
+    `}`,
+    `if(${H('rxCount')}>=8)`, `{`, `${H('rxMore')}=0`, `}`,
+    `if(${H('rxLoops')}>=64)`, `{`, `${H('rxMore')}=0`, `}`,
     `}`,
     `if(${H('rxPending')}==1)`, `{`,
     `if(usize==${H('rxLast')})`, `{`, `${H('rxWait')}++`, `}else`, `{`, `${H('rxWait')}=0`, `}`,
@@ -867,7 +1029,8 @@ function sharedChromeComponents(picId, includeLogsBtn = true) {
     apply(text('fNet', 430, 444, 162, 22, 'Cloud: Waiting', picId, FONT_18), { xcen: 2, pco: COL_WHITE, vscope: 0 }),
     apply(text('clk', 600, 442, 188, 26, '23/11/2026 16:55', picId, FONT_18), { xcen: 2, pco: COL_WHITE, vscope: 0 }),
     number('vLed', 0), number('nTmp', 0), number('nMin', 0), number('nSec', 0),
-    strVar('tmpTime', '', 32)
+    number('rxF0', 0), number('rxF1', 0), number('rxF2', 0), number('rxF3', 0), number('rxF4', 0), number('rxF5', 0),
+    strVar('tmpTime', '', 32), strVar('tmpPay', '', 64), strVar('tmpCh', ' ', 4)
   ];
 }
 
@@ -1227,10 +1390,10 @@ const homeComps = [
   number('edHour', 0, true), number('edMinute', 0, true), number('edSecond', 0, true),
   number('edKind', 0, true), number('edSel', 0, true), number('edKey', 0, true), number('edFresh', 1, true),
   // UART parser globals
-  strVar('rxPay', '', 64, true), strVar('rxNumStr', '', 16, true),
+  strVar('rxNumStr', '', 16, true),
   ...['rxCount', 'rxLoops', 'rxPending', 'rxLast', 'rxWait', 'rxOk', 'rxFc', 'rxLen', 'rxSize',
-      'rxPos', 'rxI', 'rxCh', 'rxHi', 'rxLo', 'rxSum', 'rxKind', 'rxNum', 'rxNeg', 'rxStart',
-      'rxDig', 'rxWork', 'rxPart', 'rxEnd', 'rxMore', 'rxIpNum', 'rxIpDig', 'rxIpPart'].map(n => number(n, 0, true)),
+      'rxI', 'rxCh', 'rxHi', 'rxLo', 'rxSum', 'rxKind', 'rxNum', 'rxNeg', 'rxStart',
+      'rxDig', 'rxWork', 'rxPart', 'rxMore', 'rxIpNum', 'rxIpDig', 'rxIpPart'].map(n => number(n, 0, true)),
   // Home hotspots (tactile sunken press effects)
   pressHotspot(4, 'upA', 22, 84, 52, 52, [
     `if(${H('gZoneA')}<5940)`, `{`, `${H('gZoneA')}+=60`, `}`,
@@ -1298,7 +1461,7 @@ const menuComps = [
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderHeaderLines())]),
   timer('tmUart', 50, buildUartParserLines(renderHeaderLines()))
 ];
-event(menuComps[0], 'codesloadend', [...clockLines, ...renderHeaderLines()]);
+event(menuComps[0], 'codesloadend', ['recmod=1', ...clockLines, ...renderHeaderLines()]);
 
 // ==================== PAGE 2: NETWORK (pic = 6) ====================
 const netComps = [
@@ -1320,7 +1483,7 @@ const netComps = [
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderNetworkLines())]),
   timer('tmUart', 50, buildUartParserLines(renderNetworkLines()))
 ];
-event(netComps[0], 'codesloadend', [...clockLines, ...renderNetworkLines()]);
+event(netComps[0], 'codesloadend', ['recmod=1', ...clockLines, ...renderNetworkLines()]);
 
 // ==================== PAGE 3: DATE & TIME (pic = 7) ====================
 const dtComps = [
@@ -1338,7 +1501,7 @@ const dtComps = [
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderDatetimeLines())]),
   timer('tmUart', 50, buildUartParserLines(renderDatetimeLines()))
 ];
-event(dtComps[0], 'codesloadend', [...clockLines, ...renderDatetimeLines()]);
+event(dtComps[0], 'codesloadend', ['recmod=1', ...clockLines, ...renderDatetimeLines()]);
 
 // ==================== PAGE 4: CAL OPERATING (pic = 8) ====================
 const operCoords = [
@@ -1360,7 +1523,7 @@ const calOperComps = [
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderCalOperLines())]),
   timer('tmUart', 50, buildUartParserLines(renderCalOperLines()))
 ];
-event(calOperComps[0], 'codesloadend', [...clockLines, ...renderCalOperLines()]);
+event(calOperComps[0], 'codesloadend', ['recmod=1', ...clockLines, ...renderCalOperLines()]);
 
 // ==================== PAGE 5: CAL SENSORS 1-4 (pic = 9) ====================
 const calSensComps = [
@@ -1380,7 +1543,7 @@ const calSensComps = [
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderCalSensLines())]),
   timer('tmUart', 50, buildUartParserLines(renderCalSensLines()))
 ];
-event(calSensComps[0], 'codesloadend', [...clockLines, ...renderCalSensLines()]);
+event(calSensComps[0], 'codesloadend', ['recmod=1', ...clockLines, ...renderCalSensLines()]);
 
 // ==================== PAGE 6: CAL PID (pic = 10) ====================
 const calPidComps = [
@@ -1399,7 +1562,7 @@ const calPidComps = [
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderCalPidLines())]),
   timer('tmUart', 50, buildUartParserLines(renderCalPidLines()))
 ];
-event(calPidComps[0], 'codesloadend', [...clockLines, ...renderCalPidLines()]);
+event(calPidComps[0], 'codesloadend', ['recmod=1', ...clockLines, ...renderCalPidLines()]);
 
 // ==================== PAGE 7: BARCODES (pic = 11) ====================
 const barcodeComps = [
@@ -1422,7 +1585,7 @@ const barcodeComps = [
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderBarcodeLines())]),
   timer('tmUart', 50, buildUartParserLines(renderBarcodeLines()))
 ];
-event(barcodeComps[0], 'codesloadend', [...clockLines, ...renderBarcodeLines()]);
+event(barcodeComps[0], 'codesloadend', ['recmod=1', ...clockLines, ...renderBarcodeLines()]);
 
 // ==================== PAGE 8: CAL EDIT KEYPAD (pic = 12) ====================
 const resetFreshBlock = [
@@ -1504,7 +1667,7 @@ const calEditComps = [
   timer('tmUart', 50, buildUartParserLines(renderCalEditMetaLines()))
 ];
 event(calEditComps[0], 'codesloadend', [
-  ...clockLines, ...renderCalEditEntryLines(), ...renderCalEditMetaLines()
+  'recmod=1', ...clockLines, ...renderCalEditEntryLines(), ...renderCalEditMetaLines()
 ]);
 
 // ==================== PAGES 9 & 10: RTC TIME / DATE (pic = 13, 14) ====================
@@ -1554,7 +1717,7 @@ function buildRtcEditorComps(name, picId, kind) {
     timer('tmUart', 50, buildUartParserLines(renderHeaderLines()))
   ];
   event(comps[0], 'codesloadend', [
-    ...clockLines, ...renderHeaderLines(), ...renderRtcValuesLines(kind)
+    'recmod=1', ...clockLines, ...renderHeaderLines(), ...renderRtcValuesLines(kind)
   ]);
   return comps;
 }
@@ -1616,7 +1779,7 @@ const rtcKeyComps = [
   timer('tmUart', 50, buildUartParserLines(renderHeaderLines()))
 ];
 event(rtcKeyComps[0], 'codesloadend', [
-  ...clockLines, ...renderHeaderLines(), `cov ${H('edKey')},keyVal.txt,0`
+  'recmod=1', ...clockLines, ...renderHeaderLines(), `cov ${H('edKey')},keyVal.txt,0`
 ]);
 
 // ==================== PAGE 12: INFORMATION (pic = 16, opened via Home 'i') ====================
@@ -1643,7 +1806,7 @@ const infoComps = [
   timer('tmUart', 50, buildUartParserLines(renderInfoDisplaysLines()))
 ];
 event(infoComps[0], 'codesloadend', [
-  ...clockLines, ...renderInfoDisplaysLines()
+  'recmod=1', ...clockLines, ...renderInfoDisplaysLines()
 ]);
 
 // ==================== PAGE 13: HISTORY / DATA LOGS (pic = 17, via Header Data logs) ====================
@@ -1687,7 +1850,7 @@ const histComps = [
   timer('tmUart', 50, buildUartParserLines(renderHistoryLines()))
 ];
 event(histComps[0], 'codesloadend', [
-  ...clockLines, ...renderHistoryLines()
+  'recmod=1', ...clockLines, ...renderHistoryLines()
 ]);
 
 // ==================== PAGES 14..16: SERVICE MODE (pic = 18..20) ====================
@@ -1746,20 +1909,22 @@ function buildDualHeaterTxLines() {
   ];
 }
 
-function renderSvcOutLines() {
+function renderSvcToggleBtnLines([name, , , , , label, gVar, , onCol]) {
   return [
-    ...renderHeaderLines(),
-    ...svcOutToggles.flatMap(([name, , , , , label, gVar, , onCol]) => [
-      `if(${H(gVar)}==1)`, `{`,
-      `${name}.txt="${label}: ON"`,
-      `${name}.bco=${onCol}`,
-      `${name}.pco=${COL_WHITE}`,
-      `}else`, `{`,
-      `${name}.txt="${label}: OFF"`,
-      `${name}.bco=${COL_WELL_OFF}`,
-      `${name}.pco=${COL_DARK}`,
-      `}`
-    ]),
+    `if(${H(gVar)}==1)`, `{`,
+    `${name}.txt="${label}: ON"`,
+    `${name}.bco=${onCol}`,
+    `${name}.pco=${COL_WHITE}`,
+    `}else`, `{`,
+    `${name}.txt="${label}: OFF"`,
+    `${name}.bco=${COL_WELL_OFF}`,
+    `${name}.pco=${COL_DARK}`,
+    `}`
+  ];
+}
+
+function renderSvcHeaterLines() {
+  return [
     `cov ${H('svcHPer')},tmpTime.txt,0`,
     `perVal.txt=tmpTime.txt`,
     `perVal.txt+="ms"`,
@@ -1788,7 +1953,16 @@ function renderSvcOutLines() {
   ];
 }
 
-function buildSvcToggleBtn([name, x, y, w, h, label, gVar, cmdId]) {
+function renderSvcOutLines() {
+  return [
+    ...renderHeaderLines(),
+    ...svcOutToggles.flatMap(renderSvcToggleBtnLines),
+    ...renderSvcHeaterLines()
+  ];
+}
+
+function buildSvcToggleBtn(row) {
+  const [name, x, y, w, h, label, gVar, cmdId] = row;
   const c = apply(text(name, x, y, w, h, `${label}: OFF`, 18, FONT_18), {
     sta: 1, style: 1, borderw: 1, borderc: COL_PRESS_RING,
     bco: COL_WELL_OFF, pco: COL_DARK, txt_maxl: 24, vscope: 0
@@ -1808,7 +1982,7 @@ function buildSvcToggleBtn([name, x, y, w, h, label, gVar, cmdId]) {
     `${H(gVar)}=0`,
     ...txFixed(0x61, `${cmdId}0`),
     `}`,
-    ...renderSvcOutLines()
+    ...renderSvcToggleBtnLines(row)
   ]);
   return c;
 }
@@ -1834,48 +2008,48 @@ const svcOutComps = [
   pressHotspot(18, 'allOn',  38,  350, 160, 46, [
     ...['svcP1', 'svcP2', 'svcP3', 'svcP4', 'svcP5'].map(g => `${H(g)}=1`),
     ...txFixed(0x61, '61'),
-    ...renderSvcOutLines()
+    ...svcOutToggles.slice(0, 5).flatMap(renderSvcToggleBtnLines)
   ]),
   pressHotspot(18, 'allOff', 214, 350, 160, 46, [
     ...['svcP1', 'svcP2', 'svcP3', 'svcP4', 'svcP5'].map(g => `${H(g)}=0`),
     ...txFixed(0x61, '60'),
-    ...renderSvcOutLines()
+    ...svcOutToggles.slice(0, 5).flatMap(renderSvcToggleBtnLines)
   ]),
   ...heaterPresets.map(([name, hx, hw, pay, hMode, hDuty]) =>
     pressHotspot(18, name, hx, 204, hw, 36, [
       `${H('svcHMode')}=${hMode}`,
       `${H('svcHDuty')}=${hDuty}`,
       ...txFixed(0x62, pay),
-      ...renderSvcOutLines()
+      ...renderSvcHeaterLines()
     ])
   ),
   pressHotspot(18, 'hDual', 708, 204, 55, 36, [
     `if(${H('svcHDuty')}==0)`, `{`, `${H('svcHDuty')}=50`, `}`,
     `${H('svcHMode')}=2`,
     ...buildDualHeaterTxLines(),
-    ...renderSvcOutLines()
+    ...renderSvcHeaterLines()
   ]),
   pressHotspot(18, 'perDn', 418, 260, 32, 34, [
     `if(${H('svcHPer')}>=200)`, `{`, `${H('svcHPer')}-=100`, `}else`, `{`, `${H('svcHPer')}=100`, `}`,
     `if(${H('svcHTon')}>${H('svcHPer')})`, `{`, `${H('svcHTon')}=${H('svcHPer')}`, `}`,
     `if(${H('svcHMode')}==2)`, `{`, ...buildDualHeaterTxLines(), `}`,
-    ...renderSvcOutLines()
+    ...renderSvcHeaterLines()
   ]),
   pressHotspot(18, 'perUp', 554, 260, 32, 34, [
     `if(${H('svcHPer')}<=59900)`, `{`, `${H('svcHPer')}+=100`, `}else`, `{`, `${H('svcHPer')}=60000`, `}`,
     `if(${H('svcHMode')}==2)`, `{`, ...buildDualHeaterTxLines(), `}`,
-    ...renderSvcOutLines()
+    ...renderSvcHeaterLines()
   ]),
   pressHotspot(18, 'tonDn', 596, 260, 32, 34, [
     `if(${H('svcHTon')}>=100)`, `{`, `${H('svcHTon')}-=100`, `}else`, `{`, `${H('svcHTon')}=0`, `}`,
     `if(${H('svcHMode')}==2)`, `{`, ...buildDualHeaterTxLines(), `}`,
-    ...renderSvcOutLines()
+    ...renderSvcHeaterLines()
   ]),
   pressHotspot(18, 'tonUp', 732, 260, 32, 34, [
     `${H('svcHTon')}+=100`,
     `if(${H('svcHTon')}>${H('svcHPer')})`, `{`, `${H('svcHTon')}=${H('svcHPer')}`, `}`,
     `if(${H('svcHMode')}==2)`, `{`, ...buildDualHeaterTxLines(), `}`,
-    ...renderSvcOutLines()
+    ...renderSvcHeaterLines()
   ]),
   pressHotspot(18, 'tabSens', 214, 106, 184, 32, ['page 15']),
   pressHotspot(18, 'tabBus',  406, 106, 184, 32, ['page 16']),
@@ -1887,7 +2061,7 @@ const svcOutComps = [
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderSvcOutLines())]),
   timer('tmUart', 50, buildUartParserLines(renderSvcOutLines()))
 ];
-event(svcOutComps[0], 'codesloadend', [...clockLines, ...renderSvcOutLines()]);
+event(svcOutComps[0], 'codesloadend', ['recmod=1', ...clockLines, ...renderSvcOutLines()]);
 
 function renderSvcSensLines() {
   return [
@@ -1924,7 +2098,7 @@ const svcSensComps = [
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderSvcSensLines())]),
   timer('tmUart', 50, buildUartParserLines(renderSvcSensLines()))
 ];
-event(svcSensComps[0], 'codesloadend', [...clockLines, ...renderSvcSensLines()]);
+event(svcSensComps[0], 'codesloadend', ['recmod=1', ...clockLines, ...renderSvcSensLines()]);
 
 function renderSvcBusLines() {
   return [
@@ -1961,7 +2135,7 @@ const svcBusComps = [
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderSvcBusLines())]),
   timer('tmUart', 50, buildUartParserLines(renderSvcBusLines()))
 ];
-event(svcBusComps[0], 'codesloadend', [...clockLines, ...renderSvcBusLines()]);
+event(svcBusComps[0], 'codesloadend', ['recmod=1', ...clockLines, ...renderSvcBusLines()]);
 
 // ==================== SERIALIZE & SEAL (17 PAGES + 35 ICON SPRITES) ====================
 const pageDefs = [

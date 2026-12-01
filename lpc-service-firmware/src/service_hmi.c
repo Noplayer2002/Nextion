@@ -13,7 +13,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define SERVICE_TX_INTERVAL_MS 60U
+#define SERVICE_TX_INTERVAL_MS 50U
 
 static uint8_t  s_heater_mode = 0U; /* 0=OFF, 1=Direct PWM, 2=Dual-Stage Window */
 static uint8_t  s_heater_duty = 0U;
@@ -35,22 +35,8 @@ static bool parse_u32_fixed(const char *p, uint8_t n, uint32_t *out) {
     return true;
 }
 
-static void fmt_fixed1(char *out, size_t sz, float v) {
-    int32_t t = (int32_t)(v >= 0.0f ? (v * 10.0f + 0.5f) : (v * 10.0f - 0.5f));
-    int32_t w = t / 10;
-    int32_t f = t % 10;
-    if (f < 0) f = -f;
-    if (t < 0 && w == 0) snprintf(out, sz, "-0.%ld", (long)f);
-    else snprintf(out, sz, "%ld.%ld", (long)w, (long)f);
-}
-
-static void fmt_fixed2(char *out, size_t sz, float v) {
-    int32_t s = (int32_t)(v >= 0.0f ? (v * 100.0f + 0.5f) : (v * 100.0f - 0.5f));
-    int32_t w = s / 100;
-    int32_t f = s % 100;
-    if (f < 0) f = -f;
-    if (s < 0 && w == 0) snprintf(out, sz, "-0.%02ld", (long)f);
-    else snprintf(out, sz, "%ld.%02ld", (long)w, (long)f);
+static int32_t scale_x10(float v) {
+    return (int32_t)(v >= 0.0f ? (v * 10.0f + 0.5f) : (v * 10.0f - 0.5f));
 }
 
 static void send_u1_str(uint8_t fc, const char *text) {
@@ -136,14 +122,12 @@ static void publish_w5d_heater_dual(void) {
 static void publish_pt_ch(uint8_t ch) {
     if (ch >= MAX31865_SENSOR_COUNT) return;
     const volatile SWD_Max31865Ch_t *c = &g_swd_diag.max31865.ch[ch];
-    char t_buf[16], r_buf[16], out[48];
-    fmt_fixed1(r_buf, sizeof(r_buf), c->r_ohm);
-    if (c->valid) {
-        fmt_fixed1(t_buf, sizeof(t_buf), c->temp_c);
-        snprintf(out, sizeof(out), "%s C | %s R | OK", t_buf, r_buf);
-    } else {
-        snprintf(out, sizeof(out), "--.- C | %s R | F%02X", r_buf, (unsigned int)c->fault_latched);
-    }
+    char out[48];
+    int32_t t10 = c->valid ? scale_x10(c->temp_c) : 0;
+    int32_t r10 = scale_x10(c->r_ohm);
+    if (r10 < 0) r10 = 0;
+    snprintf(out, sizeof(out), "%u,%ld,%ld,%u",
+             c->valid ? 1U : 0U, (long)t10, (long)r10, (unsigned int)c->fault_latched);
     send_u1_str((uint8_t)(0x51U + ch), out);
 }
 
@@ -151,32 +135,28 @@ static void publish_spi(void) {
     char out[48];
     uint8_t ch = g_swd_diag.max31865.active_ch;
     if (ch >= MAX31865_SENSOR_COUNT) ch = 0U;
-    snprintf(out, sizeof(out), "SPI:%s(%02X/%02X) DRDY:%s %ums",
-             g_swd_diag.max31865.spi_ok ? "OK" : "ER",
+    snprintf(out, sizeof(out), "%u,%u,%u,%u,%u",
+             g_swd_diag.max31865.spi_ok ? 1U : 0U,
              (unsigned int)g_swd_diag.max31865.spi_loopback_55,
              (unsigned int)g_swd_diag.max31865.spi_loopback_aa,
-             g_swd_diag.max31865.drdy_timeout ? "TO" : "OK",
+             g_swd_diag.max31865.drdy_timeout ? 1U : 0U,
              (unsigned int)g_swd_diag.max31865.ch[ch].conv_ms);
     send_u1_str(0x55U, out);
 }
 
 static void publish_ds18(void) {
     const volatile SWD_Ds18b20Diag_t *d = &g_swd_diag.ds18b20;
-    char t_buf[16], out[48];
-    if (d->scratchpad_ok) {
-        fmt_fixed1(t_buf, sizeof(t_buf), d->temp_c);
-        snprintf(out, sizeof(out), "%s C | %ubit | CRC:OK", t_buf, (unsigned int)d->resolution_bits);
-    } else if (d->presence_ok) {
-        snprintf(out, sizeof(out), "Pres:1 | SP:ERR | Idle:%u", (unsigned int)d->pin_idle_level);
-    } else {
-        snprintf(out, sizeof(out), "No sensor (Idle:%u)", (unsigned int)d->pin_idle_level);
-    }
+    char out[48];
+    unsigned st = d->scratchpad_ok ? 2U : (d->presence_ok ? 1U : 0U);
+    int32_t t10 = d->scratchpad_ok ? scale_x10(d->temp_c) : 0;
+    snprintf(out, sizeof(out), "%u,%ld,%u,%u",
+             st, (long)t10, (unsigned int)d->resolution_bits, (unsigned int)d->pin_idle_level);
     send_u1_str(0x56U, out);
 }
 
 static void publish_water_floats(void) {
     char out[48];
-    snprintf(out, sizeof(out), "Lv %u [P2.7:%u P2.8:%u P2.9:%u]",
+    snprintf(out, sizeof(out), "%u,%u,%u,%u",
              (unsigned int)g_swd_diag.io.water_level,
              (unsigned int)g_swd_diag.io.water_lvl1,
              (unsigned int)g_swd_diag.io.water_lvl2,
@@ -187,43 +167,31 @@ static void publish_water_floats(void) {
 static void publish_p130(void) {
     const volatile SWD_P130Diag_t *p = &g_swd_diag.p130;
     char out[48];
-    char v_buf[16];
-    fmt_fixed2(v_buf, sizeof(v_buf), p->adc_volts);
-    snprintf(out, sizeof(out), "ADC:%u (%lumV / %sV)",
-             (unsigned int)p->adc_raw, (unsigned long)p->adc_mv, v_buf);
+    snprintf(out, sizeof(out), "%u,%lu",
+             (unsigned int)p->adc_raw, (unsigned long)p->adc_mv);
     send_u1_str(0x58U, out);
 }
 
 static void publish_eeprom(void) {
     const volatile SWD_EepromDiag_t *e = &g_swd_diag.eeprom;
     char out[36];
-    if (e->detected) {
-        const char *rw = s_eep_tested
-                             ? ((e->rw_test_ok && e->page_test_ok) ? "RW:PASS" : "RW:FAIL")
-                             : "RW:WAIT";
-        snprintf(out, sizeof(out), "0x%02X ACK | Bus:%u/%u | %s",
-                 (unsigned int)e->dev_addr, (unsigned int)e->sda_idle,
-                 (unsigned int)e->scl_idle, rw);
-    } else {
-        snprintf(out, sizeof(out), "NO ACK | Bus:%u/%u | St:%02lX",
-                 (unsigned int)e->sda_idle, (unsigned int)e->scl_idle,
-                 (unsigned long)(e->last_i2c_stat & 0xFFUL));
-    }
+    unsigned rw = s_eep_tested ? ((e->rw_test_ok && e->page_test_ok) ? 1U : 2U) : 0U;
+    snprintf(out, sizeof(out), "%u,%u,%u,%u,%u,%lu",
+             e->detected ? 1U : 0U, (unsigned int)e->dev_addr,
+             (unsigned int)e->sda_idle, (unsigned int)e->scl_idle,
+             rw, (unsigned long)(e->last_i2c_stat & 0xFFUL));
     send_u1_str(0x59U, out);
 }
 
 static void publish_p25(void) {
     const volatile SWD_P25Diag_t *p = &g_swd_diag.p25;
     char out[36];
-    const char *pull = (p->pull_mode == P25_PULL_UP) ? "Up"
-                       : ((p->pull_mode == P25_PULL_DOWN) ? "Dn" : "No");
-    snprintf(out, sizeof(out), "%s %s L:%u/%u IRQ:%lu %s",
-             p->armed ? "ARM" : "DIS",
-             pull,
-             (unsigned int)p->pin_level,
-             (unsigned int)p->expected_level,
-             (unsigned long)p->irq_count,
-             p->fault_latched ? "FLT" : "OK");
+    unsigned pull = (p->pull_mode == P25_PULL_UP) ? 0U
+                    : ((p->pull_mode == P25_PULL_NONE) ? 1U : 2U);
+    snprintf(out, sizeof(out), "%u,%u,%u,%u,%u,%lu",
+             p->armed ? 1U : 0U, pull,
+             (unsigned int)p->pin_level, (unsigned int)p->expected_level,
+             p->fault_latched ? 1U : 0U, (unsigned long)p->irq_count);
     send_u1_str(0x5AU, out);
 }
 
@@ -231,9 +199,9 @@ static void publish_uart1(void) {
     SWD_Diag_RefreshUart();
     const Protocol_UartPortDiag_t *u1 = Protocol_GetUart1Diag();
     char b1[48];
-    snprintf(b1, sizeof(b1), "TX:%lu RX:%lu ERR:%lu %s",
+    snprintf(b1, sizeof(b1), "%lu,%lu,%lu,%u",
              (unsigned long)u1->tx_frames, (unsigned long)u1->rx_frames_ok,
-             (unsigned long)u1->rx_frames_err, g_swd_diag.uart.uart1.init_ok ? "OK" : "DN");
+             (unsigned long)u1->rx_frames_err, g_swd_diag.uart.uart1.init_ok ? 1U : 0U);
     send_u1_str(0x5BU, b1);
 }
 
@@ -241,9 +209,9 @@ static void publish_uart2(void) {
     SWD_Diag_RefreshUart();
     const Protocol_UartPortDiag_t *u2 = Protocol_GetUart2Diag();
     char b2[48];
-    snprintf(b2, sizeof(b2), "TX:%lu RX:%lu ERR:%lu %s",
+    snprintf(b2, sizeof(b2), "%lu,%lu,%lu,%u",
              (unsigned long)u2->tx_frames, (unsigned long)u2->rx_frames_ok,
-             (unsigned long)u2->rx_frames_err, g_swd_diag.uart.uart2.init_ok ? "OK" : "DN");
+             (unsigned long)u2->rx_frames_err, g_swd_diag.uart.uart2.init_ok ? 1U : 0U);
     send_u1_str(0x5CU, b2);
 }
 
@@ -416,10 +384,26 @@ void Service_Init(void) {
     SWD_Diag_RefreshP25();
     SWD_Diag_RefreshUart();
     sync_machine_from_diag();
+
+    /* Diagnostic boot test: send W12=36.8C (3x, 500ms apart) BEFORE Service Mode loop
+     * so we can verify UART1->Nextion W12 display independently. Service loop (slot 16)
+     * will NOT overwrite W12 afterwards. */
+    UART3_Printf("\n[BOOT] Sending pre-service W12=36.8C (3x) before Service Mode...\n");
+    for (uint8_t i = 0U; i < 3U; i++) {
+        Protocol_SendUart1Write(0x12U, "368", 3U);
+        const Protocol_UartPortDiag_t *u1 = Protocol_GetUart1Diag();
+        UART3_Printf("[BOOT] TX W12 #%u: \"%s\"\n", (unsigned int)(i + 1U),
+                     u1->last_tx_frame[0] ? u1->last_tx_frame : "-");
+        uint32_t t0 = ms_ticks;
+        while ((uint32_t)(ms_ticks - t0) < 500U) {
+            __NOP();
+        }
+    }
+
     s_last_tx_ms  = ms_ticks;
     s_last_log_ms = ms_ticks;
 
-    UART3_Printf("\n[SERVICE MODE] Ready on UART1 (115200 8N1) for Nextion HMI.\n");
+    UART3_Printf("[SERVICE MODE] Ready on UART1 (115200 8N1) for Nextion HMI.\n");
 }
 
 void Service_Process(uint32_t now_ms) {
@@ -429,11 +413,12 @@ void Service_Process(uint32_t now_ms) {
     (void)HWTest_PollAllPassive(now_ms, HWTEST_POLL_PASSIVE_ALL);
     Protocol_ProcessRx();
     sync_machine_from_diag();
+    now_ms = ms_ticks;
 
     if ((uint32_t)(now_ms - s_last_log_ms) >= 3000U) {
         s_last_log_ms = now_ms;
         const Protocol_UartPortDiag_t *u1 = Protocol_GetUart1Diag();
-        UART3_Printf("[SVC LIVE] U1(TX=%lu RX=%lu ERR=%lu) EEP(det=%u) P25(arm=%u irq=%lu) PT0ok=%u DS18ok=%u ADC=%u\n",
+        UART3_Printf("[SVC LIVE] U1(TX=%lu RX=%lu ERR=%lu) EEP(det=%u) P25(arm=%u irq=%lu) PT0ok=%u DS18ok=%u ADC=%u lastTX=\"%s\"\n",
                      (unsigned long)u1->tx_frames, (unsigned long)u1->rx_frames_ok,
                      (unsigned long)u1->rx_frames_err,
                      (unsigned int)g_swd_diag.eeprom.detected,
@@ -441,7 +426,8 @@ void Service_Process(uint32_t now_ms) {
                      (unsigned long)g_swd_diag.p25.irq_count,
                      (unsigned int)g_swd_diag.max31865.ch[0].valid,
                      (unsigned int)g_swd_diag.ds18b20.scratchpad_ok,
-                     (unsigned int)g_swd_diag.p130.adc_raw);
+                     (unsigned int)g_swd_diag.p130.adc_raw,
+                     u1->last_tx_frame[0] ? u1->last_tx_frame : "-");
     }
 
     if ((uint32_t)(now_ms - s_last_tx_ms) < SERVICE_TX_INTERVAL_MS) {
@@ -469,7 +455,8 @@ void Service_Process(uint32_t now_ms) {
             send_u1_temp_x10(0x11U, g_machine.temp_ds18b20, g_machine.ds18b20_ok);
             break;
         case 16:
-            send_u1_temp_x10(0x12U, g_machine.temp_pt100, g_machine.pt100_ok);
+            /* Hold pre-service W12 (36.8C) untouched on Home for UART1 verification */
+            sent = false;
             break;
         case 17:
             if (g_machine.pt100_sensors[2].ok) send_u1_temp_x10(0x14U, g_machine.pt100_sensors[2].temp_c, true);
@@ -500,6 +487,12 @@ void Service_Process(uint32_t now_ms) {
             Protocol_SendUart1Write(0x40U, p4, 4U);
             break;
         }
+        case 22: {
+            unsigned mask = (g_machine.ds18b20_ok ? 1U : 0U) | (g_machine.pt100_ok ? 2U : 0U);
+            char m_str[2] = { (char)('0' + mask), '\0' };
+            Protocol_SendUart1Write(0x33U, m_str, 1U);
+            break;
+        }
         default:
             sent = false;
             break;
@@ -507,5 +500,5 @@ void Service_Process(uint32_t now_ms) {
     if (sent) {
         s_last_tx_ms = now_ms;
     }
-    if (++s_tx_slot >= 22U) s_tx_slot = 0U;
+    if (++s_tx_slot >= 23U) s_tx_slot = 0U;
 }

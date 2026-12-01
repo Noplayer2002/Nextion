@@ -210,6 +210,8 @@ void UART1_Init(uint32_t baudrate) {
 
     // 6. Bật FIFO, reset RX và TX FIFO
     LPC_UART1->FCR = 0x07;
+    LPC_UART1->MCR = 0U;        /* Disable modem auto-CTS/RTS flow control */
+    LPC_UART1->TER = (1U << 7); /* Explicitly enable UART1 TX (TXEN=1) */
     s_hmi_head=s_hmi_tail=0; s_hmi_overflow=false;
     s_hmi_line_idx = 0;
     memset(&s_hmi_rx,0,sizeof(s_hmi_rx));

@@ -389,18 +389,18 @@ assert.equal(vm.context.page, 14, 'Menu Service tile must open svc_out (page 14)
 bindPage(14);
 vm.push([
   proto.encode(0x50, '101001010105001'),
-  proto.encode(0x51, '36.8 C | 1142.9 R | OK'),
-  proto.encode(0x52, '36.9 C | 1143.2 R | OK'),
-  proto.encode(0x53, '36.7 C | 1142.5 R | OK'),
-  proto.encode(0x54, '--.- C | 0.0 R | F00'),
-  proto.encode(0x55, 'SPI:OK(55/AA) DRDY:OK 62ms'),
-  proto.encode(0x56, '42.5 C | 12bit | CRC:OK'),
-  proto.encode(0x57, 'Lv 3 [P2.7:0 P2.8:0 P2.9:0]'),
-  proto.encode(0x58, 'ADC:2048 (1650mV / 1.65V)'),
-  proto.encode(0x59, '0x50 ACK | Bus:1/1 | RW:PASS'),
-  proto.encode(0x5A, 'ARM Up L:1/1 IRQ:0 OK'),
-  proto.encode(0x5B, 'TX:128 RX:14 ERR:0 OK'),
-  proto.encode(0x5C, 'TX:4 RX:0 ERR:0 OK')
+  proto.encode(0x51, '1,368,11429,0'),
+  proto.encode(0x52, '1,369,11432,0'),
+  proto.encode(0x53, '1,367,11425,0'),
+  proto.encode(0x54, '0,0,0,0'),
+  proto.encode(0x55, '1,85,170,0,62'),
+  proto.encode(0x56, '2,425,12,1'),
+  proto.encode(0x57, '3,0,0,0'),
+  proto.encode(0x58, '2048,1650'),
+  proto.encode(0x59, '1,80,1,1,1,24'),
+  proto.encode(0x5A, '1,0,1,1,0,0'),
+  proto.encode(0x5B, '128,14,0,1'),
+  proto.encode(0x5C, '4,0,0,1')
 ].join(''));
 for (let i = 0; i < 4; i++) runTimer(14, 'tmUart');
 assert.equal(vm.context.p1Btn.txt, 'P1: ON');
@@ -489,6 +489,42 @@ assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x65, '2'));
 vm.tx.length = 0;
 clickHotspot(16, 'uPing');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x66, '1'));
+
+// Robustness checks: codesloadend recmod=1, garbage + bad-LRC + split-frame recovery, CSV edge cases, W33 mask
+for (const pgIdx of [0, 14, 15, 16]) {
+  vm.context.recmod = 0;
+  bindPage(pgIdx);
+  assert.equal(vm.context.recmod, 1, `codesloadend on page ${pgIdx} must set recmod=1`);
+}
+
+// Invalid IPv4 must be rejected without overwriting existing valid netLocal
+vm.push(proto.encode(0x1A, '999.168.1.1') + proto.encode(0x1A, '10.0.0.'));
+runTimer(0, 'tmUart');
+assert.equal(vm.home.netLocal.txt, '192.168.1.45', 'Invalid IPv4 must not overwrite netLocal');
+
+// Edge cases for W51..W5A CSV formatting (negative temp, 2-digit mV frac, NO ACK, RW:WAIT/FAIL, DIS Dn FLT)
+bindPage(15);
+const badLrcFrame = ':W510D1,250,10973,000\r\n';
+const splitW59 = proto.encode(0x59, '0,80,1,1,0,32');
+const halfAt = Math.floor(splitW59.length / 2);
+vm.push('NOISE\r\n' + badLrcFrame + splitW59.slice(0, halfAt));
+runTimer(15, 'tmUart');
+vm.push([
+  splitW59.slice(halfAt),
+  proto.encode(0x51, '1,-5,9980,0'),
+  proto.encode(0x56, '2,-125,12,1'),
+  proto.encode(0x58, '1300,1050'),
+  proto.encode(0x5A, '0,2,0,1,1,7'),
+  proto.encode(0x33, '2')
+].join(''));
+runTimer(15, 'tmUart');
+assert.equal(vm.context.pt0.txt, '-0.5 C | 998.0 R | OK', 'Negative sub-zero W51 temp must format as -0.5');
+assert.equal(vm.context.dsVal.txt, '-12.5 C | 12bit | CRC:OK', 'Negative W56 temp must format cleanly');
+assert.equal(vm.context.p130Val.txt, 'ADC:1300 (1050mV / 1.05V)', 'W58 mV fraction < 10 must zero-pad to 1.05V');
+assert.equal(vm.home.svcEep.txt, 'NO ACK | Bus:1/1 | St:20', 'Split W59 NO ACK must reassemble and format hex status');
+assert.equal(vm.home.svcP25.txt, 'DIS Dn L:0/1 IRQ:7 FLT', 'W5A DIS/Dn/FLT edge state must format cleanly');
+assert.equal(vm.home.seenMask.val, 1, 'W33 mask must mark seenMask=1');
+assert.equal(vm.home.rxMask.val, 2, 'W33 mask payload 2 must update rxMask=2');
 
 // Verify all HTML presets pass protocol.decode
 const htmlTxt = fs.readFileSync(path.join(v2Root, 'html/index.html'), 'utf8');

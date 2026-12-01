@@ -75,9 +75,23 @@ for (const page of hmi.pages) {
   for (const c of page.components) {
     for (const ev of c.events) {
       if (!ev.lines.length) continue;
+      let braceDepth = 0;
+      let reportedMaxDepth = false;
       ev.lines.forEach((rawLine, idx) => {
         const line = rawLine.trim();
-        if (!line || line.startsWith('//') || line === '{' || line === '}' || line === '}else') return;
+        if (!line || line.startsWith('//')) return;
+        if (line === '{') {
+          braceDepth++;
+          if (braceDepth > 8 && !reportedMaxDepth) {
+            reportedMaxDepth = true;
+            report('MAX_BRACE_DEPTH', `${page.name}.${c.attributes.objname}`, ev.kind, idx, line, `depth=${braceDepth} > 8`);
+          }
+          return;
+        }
+        if (line === '}' || line === '}else') {
+          braceDepth--;
+          return;
+        }
 
         const noStr = line.replace(/"[^"]*"/g, '');
 
@@ -123,13 +137,26 @@ for (const page of hmi.pages) {
 
         const uMatches = noStr.match(/u\[([^\]]+)\]/g) || [];
         for (const um of uMatches) {
-          const inner = um.slice(2, -1);
-          if (!/^(?:\d+|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?\.val)$/.test(inner)) {
-            report('COMPLEX_U_INDEX', `${page.name}.${c.attributes.objname}`, ev.kind, idx, line);
+          const inner = um.slice(2, -1).trim();
+          if (!/^\d+$/.test(inner)) {
+            report('U_NON_CONST_IDX', `${page.name}.${c.attributes.objname}`, ev.kind, idx, line);
           }
         }
 
-        if (noStr.startsWith('if(')) {
+        const udelMatch = noStr.match(/^udelete\s+(.+)$/);
+        if (udelMatch && !/^\d+$/.test(udelMatch[1].trim())) {
+          report('UDELETE_NON_CONST', `${page.name}.${c.attributes.objname}`, ev.kind, idx, line);
+        }
+
+        const ucopyMatch = noStr.match(/^ucopy\s+([^,]+),([^,]+),([^,]+),([^,]+)$/);
+        if (ucopyMatch) {
+          const [, dst, src, len, off] = ucopyMatch.map(s => s.trim());
+          if ((dst.match(/\./g) || []).length >= 2 || !/^\d+$/.test(src) || !/^\d+$/.test(len) || !/^\d+$/.test(off)) {
+            report('UCOPY_NON_CONST', `${page.name}.${c.attributes.objname}`, ev.kind, idx, line);
+          }
+        }
+
+        if (noStr.startsWith('if(') || noStr.startsWith('while(')) {
           const logicOps = (noStr.match(/&&|\|\|/g) || []).length;
           if (logicOps > 1) {
             report('MULTI_LOGIC_IF', `${page.name}.${c.attributes.objname}`, ev.kind, idx, line);
