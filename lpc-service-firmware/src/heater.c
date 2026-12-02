@@ -4,6 +4,20 @@
 // Biến nội bộ lưu trữ giá trị duty hiện tại của thanh nhiệt (0 - 100%)
 static uint8_t s_heater_duty = 0;
 
+static void heater_pin_to_gpio(bool high) {
+    LPC_GPIO2->FIODIR |= (1U << HEATER_PWM_PIN);
+    if (high) {
+        LPC_GPIO2->FIOSET = (1U << HEATER_PWM_PIN);
+    } else {
+        LPC_GPIO2->FIOCLR = (1U << HEATER_PWM_PIN);
+    }
+    LPC_PINCON->PINSEL4 &= ~(3U << 0); // P2.0 = GPIO (00)
+}
+
+static void heater_pin_to_pwm(void) {
+    LPC_PINCON->PINSEL4 = (LPC_PINCON->PINSEL4 & ~(3U << 0)) | (1U << 0); // P2.0 = PWM1.1 (01)
+}
+
 void Heater_Init(void) {
     // 1. Cấp nguồn khối ngoại vi PWM1 (Bit 6 PCPWM1 trong PCONP)
     LPC_SC->PCONP |= (1 << 6);
@@ -34,8 +48,8 @@ void Heater_Init(void) {
     LPC_PWM1->TCR = (1 << 1);             // Reset TC
     LPC_PWM1->TCR = (1 << 0) | (1 << 3); // Enable Counter & PWM Mode
 
-    // 7. Chuyển P2.0 sang chức năng PWM1.1 sau khi PWM đã chốt 0% (0V)
-    LPC_PINCON->PINSEL4 |= (1U << 0);
+    // 7. Giữ P2.0 ở GPIO LOW (0V) cho mức 0%; chỉ chuyển sang PWM1.1 khi 1..99%
+    heater_pin_to_gpio(false);
 
     s_heater_duty = 0;
     g_machine.heater_duty = 0;
@@ -43,17 +57,30 @@ void Heater_Init(void) {
 
 void Heater_SetDuty(uint32_t duty_percent) {
     // Giới hạn dải công suất trong khoảng [0%, 100%]
-    if (duty_percent > 100) {
-        duty_percent = 100;
+    if (duty_percent > 100U) {
+        duty_percent = 100U;
     }
 
-    // Tính toán số tick ngắt mức cao tương ứng với % Duty (0..9600 tick)
-    uint32_t match_val = (LPC_PWM1->MR0 * duty_percent) / 100U;
-    LPC_PWM1->MR1 = match_val;
-
-    // Kích hoạt Latch Enable Register (LER bit 1): Chờ hết chu kỳ hiện tại mới nạp
-    // để tránh hiện tượng sốc xung hoặc gai nhiễu (glitch-free) trên P2.0
-    LPC_PWM1->LER |= (1 << 1);
+    if (duty_percent == 0U) {
+        // 0% (OFF): Xuất thẳng GPIO LOW (0) trên P2.0
+        heater_pin_to_gpio(false);
+        LPC_PWM1->MR1 = 0U;
+        LPC_PWM1->LER |= (1U << 1);
+    } else if (duty_percent == 100U) {
+        // 100% (ON): Xuất thẳng GPIO HIGH (1 = 3.3V) trên P2.0
+        heater_pin_to_gpio(true);
+        LPC_PWM1->MR1 = LPC_PWM1->MR0;
+        LPC_PWM1->LER |= (1U << 1);
+    } else {
+        // 1..99%: Xuất xung phần cứng PWM1.1 trên P2.0
+        uint32_t match_val = (LPC_PWM1->MR0 * duty_percent) / 100U;
+        if (match_val == 0U) {
+            match_val = 1U;
+        }
+        LPC_PWM1->MR1 = match_val;
+        LPC_PWM1->LER |= (1U << 1);
+        heater_pin_to_pwm();
+    }
 
     s_heater_duty = (uint8_t)duty_percent;
     g_machine.heater_duty = s_heater_duty;

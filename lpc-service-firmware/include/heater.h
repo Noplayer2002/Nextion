@@ -11,7 +11,7 @@
 void    Heater_Init(void);
 
 // Nạp công suất điều khiển thanh nhiệt (Duty Cycle: 0 - 100%)
-// Luồng điều khiển: PID(temp_pt100) -> duty -> Heater_SetDuty(duty) -> Phần cứng PWM1.1 (P2.0)
+// 0% = GPIO LOW (0V), 100% = ON trực tiếp GPIO HIGH (1 / 3.3V), 1..99% = PWM1.1 (P2.0)
 void    Heater_SetDuty(uint32_t duty_percent);
 
 // Đọc công suất thanh nhiệt hiện tại (0 - 100%)
