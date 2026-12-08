@@ -1431,6 +1431,89 @@ function Render-SvcBus([bool]$withSampleText, [string]$outFile) {
     $g.Dispose(); $bmp.Dispose()
 }
 
+function Render-Startup([bool]$withSampleText, [string]$outFile) {
+    $bmp, $g = New-BaseCanvas
+
+    # Top startup header banner (y: 0..56)
+    $hdrBrush = [Drawing.Drawing2D.LinearGradientBrush]::new(
+        [Drawing.PointF]::new(0, 0), [Drawing.PointF]::new(0, 56),
+        [Drawing.ColorTranslator]::FromHtml('#1D4274'), [Drawing.ColorTranslator]::FromHtml('#10284B')
+    )
+    $g.FillRectangle($hdrBrush, 0, 0, 800, 56); $hdrBrush.Dispose()
+    $rimPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#0A1A33'), 2)
+    $g.DrawLine($rimPen, 0, 55, 800, 55); $rimPen.Dispose()
+
+    $fTitle = [Drawing.Font]::new('Segoe UI', 19, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $fSub   = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Regular, [Drawing.GraphicsUnit]::Pixel)
+    $bW     = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#FFFFFF'))
+    $bSub   = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#B5D0EE'))
+    $g.DrawString('SYSTEM STARTUP · HARDWARE SELF-CHECK', $fTitle, $bW, 22, 7)
+    $g.DrawString('LPC1768 Plasma Thawing Bath · Top-to-Bottom Hardware Verification (Excl. Drain)', $fSub, $bSub, 24, 33)
+
+    # Right header pill
+    Draw-Well $g 644 12 134 32 '#15345E' '#5B86BA' 8
+    $sfC = [Drawing.StringFormat]::new(); $sfC.Alignment = [Drawing.StringAlignment]::Center; $sfC.LineAlignment = [Drawing.StringAlignment]::Center
+    $fBadge = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $g.DrawString('POST · NO DRAIN', $fBadge, $bW, [Drawing.RectangleF]::new(644, 12, 134, 32), $sfC)
+    $fTitle.Dispose(); $fSub.Dispose(); $bSub.Dispose()
+
+    # Main 8-row checklist card (x: 22, y: 66, w: 756, h: 326)
+    Draw-Card $g 22 66 756 326 'HARDWARE CHECKLIST (TOP TO BOTTOM · EXCLUDING DRAIN VALVE)'
+
+    $fIdx = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $fLbl = [Drawing.Font]::new('Segoe UI', 13, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $fDet = [Drawing.Font]::new('Consolas', 13, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $bDark = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0C1B30'))
+    $bNavy = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#1B3E6F'))
+
+    $rows = @(
+        @{ n='01'; t='PT1000 4-CH & SPI (MAX31865)';       d='SPI:OK(55/AA) 36.8 C';  s='PASS'; c='#198754' },
+        @{ n='02'; t='DS18B20 Board Sensor (P0.22)';       d='28.5 C | 12bit CRC:OK'; s='PASS'; c='#198754' },
+        @{ n='03'; t='Water Level Floats (P2.7-P2.9)';     d='Lv 2 [P2.7:1 P2.8:1]';  s='PASS'; c='#198754' },
+        @{ n='04'; t='Analog Input ADC0 (P1.30)';          d='ADC:2048 (1650mV)';     s='PASS'; c='#198754' },
+        @{ n='05'; t='EEPROM 24C256 (I2C1 P0.0/P0.1)';     d='0x50 ACK | Bus:1/1';    s='PASS'; c='#198754' },
+        @{ n='06'; t='Safety IRQ Guard (P2.5 EINT3)';      d='ARM Up L:1/1 OK';       s='PASS'; c='#198754' },
+        @{ n='07'; t='Actuators (Pumps, Fan, Heater, LED)';d='All Safe OFF (No Drn)'; s='PASS'; c='#198754' },
+        @{ n='08'; t='Comm Bus (UART1 HMI & UART2)';       d='115200 8N1 OK';         s='CHECK';c='#0B5ED7' }
+    )
+
+    for ($i = 0; $i -lt 8; $i++) {
+        $ry = 98 + $i * 36
+        $r = $rows[$i]
+        $idxPath = New-RoundedRect 34 ($ry + 2) 30 26 5
+        $g.FillPath($bNavy, $idxPath); $idxPath.Dispose()
+        $g.DrawString($r.n, $fIdx, $bW, [Drawing.RectangleF]::new(34, $ry + 2, 30, 26), $sfC)
+        $g.DrawString($r.t, $fLbl, $bDark, 72, $ry + 6)
+        Draw-Well $g 360 $ry 294 30 '#C8D6E8' '#48648B' 5
+        Draw-Well $g 664 $ry 100 30 '#D2DFEE' '#48648B' 5
+        if ($withSampleText) {
+            $g.DrawString($r.d, $fDet, $bDark, 368, $ry + 7)
+            $pB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml($r.c))
+            $g.FillRectangle($pB, 666, $ry + 2, 96, 26); $pB.Dispose()
+            $g.DrawString($r.s, $fBadge, $bW, [Drawing.RectangleF]::new(666, $ry + 2, 96, 26), $sfC)
+        }
+    }
+
+    # Bottom loading bar card (x: 22, y: 402, w: 620, h: 66)
+    Draw-Card $g 22 402 620 66 ''
+    Draw-Well $g 34 434 596 24 '#C8D6E8' '#48648B' 5
+    if ($withSampleText) {
+        $g.DrawString('Checking Comm Bus (UART1 & UART2)...', $fLbl, $bDark, 36, 409)
+        $sfR = [Drawing.StringFormat]::new(); $sfR.Alignment = [Drawing.StringAlignment]::Far
+        $g.DrawString('88%', $fLbl, $bNavy, [Drawing.RectangleF]::new(548, 409, 80, 22), $sfR); $sfR.Dispose()
+        $barB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0B5ED7'))
+        $g.FillRectangle($barB, 37, 437, 519, 18); $barB.Dispose()
+    }
+
+    # Bottom-right Skip / Continue button (x: 654, y: 406, w: 124, h: 58)
+    Draw-MedButton $g 654 406 124 58 'Enter >' 'center' $true
+
+    $fBadge.Dispose(); $fIdx.Dispose(); $fLbl.Dispose(); $fDet.Dispose()
+    $bW.Dispose(); $bDark.Dispose(); $bNavy.Dispose(); $sfC.Dispose()
+    Save-Canvas $bmp $outFile
+    $g.Dispose(); $bmp.Dispose()
+}
+
 Render-HeaderIcons
 Render-StartButtonSprites
 Render-Home $false 'home.png';         Render-Home $true 'home-preview.png'
@@ -1452,4 +1535,5 @@ Render-History $false 'history.png';   Render-History $true 'history-preview.png
 Render-SvcOut $false 'svc_out.png';    Render-SvcOut $true 'svc_out-preview.png'
 Render-SvcSens $false 'svc_sens.png';  Render-SvcSens $true 'svc_sens-preview.png'
 Render-SvcBus $false 'svc_bus.png';    Render-SvcBus $true 'svc_bus-preview.png'
-Write-Output 'Rendered 17 production PNGs + 17 previews + 35 sprites.'
+Render-Startup $false 'startup.png';   Render-Startup $true 'startup-preview.png'
+Write-Output 'Rendered 18 production PNGs + 18 previews + 35 sprites.'

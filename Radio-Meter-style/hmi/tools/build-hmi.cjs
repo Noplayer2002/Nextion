@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Nextion HMI Builder for May Ra Dong v2 — 17 Pages (Radiometer Style + Service Mode)
+ * Nextion HMI Builder for May Ra Dong v2 — 18 Pages (Radiometer Style + Service Mode + Startup)
  * Target: NX8048P050_011 (800x480 Intelligent)
  *
  * Pages:
@@ -21,6 +21,7 @@
  *   14: svc_out   (Service Mode Tab 1: Outputs & Heater PWM W50/W60..W62)
  *   15: svc_sens  (Service Mode Tab 2: Sensors & Analog W51..W58)
  *   16: svc_bus   (Service Mode Tab 3: Bus, IRQ & UART W59..W5C/W64..W66)
+ *   17: startup   (Boot POST Hardware Self-Check + Loading Bar, excl. Drain — W5E)
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -108,13 +109,13 @@ function applyTempColorLines(globalValName, targetText) {
   ];
 }
 
-// Header icon sprite base picture IDs (placed right after 17 screen PNGs at picId 4..20)
-const WIFI_BASE = 21; // 21..24: wifi_0..3
-const USB_BASE = 25;  // 25..28: usb_unknown, usb_0, usb_1, usb_2
-const WL_BASE = 29;   // 29: unknown; 30..33 neutral; 34..37 blue; 38..41 green; 42..45 yellow; 46..49 red
-const START_UP_PIC = 50;
-const START_DOWN_PIC = 51;
-const LED_BASE = 52;  // 52: dim, 53: green, 54: yellow, 55: red
+// Header icon sprite base picture IDs (placed right after 18 screen PNGs at picId 4..21)
+const WIFI_BASE = 22; // 22..25: wifi_0..3
+const USB_BASE = 26;  // 26..29: usb_unknown, usb_0, usb_1, usb_2
+const WL_BASE = 30;   // 30: unknown; 31..34 neutral; 35..38 blue; 39..42 green; 43..46 yellow; 47..50 red
+const START_UP_PIC = 51;
+const START_DOWN_PIC = 52;
+const LED_BASE = 53;  // 53: dim, 54: green, 55: yellow, 56: red
 
 const txFixed = (fc, pay) => [
   `${HT('cfgTx')}="${proto.encode(fc, pay).slice(0, -2)}"`,
@@ -512,6 +513,7 @@ function buildUartParserLines(pageRenderLines) {
     `if(${H('rxFc')}>=1&&${H('rxFc')}<=16)`, `{`, `${H('rxKind')}=5`, `}`,
     `if(${H('rxFc')}==80)`, `{`, `${H('rxKind')}=6`, `}`,
     `if(${H('rxFc')}>=81&&${H('rxFc')}<=92)`, `{`, `${H('rxKind')}=7`, `}`,
+    `if(${H('rxFc')}==94)`, `{`, `${H('rxKind')}=7`, `}`,
     `if(${H('rxFc')}==93)`, `{`, `${H('rxKind')}=8`, `}`,
     `if(${H('rxKind')}==1&&${H('rxLen')}==0)`, `{`, `${H('rxStart')}=0`, `}`,
     `if(${H('rxKind')}==1&&${H('rxLen')}>11)`, `{`, `${H('rxStart')}=0`, `}`,
@@ -947,6 +949,15 @@ function buildUartParserLines(pageRenderLines) {
     `if(${H('rxFc')}==91)`, `{`, `${HT('svcU1')}=tmpPay.txt`, `}else`, `{`, `${HT('svcU2')}=tmpPay.txt`, `}`,
     `}`,
     `}`,
+    // W5E (94): Startup Hardware Checklist -> step(0..8),pct(0..100),pass_mask(0..255),fail_mask(0..255)
+    `if(${H('rxFc')}==94&&${H('rxIpPart')}==3)`, `{`,
+    `if(rxF0.val>=0&&rxF0.val<=8)`, `{`,
+    `${H('bootLive')}=1`,
+    `${H('bootTarget')}=rxF0.val`,
+    `${H('bootPass')}=rxF2.val`,
+    `${H('bootFail')}=rxF3.val`,
+    `}`,
+    `}`,
     `}`,
     // rxKind == 8: W5D Heater Dual timing (T in 20..60000 ms, Ton <= T)
     `if(${H('rxKind')}==8)`, `{`,
@@ -1378,10 +1389,11 @@ const homeComps = [
   // History / Data Logs globals (5 newest runs)
   number('histCnt', 0, true),
   ...Array.from({ length: 5 }, (_, i) => strVar(`hist${i}`, '', 64, true)),
-  // Service Mode globals (W50..W5D)
+  // Service Mode globals (W50..W5E)
   ...['svcP1', 'svcP2', 'svcP3', 'svcP4', 'svcP5',
       'svcFan', 'svcDrn', 'svcLedG', 'svcLedR',
-      'svcHMode', 'svcHDuty', 'svcP130M', 'svcP25A'].map(n => number(n, 0, true)),
+      'svcHMode', 'svcHDuty', 'svcP130M', 'svcP25A',
+      'bootLive', 'bootTarget', 'bootPass', 'bootFail'].map(n => number(n, 0, true)),
   number('svcHPer', 1000, true), number('svcHTon', 500, true),
   ...['svcPt0', 'svcPt1', 'svcPt2', 'svcPt3', 'svcSpi', 'svcDs18',
       'svcWl', 'svcP130', 'svcEep', 'svcP25', 'svcU1', 'svcU2'].map(n => strVar(n, '--', 32, true)),
@@ -2137,7 +2149,124 @@ const svcBusComps = [
 ];
 event(svcBusComps[0], 'codesloadend', ['recmod=1', ...clockLines, ...renderSvcBusLines()]);
 
-// ==================== SERIALIZE & SEAL (17 PAGES + 35 ICON SPRITES) ====================
+// ==================== PAGE 17: STARTUP HARDWARE SELF-CHECK (pic = 21) ====================
+const startupItems = [
+  { msg: 'Checking 01/08: PT1000 & SPI...',    detailExpr: HT('svcSpi') },
+  { msg: 'Checking 02/08: DS18B20 P0.22...',   detailExpr: HT('svcDs18') },
+  { msg: 'Checking 03/08: Water Floats...',    detailExpr: HT('svcWl') },
+  { msg: 'Checking 04/08: ADC0 P1.30...',      detailExpr: HT('svcP130') },
+  { msg: 'Checking 05/08: EEPROM 24C256...',   detailExpr: HT('svcEep') },
+  { msg: 'Checking 06/08: P2.5 IRQ Guard...',  detailExpr: HT('svcP25') },
+  { msg: 'Checking 07/08: Actuators (No Drn)', detailExpr: '"Pumps/Fan/Heat/LED OFF"' },
+  { msg: 'Checking 08/08: UART1 & UART2...',   detailExpr: HT('svcU1') }
+];
+
+function renderStartupLines() {
+  const lines = [
+    `nTmp.val=bootStep.val*125`,
+    `bootPctV.val=nTmp.val/10`,
+    `if(bootPctV.val>100)`, `{`, `bootPctV.val=100`, `}`,
+    `cov bootPctV.val,tmpTime.txt,0`,
+    `bootPct.txt=tmpTime.txt`,
+    `bootPct.txt+="%"`,
+    `bootMsg.txt="Hardware check complete"`,
+    `if(bootStep.val>=8&&${H('bootLive')}==1)`, `{`,
+    `if(${H('bootFail')}==0)`, `{`, `bootMsg.txt="All 8 hardware checks PASSED"`, `}else`, `{`, `bootMsg.txt="Check complete (fault detected)"`, `}`,
+    `}`,
+    `if(bootStep.val>=8&&${H('bootLive')}==0)`, `{`,
+    `bootMsg.txt="Standalone boot ready (no MCU)"`,
+    `}`
+  ];
+  startupItems.forEach((it, idx) => {
+    lines.push(`if(bootStep.val==${idx})`, `{`, `bootMsg.txt="${it.msg}"`, `}`);
+  });
+
+  // Loading progress bar inside track well (x: 37, y: 437, w: 590, h: 18)
+  lines.push(
+    `fill 37,437,590,18,${COL_WELL_OFF}`,
+    `nTmp.val=bootPctV.val*59`,
+    `nTmp.val=nTmp.val/10`,
+    `if(nTmp.val>0)`, `{`,
+    `if(bootStep.val<8)`, `{`, `fill 37,437,nTmp.val,18,${COL_BLUE}`, `}`,
+    `if(bootStep.val>=8&&${H('bootFail')}==0)`, `{`, `fill 37,437,nTmp.val,18,${COL_GREEN}`, `}`,
+    `if(bootStep.val>=8&&${H('bootFail')}>0)`, `{`, `fill 37,437,nTmp.val,18,${COL_YELLOW}`, `}`,
+    `}`
+  );
+
+  // Top-to-bottom 8 hardware rows (excluding Drain)
+  startupItems.forEach((it, idx) => {
+    const bit = 1 << idx;
+    lines.push(
+      `if(bootStep.val>${idx})`, `{`,
+      `if(${H('bootLive')}==1)`, `{`,
+      `chkD${idx}.txt=${it.detailExpr}`,
+      `nMin.val=${H('bootPass')}/${bit}`, `nMin.val=nMin.val%2`,
+      `nSec.val=${H('bootFail')}/${bit}`, `nSec.val=nSec.val%2`,
+      `chkS${idx}.txt="WARN"`, `chkS${idx}.bco=${COL_YELLOW}`, `chkS${idx}.pco=${COL_WHITE}`,
+      `if(nMin.val==1)`, `{`, `chkS${idx}.txt="PASS"`, `chkS${idx}.bco=${COL_GREEN}`, `chkS${idx}.pco=${COL_WHITE}`, `}`,
+      `if(nSec.val==1)`, `{`, `chkS${idx}.txt="FAIL"`, `chkS${idx}.bco=${COL_RED}`, `chkS${idx}.pco=${COL_WHITE}`, `}`,
+      `}else`, `{`,
+      `chkD${idx}.txt="Waiting LPC1768 UART1..."`,
+      `chkS${idx}.txt="LOCAL"`, `chkS${idx}.bco=${COL_YELLOW}`, `chkS${idx}.pco=${COL_WHITE}`,
+      `}`,
+      `}`,
+      `if(bootStep.val==${idx})`, `{`,
+      `chkD${idx}.txt="Checking hardware..."`,
+      `chkS${idx}.txt="CHECK"`, `chkS${idx}.bco=${COL_BLUE}`, `chkS${idx}.pco=${COL_WHITE}`,
+      `}`,
+      `if(bootStep.val<${idx})`, `{`,
+      `chkD${idx}.txt="Pending..."`,
+      `chkS${idx}.txt="WAIT"`, `chkS${idx}.bco=${COL_WELL_OFF}`, `chkS${idx}.pco=${COL_SUB}`,
+      `}`
+    );
+  });
+  return lines;
+}
+
+const startupComps = [
+  pageRoot('startup'),
+  picture(21),
+  ...Array.from({ length: 8 }, (_, i) => [
+    apply(text(`chkD${i}`, 366, 101 + i * 36, 282, 24, 'Pending...', 21, FONT_18), {
+      xcen: 0, pco: COL_DARK, txt_maxl: 36, vscope: 0
+    }),
+    apply(text(`chkS${i}`, 666, 100 + i * 36, 96, 26, 'WAIT', 21, FONT_18), {
+      sta: 1, xcen: 1, bco: COL_WELL_OFF, pco: COL_SUB, txt_maxl: 12, vscope: 0
+    })
+  ]).flat(),
+  apply(text('bootMsg', 34, 408, 506, 22, 'Initializing hardware self-check...', 21, FONT_18), {
+    xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0
+  }),
+  apply(text('bootPct', 546, 408, 84, 22, '0%', 21, FONT_18), {
+    xcen: 2, pco: COL_BLUE, txt_maxl: 8, vscope: 0
+  }),
+  pressHotspot(21, 'btnSkip', 654, 406, 124, 58, ['page 0']),
+  number('bootStep', 0), number('bootTick', 0), number('bootPctV', 0), number('bootDone', 0),
+  number('nTmp', 0), number('nMin', 0), number('nSec', 0),
+  number('rxF0', 0), number('rxF1', 0), number('rxF2', 0), number('rxF3', 0), number('rxF4', 0), number('rxF5', 0),
+  strVar('tmpTime', '', 32), strVar('tmpPay', '', 64), strVar('tmpCh', ' ', 4),
+  timer('tmBoot', 250, [
+    `bootTick.val++`,
+    `if(${H('bootLive')}==1)`, `{`,
+    `if(bootStep.val<${H('bootTarget')})`, `{`, `bootStep.val++`, `}`,
+    `if(bootStep.val>=8&&bootDone.val==0)`, `{`, `bootDone.val=1`, `bootTick.val=0`, `}`,
+    `if(bootDone.val==1&&bootTick.val>=6)`, `{`, `page 0`, `}`,
+    `}else`, `{`,
+    `if(bootTick.val>=4&&bootStep.val<8)`, `{`, `bootStep.val++`, `}`,
+    `if(bootStep.val>=8&&bootDone.val==0)`, `{`, `bootDone.val=1`, `bootTick.val=0`, `}`,
+    `if(bootDone.val==1&&bootTick.val>=6)`, `{`, `page 0`, `}`,
+    `}`,
+    ...renderStartupLines()
+  ]),
+  timer('tmUart', 50, buildUartParserLines(renderStartupLines()))
+];
+event(startupComps[0], 'codesloadend', [
+  'recmod=1',
+  'bootStep.val=0', 'bootTick.val=0', 'bootPctV.val=0', 'bootDone.val=0',
+  ...renderStartupLines()
+]);
+
+// ==================== SERIALIZE & SEAL (18 PAGES + 35 ICON SPRITES) ====================
 const pageDefs = [
   ['home', homeComps],
   ['menu', menuComps],
@@ -2155,7 +2284,8 @@ const pageDefs = [
   ['history', histComps],
   ['svc_out', svcOutComps],
   ['svc_sens', svcSensComps],
-  ['svc_bus', svcBusComps]
+  ['svc_bus', svcBusComps],
+  ['startup', startupComps]
 ];
 
 const pages = pageDefs.map(([pageName, comps], idx) => ({
@@ -2193,7 +2323,7 @@ for (const s of allAssets) {
   imageEntries.push({ name: `${s.picId}.is`, data: pair.is }, { name: `${s.picId}.i`, data: pair.i });
 }
 
-const originals = entries.filter(e => /\.(i|is|zi)$/.test(e.name)).map(e => ({
+const originals = entries.filter(e => /^(?:[0-3]\.(?:i|is)|(?:0|3|4)\.zi)$/.test(e.name)).map(e => ({
   name: e.name,
   data: Buffer.from(blob(e))
 }));
@@ -2220,7 +2350,7 @@ crc.sealManifest(main);
 
 // NEVER write rtc0..rtc6 inside Program.s
 const program = Buffer.from(
-  '// May Ra Dong v2 - 17 Pages (Radiometer Style + Service Mode)\r\nint sys0=0,sys1=0,sys2=0\r\nbaud=115200\r\ndim=100\r\nrecmod=1\r\npage 0\r\n',
+  '// May Ra Dong v2 - 18 Pages (Radiometer Style + Service Mode + Startup)\r\nint sys0=0,sys1=0,sys2=0\r\nbaud=115200\r\ndim=100\r\nrecmod=1\r\npage 17\r\n',
   'ascii'
 );
 

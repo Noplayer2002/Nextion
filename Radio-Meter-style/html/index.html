@@ -14,10 +14,11 @@
         <span class="brand-dot"></span>
         <div>
           <strong>MÁY RÃ ĐÔNG v2 — RADIOMETER STYLE</strong>
-          <small>NX8048P050_011 · 800×480 · 17 PAGES · SERVICE MODE</small>
+          <small>NX8048P050_011 · 800×480 · 18 PAGES · STARTUP + SERVICE MODE</small>
         </div>
       </div>
       <nav class="studio-nav" aria-label="Chuyển trang nhanh">
+        <button type="button" class="studio-tab" data-goto="startup">Startup</button>
         <button type="button" class="studio-tab is-active" data-goto="home">Home</button>
         <button type="button" class="studio-tab" data-goto="menu">Menu</button>
         <button type="button" class="studio-tab" data-goto="network">Network</button>
@@ -34,6 +35,46 @@
     <div class="device-bezel">
       <div class="display-scale-wrap">
         <div class="nextion-screen" id="nextion-screen">
+
+          <!-- ==================== PAGE 17: STARTUP HARDWARE SELF-CHECK ==================== -->
+          <section class="startup-screen page-view" id="page-startup" hidden>
+            <div class="startup-banner">
+              <div>
+                <div class="startup-title">SYSTEM STARTUP · HARDWARE SELF-CHECK</div>
+                <div class="startup-sub">LPC1768 Plasma Thawing Bath · Top-to-Bottom Hardware Verification (Excl. Drain)</div>
+              </div>
+              <div class="startup-badge">POST · NO DRAIN</div>
+            </div>
+
+            <div class="startup-body">
+              <div class="panel-card startup-card">
+                <span class="card-kicker">HARDWARE CHECKLIST (TOP TO BOTTOM · EXCLUDING DRAIN VALVE)</span>
+                <div class="startup-list" id="startup-list">
+                  <div class="startup-row" data-step="0"><span class="st-num">01</span><span class="st-name">PT1000 4-CH &amp; SPI (MAX31865)</span><span class="st-det" id="boot-det-0">Pending...</span><span class="st-pill is-wait" id="boot-st-0">WAIT</span></div>
+                  <div class="startup-row" data-step="1"><span class="st-num">02</span><span class="st-name">DS18B20 Board Sensor (P0.22)</span><span class="st-det" id="boot-det-1">Pending...</span><span class="st-pill is-wait" id="boot-st-1">WAIT</span></div>
+                  <div class="startup-row" data-step="2"><span class="st-num">03</span><span class="st-name">Water Level Floats (P2.7-P2.9)</span><span class="st-det" id="boot-det-2">Pending...</span><span class="st-pill is-wait" id="boot-st-2">WAIT</span></div>
+                  <div class="startup-row" data-step="3"><span class="st-num">04</span><span class="st-name">Analog Input ADC0 (P1.30)</span><span class="st-det" id="boot-det-3">Pending...</span><span class="st-pill is-wait" id="boot-st-3">WAIT</span></div>
+                  <div class="startup-row" data-step="4"><span class="st-num">05</span><span class="st-name">EEPROM 24C256 (I2C1 P0.0/P0.1)</span><span class="st-det" id="boot-det-4">Pending...</span><span class="st-pill is-wait" id="boot-st-4">WAIT</span></div>
+                  <div class="startup-row" data-step="5"><span class="st-num">06</span><span class="st-name">Safety IRQ Guard (P2.5 EINT3)</span><span class="st-det" id="boot-det-5">Pending...</span><span class="st-pill is-wait" id="boot-st-5">WAIT</span></div>
+                  <div class="startup-row" data-step="6"><span class="st-num">07</span><span class="st-name">Actuators (Pumps, Fan, Heater, LED)</span><span class="st-det" id="boot-det-6">Pending...</span><span class="st-pill is-wait" id="boot-st-6">WAIT</span></div>
+                  <div class="startup-row" data-step="7"><span class="st-num">08</span><span class="st-name">Comm Bus (UART1 HMI &amp; UART2)</span><span class="st-det" id="boot-det-7">Pending...</span><span class="st-pill is-wait" id="boot-st-7">WAIT</span></div>
+                </div>
+              </div>
+
+              <div class="startup-foot">
+                <div class="panel-card startup-prog-card">
+                  <div class="startup-prog-head">
+                    <span id="boot-msg">Initializing hardware self-check...</span>
+                    <strong id="boot-pct">0%</strong>
+                  </div>
+                  <div class="startup-track">
+                    <div class="startup-fill" id="boot-bar" style="width:0%"></div>
+                  </div>
+                </div>
+                <button type="button" class="med-btn is-primary startup-enter-btn" id="btn-boot-enter">Enter &gt;</button>
+              </div>
+            </div>
+          </section>
 
           <!-- SHARED TOP STATUS BAR (y: 0..44, Data logs restored, Analyzer status removed) -->
           <header class="hmi-header">
@@ -752,6 +793,8 @@
               <button type="button" class="preset-btn" data-rx=":W5D0A020000080058">W5D Dual 2000/800ms</button>
               <button type="button" class="preset-btn" data-rx=":W510D1,368,11429,0C4">W51 PT1000 Ch0</button>
               <button type="button" class="preset-btn" data-rx=":W590D1,80,1,1,1,24D5">W59 EEPROM</button>
+              <button type="button" class="preset-btn" data-rx=":W5E0B8,100,255,027">W5E Boot PASS</button>
+              <button type="button" class="preset-btn" data-rx=":W5E0C8,100,223,32F6">W5E Boot Fault</button>
             </div>
           </div>
           <div class="deck-row">

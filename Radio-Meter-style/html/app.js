@@ -20,7 +20,8 @@
   ];
 
   const state = {
-    page: 'home', // 'home' | 'menu' | 'network' | 'datetime' | 'calib' | 'barcode' | 'info' | 'history' | 'service'
+    page: 'startup', // 'startup' | 'home' | 'menu' | 'network' | 'datetime' | 'calib' | 'barcode' | 'info' | 'history' | 'service'
+    bootLive: false, bootTarget: 8, bootStep: 0, bootPass: 0xFF, bootFail: 0, bootHold: 0,
     calTab: 'oper',
     svcTab: 'out',
     svcPumps: [false, false, false, false, false],
@@ -118,13 +119,19 @@
   }
 
   function showPage(name) {
-    const pages = ['home', 'menu', 'network', 'datetime', 'calib', 'barcode', 'info', 'history', 'service'];
+    const pages = ['startup', 'home', 'menu', 'network', 'datetime', 'calib', 'barcode', 'info', 'history', 'service'];
     if (!pages.includes(name)) return;
     state.page = name;
+    $('nextion-screen').classList.toggle('is-startup', name === 'startup');
     pages.forEach(p => { $(`page-${p}`).hidden = p !== name; });
     document.querySelectorAll('.studio-tab').forEach(tab => {
       tab.classList.toggle('is-active', tab.dataset.goto === name);
     });
+    if (name === 'startup') {
+      state.bootStep = 0;
+      state.bootHold = 0;
+      renderStartup();
+    }
     const logsBtn = $('btn-data-logs');
     if (logsBtn) logsBtn.classList.toggle('is-active', name === 'history');
     const primBtn = $('btn-footer-primary');
@@ -402,6 +409,53 @@
     $('svc-p25').textContent = state.svcP25;
     $('svc-u1').textContent = state.svcU1;
     $('svc-u2').textContent = state.svcU2;
+    renderStartup();
+  }
+
+  const bootItems = [
+    { msg: 'Checking 01/08: PT1000 & SPI...',    det: () => state.svcSpi !== '--' ? state.svcSpi : 'SPI:OK(55/AA) DRDY:OK' },
+    { msg: 'Checking 02/08: DS18B20 P0.22...',   det: () => state.svcDs18 !== '--' ? state.svcDs18 : '28.5 C | 12bit | CRC:OK' },
+    { msg: 'Checking 03/08: Water Floats...',    det: () => state.svcWl !== '--' ? state.svcWl : 'Lv 2 [P2.7:1 P2.8:1 P2.9:0]' },
+    { msg: 'Checking 04/08: ADC0 P1.30...',      det: () => state.svcP130 !== '--' ? state.svcP130 : 'ADC:2048 (1650mV / 1.65V)' },
+    { msg: 'Checking 05/08: EEPROM 24C256...',   det: () => state.svcEep !== '--' ? state.svcEep : '0x50 ACK | Bus:1/1' },
+    { msg: 'Checking 06/08: P2.5 IRQ Guard...',  det: () => state.svcP25 !== '--' ? state.svcP25 : 'ARM Up L:1/1 IRQ:0 OK' },
+    { msg: 'Checking 07/08: Actuators (No Drn)', det: () => 'Pumps/Fan/Heat/LED Safe OFF' },
+    { msg: 'Checking 08/08: UART1 & UART2...',   det: () => state.svcU1 !== '--' ? state.svcU1 : '115200 8N1 OK' }
+  ];
+
+  function renderStartup() {
+    const pct = Math.min(100, Math.floor((state.bootStep * 125) / 10));
+    $('boot-pct').textContent = `${pct}%`;
+    const bar = $('boot-bar');
+    bar.style.width = `${pct}%`;
+    bar.classList.toggle('is-pass', state.bootStep >= 8 && state.bootFail === 0);
+    bar.classList.toggle('is-warn', state.bootStep >= 8 && state.bootFail > 0);
+    if (state.bootStep < 8) {
+      $('boot-msg').textContent = bootItems[state.bootStep].msg;
+    } else if (state.bootFail === 0) {
+      $('boot-msg').textContent = 'All 8 hardware checks PASSED (excl. Drain)';
+    } else {
+      $('boot-msg').textContent = 'Hardware check complete (fault detected)';
+    }
+    bootItems.forEach((it, idx) => {
+      const detEl = $(`boot-det-${idx}`);
+      const stEl = $(`boot-st-${idx}`);
+      stEl.className = 'st-pill';
+      if (idx < state.bootStep) {
+        detEl.textContent = it.det();
+        const isFail = ((state.bootFail >> idx) & 1) === 1;
+        const isPass = ((state.bootPass >> idx) & 1) === 1;
+        if (isFail) { stEl.textContent = 'FAIL'; stEl.classList.add('is-fail'); }
+        else if (isPass) { stEl.textContent = 'PASS'; stEl.classList.add('is-pass'); }
+        else { stEl.textContent = 'WARN'; stEl.classList.add('is-warn'); }
+      } else if (idx === state.bootStep) {
+        detEl.textContent = 'Checking hardware...';
+        stEl.textContent = 'CHECK'; stEl.classList.add('is-check');
+      } else {
+        detEl.textContent = 'Pending...';
+        stEl.textContent = 'WAIT'; stEl.classList.add('is-wait');
+      }
+    });
   }
 
   function renderHistory() {
@@ -569,6 +623,18 @@
       state.svcHPer = per;
       state.svcHTon = ton;
       $('uart-log').textContent = `RX W5D: Heater Dual T=${per}ms Ton=${ton}ms`;
+    } else if (fc === 0x5E && /^\d+,\d+,\d+,\d+$/.test(payload)) {
+      const [step, pct, passMask, failMask] = payload.split(',').map(Number);
+      if (step >= 0 && step <= 8) {
+        state.bootLive = true;
+        state.bootTarget = step;
+        state.bootPass = passMask & 0xFF;
+        state.bootFail = failMask & 0xFF;
+        state.bootStep = 0;
+        state.bootHold = 0;
+        showPage('startup');
+        $('uart-log').textContent = `RX W5E: Boot POST step=${step}/8 (${pct}%) pass=0x${state.bootPass.toString(16).toUpperCase()} fail=0x${state.bootFail.toString(16).toUpperCase()}`;
+      }
     }
     renderAll();
   }
@@ -983,9 +1049,22 @@
     renderAll();
   }, 1000);
 
+  $('btn-boot-enter').addEventListener('click', () => showPage('home'));
+
+  setInterval(() => {
+    if (state.page !== 'startup') return;
+    if (state.bootStep < state.bootTarget) {
+      state.bootStep++;
+      renderStartup();
+    } else if (state.bootStep >= 8) {
+      state.bootHold++;
+      if (state.bootHold >= 6) showPage('home');
+    }
+  }, 250);
+
   applyFsm('0000');
   updateClock();
   renderTimers();
   renderAll();
-  showPage('home');
+  showPage('startup');
 })();

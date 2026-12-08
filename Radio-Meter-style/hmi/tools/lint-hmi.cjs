@@ -55,7 +55,7 @@ for (const page of hmi.pages) {
   // Check for identical-bounds overlap (matches Nextion Editor "Component overlap")
   // and full bounding-box intersection on Service pages (svc_out, svc_sens, svc_bus)
   const visibleComps = page.components.filter(c => c.index > 1 && c.attributes.w !== undefined && c.attributes.h !== undefined);
-  const checkIntersect = page.name.startsWith('svc_');
+  const checkIntersect = page.name.startsWith('svc_') || page.name === 'startup';
   for (let i = 0; i < visibleComps.length; i++) {
     const a = visibleComps[i].attributes;
     for (let j = i + 1; j < visibleComps.length; j++) {

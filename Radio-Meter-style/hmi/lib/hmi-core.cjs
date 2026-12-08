@@ -2,7 +2,9 @@
 const fs=require('node:fs'),path=require('node:path');
 const crc=require('./hmi-crc.cjs');
 const root=path.resolve(__dirname,'..');
-const source=fs.readFileSync(path.resolve(root,'../../may_ra_dong.HMI'));
+const baseHmiPath=[path.resolve(root,'../../may_ra_dong.HMI'),path.resolve(root,'build/may_ra_dong_v2.HMI')].find(p=>fs.existsSync(p));
+if(!baseHmiPath)throw Error('Missing base template HMI (may_ra_dong.HMI or build/may_ra_dong_v2.HMI)');
+const source=fs.readFileSync(baseHmiPath);
 const project=JSON.parse(fs.readFileSync(path.join(__dirname,'project.json')));
 const entries=crc.parseDirectory(source).filter(e=>!e.deleted);
 const blob=e=>source.subarray(e.offset,e.offset+e.size);
