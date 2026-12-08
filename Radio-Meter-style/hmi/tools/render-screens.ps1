@@ -1431,91 +1431,170 @@ function Render-SvcBus([bool]$withSampleText, [string]$outFile) {
     $g.Dispose(); $bmp.Dispose()
 }
 
+function Render-CheckSprites {
+    $iconsDir = Join-Path $assetsDir 'icons'
+    New-Item -ItemType Directory -Path $iconsDir -Force | Out-Null
+    $specs = @(
+        @{ file='chk_wait.png'; kind='wait' },
+        @{ file='chk_run.png';  kind='run'  },
+        @{ file='chk_ok.png';   kind='ok'   },
+        @{ file='chk_err.png';  kind='err'  },
+        @{ file='chk_warn.png'; kind='warn' }
+    )
+    foreach ($sp in $specs) {
+        $bmp = [Drawing.Bitmap]::new(24, 24)
+        $g = [Drawing.Graphics]::FromImage($bmp)
+        $g.SmoothingMode = [Drawing.Drawing2D.SmoothingMode]::AntiAlias
+        $g.PixelOffsetMode = [Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+        $g.Clear([Drawing.ColorTranslator]::FromHtml('#EDF3FA'))
+
+        if ($sp.kind -eq 'wait') {
+            $p = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#9BB0C9'), 2.0)
+            $g.DrawEllipse($p, 3, 3, 18, 18); $p.Dispose()
+        } elseif ($sp.kind -eq 'run') {
+            $p = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#0B5ED7'), 2.4)
+            $g.DrawEllipse($p, 3, 3, 18, 18); $p.Dispose()
+            $b = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0B5ED7'))
+            $g.FillEllipse($b, 8.5, 8.5, 7, 7); $b.Dispose()
+        } elseif ($sp.kind -eq 'ok') {
+            $b = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#198754'))
+            $g.FillEllipse($b, 2, 2, 20, 20); $b.Dispose()
+            $p = [Drawing.Pen]::new([Drawing.Color]::White, 2.5)
+            $p.StartCap = [Drawing.Drawing2D.LineCap]::Round
+            $p.EndCap   = [Drawing.Drawing2D.LineCap]::Round
+            $p.LineJoin = [Drawing.Drawing2D.LineJoin]::Round
+            $g.DrawLines($p, @(
+                [Drawing.PointF]::new(6.8, 12.2),
+                [Drawing.PointF]::new(10.4, 15.8),
+                [Drawing.PointF]::new(17.4, 8.4)
+            ))
+            $p.Dispose()
+        } elseif ($sp.kind -eq 'err') {
+            $b = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#C92A2A'))
+            $g.FillEllipse($b, 2, 2, 20, 20); $b.Dispose()
+            $p = [Drawing.Pen]::new([Drawing.Color]::White, 2.4)
+            $p.StartCap = [Drawing.Drawing2D.LineCap]::Round
+            $p.EndCap   = [Drawing.Drawing2D.LineCap]::Round
+            $g.DrawLine($p, 7.8, 7.8, 16.2, 16.2)
+            $g.DrawLine($p, 16.2, 7.8, 7.8, 16.2)
+            $p.Dispose()
+        } elseif ($sp.kind -eq 'warn') {
+            $b = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#B4690E'))
+            $g.FillEllipse($b, 2, 2, 20, 20); $b.Dispose()
+            $p = [Drawing.Pen]::new([Drawing.Color]::White, 2.4)
+            $p.StartCap = [Drawing.Drawing2D.LineCap]::Round
+            $p.EndCap   = [Drawing.Drawing2D.LineCap]::Round
+            $g.DrawLine($p, 12, 6.8, 12, 13.2); $p.Dispose()
+            $bw = [Drawing.SolidBrush]::new([Drawing.Color]::White)
+            $g.FillEllipse($bw, 10.6, 15.6, 2.8, 2.8); $bw.Dispose()
+        }
+
+        $bmp.Save((Join-Path $iconsDir $sp.file), [Drawing.Imaging.ImageFormat]::Png)
+        $g.Dispose(); $bmp.Dispose()
+    }
+}
+
 function Render-Startup([bool]$withSampleText, [string]$outFile) {
     $bmp, $g = New-BaseCanvas
 
-    # Top startup header banner (y: 0..56)
-    $hdrBrush = [Drawing.Drawing2D.LinearGradientBrush]::new(
-        [Drawing.PointF]::new(0, 0), [Drawing.PointF]::new(0, 56),
-        [Drawing.ColorTranslator]::FromHtml('#1D4274'), [Drawing.ColorTranslator]::FromHtml('#10284B')
-    )
-    $g.FillRectangle($hdrBrush, 0, 0, 800, 56); $hdrBrush.Dispose()
-    $rimPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#0A1A33'), 2)
-    $g.DrawLine($rimPen, 0, 55, 800, 55); $rimPen.Dispose()
+    # Left Hero Brand Card (pure white card so brand_logo.png blends seamlessly)
+    $shPath = New-RoundedRect 25 22 356 368 12
+    $shB = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(35, 16, 36, 66))
+    $g.FillPath($shB, $shPath); $shB.Dispose(); $shPath.Dispose()
 
-    $fTitle = [Drawing.Font]::new('Segoe UI', 19, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-    $fSub   = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Regular, [Drawing.GraphicsUnit]::Pixel)
-    $bW     = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#FFFFFF'))
-    $bSub   = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#B5D0EE'))
-    $g.DrawString('SYSTEM STARTUP · HARDWARE SELF-CHECK', $fTitle, $bW, 22, 7)
-    $g.DrawString('LPC1768 Plasma Thawing Bath · Top-to-Bottom Hardware Verification (Excl. Drain)', $fSub, $bSub, 24, 33)
+    $heroPath = New-RoundedRect 24 20 356 368 12
+    $heroB = [Drawing.SolidBrush]::new([Drawing.Color]::White)
+    $heroP = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#B4C8DF'), 1.5)
+    $g.FillPath($heroB, $heroPath); $g.DrawPath($heroP, $heroPath)
+    $heroB.Dispose(); $heroP.Dispose(); $heroPath.Dispose()
 
-    # Right header pill
-    Draw-Well $g 644 12 134 32 '#15345E' '#5B86BA' 8
+    $logoPath = Join-Path $assetsDir 'brand_logo.png'
+    if (Test-Path $logoPath) {
+        $logoImg = [Drawing.Image]::FromFile($logoPath)
+        $g.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+        $g.DrawImage($logoImg, 82, 36, 240, 235)
+        $logoImg.Dispose()
+    }
+
+    $divP = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#DCE6F2'), 1.4)
+    $g.DrawLine($divP, 54, 294, 350, 294); $divP.Dispose()
+
     $sfC = [Drawing.StringFormat]::new(); $sfC.Alignment = [Drawing.StringAlignment]::Center; $sfC.LineAlignment = [Drawing.StringAlignment]::Center
-    $fBadge = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-    $g.DrawString('POST · NO DRAIN', $fBadge, $bW, [Drawing.RectangleF]::new(644, 12, 134, 32), $sfC)
-    $fTitle.Dispose(); $fSub.Dispose(); $bSub.Dispose()
+    $fBrand = [Drawing.Font]::new('Segoe UI', 17, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $fSub   = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $bNavy  = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#143563'))
+    $bMuted = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#526E91'))
+    $g.DrawString('PLASMA THAWING BATH', $fBrand, $bNavy, [Drawing.RectangleF]::new(34, 306, 336, 26), $sfC)
+    $g.DrawString('Model v2 · System Boot Self-Check', $fSub, $bMuted, [Drawing.RectangleF]::new(34, 336, 336, 22), $sfC)
+    $fBrand.Dispose(); $fSub.Dispose()
 
-    # Main 8-row checklist card (x: 22, y: 66, w: 756, h: 326)
-    Draw-Card $g 22 66 756 326 'HARDWARE CHECKLIST (TOP TO BOTTOM · EXCLUDING DRAIN VALVE)'
+    # Right Compact Checklist Card (uniform #EDF3FA fill so 24x24 checkmark sprites blend cleanly)
+    $chkPath = New-RoundedRect 396 20 380 368 12
+    $chkB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#EDF3FA'))
+    $chkP = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#48658C'), 1.6)
+    $g.FillPath($chkB, $chkPath); $g.DrawPath($chkP, $chkPath)
+    $chkB.Dispose(); $chkP.Dispose(); $chkPath.Dispose()
 
-    $fIdx = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-    $fLbl = [Drawing.Font]::new('Segoe UI', 13, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-    $fDet = [Drawing.Font]::new('Consolas', 13, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-    $bDark = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0C1B30'))
-    $bNavy = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#1B3E6F'))
+    $fK = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $bK = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#1C5B8C'))
+    $g.DrawString('HARDWARE SELF-CHECK', $fK, $bK, 414, 32)
+    $sfR = [Drawing.StringFormat]::new(); $sfR.Alignment = [Drawing.StringAlignment]::Far
+    $g.DrawString('Excl. Drain', $fK, $bMuted, [Drawing.RectangleF]::new(640, 32, 120, 18), $sfR)
+    $fK.Dispose(); $bK.Dispose()
+
+    $sepP = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#C9D8EA'), 1.2)
+    $g.DrawLine($sepP, 412, 56, 760, 56)
+
+    $fLbl = [Drawing.Font]::new('Segoe UI', 14, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $bDark = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0F2440'))
+    $rowSep = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#D7E3F1'), 1)
 
     $rows = @(
-        @{ n='01'; t='PT1000 4-CH & SPI (MAX31865)';       d='SPI:OK(55/AA) 36.8 C';  s='PASS'; c='#198754' },
-        @{ n='02'; t='DS18B20 Board Sensor (P0.22)';       d='28.5 C | 12bit CRC:OK'; s='PASS'; c='#198754' },
-        @{ n='03'; t='Water Level Floats (P2.7-P2.9)';     d='Lv 2 [P2.7:1 P2.8:1]';  s='PASS'; c='#198754' },
-        @{ n='04'; t='Analog Input ADC0 (P1.30)';          d='ADC:2048 (1650mV)';     s='PASS'; c='#198754' },
-        @{ n='05'; t='EEPROM 24C256 (I2C1 P0.0/P0.1)';     d='0x50 ACK | Bus:1/1';    s='PASS'; c='#198754' },
-        @{ n='06'; t='Safety IRQ Guard (P2.5 EINT3)';      d='ARM Up L:1/1 OK';       s='PASS'; c='#198754' },
-        @{ n='07'; t='Actuators (Pumps, Fan, Heater, LED)';d='All Safe OFF (No Drn)'; s='PASS'; c='#198754' },
-        @{ n='08'; t='Comm Bus (UART1 HMI & UART2)';       d='115200 8N1 OK';         s='CHECK';c='#0B5ED7' }
+        @{ t='PT1000 4-CH & SPI';            s='chk_ok.png'   },
+        @{ t='DS18B20 Sensor (P0.22)';       s='chk_ok.png'   },
+        @{ t='Water Level Floats';           s='chk_ok.png'   },
+        @{ t='Analog ADC0 (P1.30)';          s='chk_ok.png'   },
+        @{ t='EEPROM 24C256 (I2C1)';         s='chk_ok.png'   },
+        @{ t='Safety IRQ Guard (P2.5)';      s='chk_ok.png'   },
+        @{ t='Actuators (Pumps, Fan, Heat)'; s='chk_ok.png'   },
+        @{ t='Comm Bus (UART1 & UART2)';     s='chk_run.png'  }
     )
 
     for ($i = 0; $i -lt 8; $i++) {
-        $ry = 98 + $i * 36
-        $r = $rows[$i]
-        $idxPath = New-RoundedRect 34 ($ry + 2) 30 26 5
-        $g.FillPath($bNavy, $idxPath); $idxPath.Dispose()
-        $g.DrawString($r.n, $fIdx, $bW, [Drawing.RectangleF]::new(34, $ry + 2, 30, 26), $sfC)
-        $g.DrawString($r.t, $fLbl, $bDark, 72, $ry + 6)
-        Draw-Well $g 360 $ry 294 30 '#C8D6E8' '#48648B' 5
-        Draw-Well $g 664 $ry 100 30 '#D2DFEE' '#48648B' 5
+        $ry = 66 + $i * 39
+        if ($i -gt 0) { $g.DrawLine($rowSep, 414, $ry - 4, 758, $ry - 4) }
+        $g.DrawString($rows[$i].t, $fLbl, $bDark, 450, $ry + 5)
         if ($withSampleText) {
-            $g.DrawString($r.d, $fDet, $bDark, 368, $ry + 7)
-            $pB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml($r.c))
-            $g.FillRectangle($pB, 666, $ry + 2, 96, 26); $pB.Dispose()
-            $g.DrawString($r.s, $fBadge, $bW, [Drawing.RectangleF]::new(666, $ry + 2, 96, 26), $sfC)
+            $icImg = [Drawing.Image]::FromFile((Join-Path $assetsDir ('icons\' + $rows[$i].s)))
+            $g.DrawImage($icImg, 414, $ry + 3, 24, 24)
+            $icImg.Dispose()
         }
     }
+    $sepP.Dispose(); $rowSep.Dispose()
 
-    # Bottom loading bar card (x: 22, y: 402, w: 620, h: 66)
-    Draw-Card $g 22 402 620 66 ''
-    Draw-Well $g 34 434 596 24 '#C8D6E8' '#48648B' 5
+    # Bottom Loading Bar Card (x: 24, y: 400, w: 618, h: 62)
+    Draw-Card $g 24 400 618 62 ''
+    Draw-Well $g 36 432 594 20 '#C8D6E8' '#48648B' 5
     if ($withSampleText) {
-        $g.DrawString('Checking Comm Bus (UART1 & UART2)...', $fLbl, $bDark, 36, 409)
-        $sfR = [Drawing.StringFormat]::new(); $sfR.Alignment = [Drawing.StringAlignment]::Far
-        $g.DrawString('88%', $fLbl, $bNavy, [Drawing.RectangleF]::new(548, 409, 80, 22), $sfR); $sfR.Dispose()
+        $fM = [Drawing.Font]::new('Segoe UI', 13, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+        $g.DrawString('Checking Comm Bus (UART1 & UART2)...', $fM, $bDark, 38, 408)
+        $g.DrawString('88%', $fM, $bNavy, [Drawing.RectangleF]::new(548, 408, 80, 20), $sfR)
+        $fM.Dispose()
         $barB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0B5ED7'))
-        $g.FillRectangle($barB, 37, 437, 519, 18); $barB.Dispose()
+        $g.FillRectangle($barB, 39, 435, 518, 14); $barB.Dispose()
     }
 
-    # Bottom-right Skip / Continue button (x: 654, y: 406, w: 124, h: 58)
-    Draw-MedButton $g 654 406 124 58 'Enter >' 'center' $true
+    # Bottom-right Enter > button (x: 654, y: 402, w: 122, h: 58)
+    Draw-MedButton $g 654 402 122 58 'Enter >' 'center' $true
 
-    $fBadge.Dispose(); $fIdx.Dispose(); $fLbl.Dispose(); $fDet.Dispose()
-    $bW.Dispose(); $bDark.Dispose(); $bNavy.Dispose(); $sfC.Dispose()
+    $fLbl.Dispose(); $bDark.Dispose(); $bNavy.Dispose(); $bMuted.Dispose(); $sfC.Dispose(); $sfR.Dispose()
     Save-Canvas $bmp $outFile
     $g.Dispose(); $bmp.Dispose()
 }
 
 Render-HeaderIcons
 Render-StartButtonSprites
+Render-CheckSprites
 Render-Home $false 'home.png';         Render-Home $true 'home-preview.png'
 Render-Menu $false 'menu.png';         Render-Menu $true 'menu-preview.png'
 Render-Network $false 'network.png';   Render-Network $true 'network-preview.png'
@@ -1536,4 +1615,4 @@ Render-SvcOut $false 'svc_out.png';    Render-SvcOut $true 'svc_out-preview.png'
 Render-SvcSens $false 'svc_sens.png';  Render-SvcSens $true 'svc_sens-preview.png'
 Render-SvcBus $false 'svc_bus.png';    Render-SvcBus $true 'svc_bus-preview.png'
 Render-Startup $false 'startup.png';   Render-Startup $true 'startup-preview.png'
-Write-Output 'Rendered 18 production PNGs + 18 previews + 35 sprites.'
+Write-Output 'Rendered 18 production PNGs + 18 previews + 40 sprites.'

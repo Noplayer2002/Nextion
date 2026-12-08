@@ -38,41 +38,43 @@
 
           <!-- ==================== PAGE 17: STARTUP HARDWARE SELF-CHECK ==================== -->
           <section class="startup-screen page-view" id="page-startup" hidden>
-            <div class="startup-banner">
-              <div>
-                <div class="startup-title">SYSTEM STARTUP · HARDWARE SELF-CHECK</div>
-                <div class="startup-sub">LPC1768 Plasma Thawing Bath · Top-to-Bottom Hardware Verification (Excl. Drain)</div>
+            <div class="startup-main">
+              <div class="startup-hero">
+                <img src="brand_logo.png" alt="Medical Logo" class="startup-logo">
+                <div class="startup-hero-div"></div>
+                <div class="startup-hero-title">PLASMA THAWING BATH</div>
+                <div class="startup-hero-sub">Model v2 · System Boot Self-Check</div>
               </div>
-              <div class="startup-badge">POST · NO DRAIN</div>
+
+              <div class="startup-chk-card">
+                <div class="startup-chk-head">
+                  <span class="card-kicker">HARDWARE SELF-CHECK</span>
+                  <span class="startup-chk-note">Excl. Drain</span>
+                </div>
+                <div class="startup-list" id="startup-list">
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-0"></span><span class="st-name">PT1000 4-CH &amp; SPI</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-1"></span><span class="st-name">DS18B20 Sensor (P0.22)</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-2"></span><span class="st-name">Water Level Floats</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-3"></span><span class="st-name">Analog ADC0 (P1.30)</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-4"></span><span class="st-name">EEPROM 24C256 (I2C1)</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-5"></span><span class="st-name">Safety IRQ Guard (P2.5)</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-6"></span><span class="st-name">Actuators (Pumps, Fan, Heat)</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-7"></span><span class="st-name">Comm Bus (UART1 &amp; UART2)</span></div>
+                </div>
+              </div>
             </div>
 
-            <div class="startup-body">
-              <div class="panel-card startup-card">
-                <span class="card-kicker">HARDWARE CHECKLIST (TOP TO BOTTOM · EXCLUDING DRAIN VALVE)</span>
-                <div class="startup-list" id="startup-list">
-                  <div class="startup-row" data-step="0"><span class="st-num">01</span><span class="st-name">PT1000 4-CH &amp; SPI (MAX31865)</span><span class="st-det" id="boot-det-0">Pending...</span><span class="st-pill is-wait" id="boot-st-0">WAIT</span></div>
-                  <div class="startup-row" data-step="1"><span class="st-num">02</span><span class="st-name">DS18B20 Board Sensor (P0.22)</span><span class="st-det" id="boot-det-1">Pending...</span><span class="st-pill is-wait" id="boot-st-1">WAIT</span></div>
-                  <div class="startup-row" data-step="2"><span class="st-num">03</span><span class="st-name">Water Level Floats (P2.7-P2.9)</span><span class="st-det" id="boot-det-2">Pending...</span><span class="st-pill is-wait" id="boot-st-2">WAIT</span></div>
-                  <div class="startup-row" data-step="3"><span class="st-num">04</span><span class="st-name">Analog Input ADC0 (P1.30)</span><span class="st-det" id="boot-det-3">Pending...</span><span class="st-pill is-wait" id="boot-st-3">WAIT</span></div>
-                  <div class="startup-row" data-step="4"><span class="st-num">05</span><span class="st-name">EEPROM 24C256 (I2C1 P0.0/P0.1)</span><span class="st-det" id="boot-det-4">Pending...</span><span class="st-pill is-wait" id="boot-st-4">WAIT</span></div>
-                  <div class="startup-row" data-step="5"><span class="st-num">06</span><span class="st-name">Safety IRQ Guard (P2.5 EINT3)</span><span class="st-det" id="boot-det-5">Pending...</span><span class="st-pill is-wait" id="boot-st-5">WAIT</span></div>
-                  <div class="startup-row" data-step="6"><span class="st-num">07</span><span class="st-name">Actuators (Pumps, Fan, Heater, LED)</span><span class="st-det" id="boot-det-6">Pending...</span><span class="st-pill is-wait" id="boot-st-6">WAIT</span></div>
-                  <div class="startup-row" data-step="7"><span class="st-num">08</span><span class="st-name">Comm Bus (UART1 HMI &amp; UART2)</span><span class="st-det" id="boot-det-7">Pending...</span><span class="st-pill is-wait" id="boot-st-7">WAIT</span></div>
+            <div class="startup-foot">
+              <div class="panel-card startup-prog-card">
+                <div class="startup-prog-head">
+                  <span id="boot-msg">Initializing hardware self-check...</span>
+                  <strong id="boot-pct">0%</strong>
+                </div>
+                <div class="startup-track">
+                  <div class="startup-fill" id="boot-bar" style="width:0%"></div>
                 </div>
               </div>
-
-              <div class="startup-foot">
-                <div class="panel-card startup-prog-card">
-                  <div class="startup-prog-head">
-                    <span id="boot-msg">Initializing hardware self-check...</span>
-                    <strong id="boot-pct">0%</strong>
-                  </div>
-                  <div class="startup-track">
-                    <div class="startup-fill" id="boot-bar" style="width:0%"></div>
-                  </div>
-                </div>
-                <button type="button" class="med-btn is-primary startup-enter-btn" id="btn-boot-enter">Enter &gt;</button>
-              </div>
+              <button type="button" class="med-btn is-primary startup-enter-btn" id="btn-boot-enter">Enter &gt;</button>
             </div>
           </section>
 

@@ -116,6 +116,7 @@ const WL_BASE = 30;   // 30: unknown; 31..34 neutral; 35..38 blue; 39..42 green;
 const START_UP_PIC = 51;
 const START_DOWN_PIC = 52;
 const LED_BASE = 53;  // 53: dim, 54: green, 55: yellow, 56: red
+const CHK_BASE = 57;  // 57: wait, 58: run, 59: ok (✓), 60: err (✕), 61: warn (!)
 
 const txFixed = (fc, pay) => [
   `${HT('cfgTx')}="${proto.encode(fc, pay).slice(0, -2)}"`,
@@ -2150,15 +2151,15 @@ const svcBusComps = [
 event(svcBusComps[0], 'codesloadend', ['recmod=1', ...clockLines, ...renderSvcBusLines()]);
 
 // ==================== PAGE 17: STARTUP HARDWARE SELF-CHECK (pic = 21) ====================
-const startupItems = [
-  { msg: 'Checking 01/08: PT1000 & SPI...',    detailExpr: HT('svcSpi') },
-  { msg: 'Checking 02/08: DS18B20 P0.22...',   detailExpr: HT('svcDs18') },
-  { msg: 'Checking 03/08: Water Floats...',    detailExpr: HT('svcWl') },
-  { msg: 'Checking 04/08: ADC0 P1.30...',      detailExpr: HT('svcP130') },
-  { msg: 'Checking 05/08: EEPROM 24C256...',   detailExpr: HT('svcEep') },
-  { msg: 'Checking 06/08: P2.5 IRQ Guard...',  detailExpr: HT('svcP25') },
-  { msg: 'Checking 07/08: Actuators (No Drn)', detailExpr: '"Pumps/Fan/Heat/LED OFF"' },
-  { msg: 'Checking 08/08: UART1 & UART2...',   detailExpr: HT('svcU1') }
+const startupMsgs = [
+  'Checking PT1000 4-CH & SPI...',
+  'Checking DS18B20 Sensor (P0.22)...',
+  'Checking Water Level Floats...',
+  'Checking Analog ADC0 (P1.30)...',
+  'Checking EEPROM 24C256 (I2C1)...',
+  'Checking Safety IRQ Guard (P2.5)...',
+  'Checking Actuators (Excl. Drain)...',
+  'Checking Comm Bus (UART1 & UART2)...'
 ];
 
 function renderStartupLines() {
@@ -2177,70 +2178,61 @@ function renderStartupLines() {
     `bootMsg.txt="Standalone boot ready (no MCU)"`,
     `}`
   ];
-  startupItems.forEach((it, idx) => {
-    lines.push(`if(bootStep.val==${idx})`, `{`, `bootMsg.txt="${it.msg}"`, `}`);
+  startupMsgs.forEach((msg, idx) => {
+    lines.push(`if(bootStep.val==${idx})`, `{`, `bootMsg.txt="${msg}"`, `}`);
   });
 
-  // Loading progress bar inside track well (x: 37, y: 437, w: 590, h: 18)
+  // Loading progress bar inside track well (x: 39, y: 435, w: 588, h: 14)
   lines.push(
-    `fill 37,437,590,18,${COL_WELL_OFF}`,
+    `fill 39,435,588,14,${COL_WELL_OFF}`,
     `nTmp.val=bootPctV.val*59`,
     `nTmp.val=nTmp.val/10`,
+    `if(nTmp.val>588)`, `{`, `nTmp.val=588`, `}`,
     `if(nTmp.val>0)`, `{`,
-    `if(bootStep.val<8)`, `{`, `fill 37,437,nTmp.val,18,${COL_BLUE}`, `}`,
-    `if(bootStep.val>=8&&${H('bootFail')}==0)`, `{`, `fill 37,437,nTmp.val,18,${COL_GREEN}`, `}`,
-    `if(bootStep.val>=8&&${H('bootFail')}>0)`, `{`, `fill 37,437,nTmp.val,18,${COL_YELLOW}`, `}`,
+    `if(bootStep.val<8)`, `{`, `fill 39,435,nTmp.val,14,${COL_BLUE}`, `}`,
+    `if(bootStep.val>=8&&${H('bootFail')}==0)`, `{`, `fill 39,435,nTmp.val,14,${COL_GREEN}`, `}`,
+    `if(bootStep.val>=8&&${H('bootFail')}>0)`, `{`, `fill 39,435,nTmp.val,14,${COL_YELLOW}`, `}`,
     `}`
   );
 
-  // Top-to-bottom 8 hardware rows (excluding Drain)
-  startupItems.forEach((it, idx) => {
+  // Compact top-to-bottom 8 checkmark icon sprites (excluding Drain)
+  for (let idx = 0; idx < 8; idx++) {
     const bit = 1 << idx;
     lines.push(
       `if(bootStep.val>${idx})`, `{`,
       `if(${H('bootLive')}==1)`, `{`,
-      `chkD${idx}.txt=${it.detailExpr}`,
       `nMin.val=${H('bootPass')}/${bit}`, `nMin.val=nMin.val%2`,
       `nSec.val=${H('bootFail')}/${bit}`, `nSec.val=nSec.val%2`,
-      `chkS${idx}.txt="WARN"`, `chkS${idx}.bco=${COL_YELLOW}`, `chkS${idx}.pco=${COL_WHITE}`,
-      `if(nMin.val==1)`, `{`, `chkS${idx}.txt="PASS"`, `chkS${idx}.bco=${COL_GREEN}`, `chkS${idx}.pco=${COL_WHITE}`, `}`,
-      `if(nSec.val==1)`, `{`, `chkS${idx}.txt="FAIL"`, `chkS${idx}.bco=${COL_RED}`, `chkS${idx}.pco=${COL_WHITE}`, `}`,
+      `chkI${idx}.pic=${CHK_BASE + 4}`,
+      `if(nMin.val==1)`, `{`, `chkI${idx}.pic=${CHK_BASE + 2}`, `}`,
+      `if(nSec.val==1)`, `{`, `chkI${idx}.pic=${CHK_BASE + 3}`, `}`,
       `}else`, `{`,
-      `chkD${idx}.txt="Waiting LPC1768 UART1..."`,
-      `chkS${idx}.txt="LOCAL"`, `chkS${idx}.bco=${COL_YELLOW}`, `chkS${idx}.pco=${COL_WHITE}`,
+      `chkI${idx}.pic=${CHK_BASE + 4}`,
       `}`,
       `}`,
-      `if(bootStep.val==${idx})`, `{`,
-      `chkD${idx}.txt="Checking hardware..."`,
-      `chkS${idx}.txt="CHECK"`, `chkS${idx}.bco=${COL_BLUE}`, `chkS${idx}.pco=${COL_WHITE}`,
-      `}`,
-      `if(bootStep.val<${idx})`, `{`,
-      `chkD${idx}.txt="Pending..."`,
-      `chkS${idx}.txt="WAIT"`, `chkS${idx}.bco=${COL_WELL_OFF}`, `chkS${idx}.pco=${COL_SUB}`,
-      `}`
+      `if(bootStep.val==${idx})`, `{`, `chkI${idx}.pic=${CHK_BASE + 1}`, `}`,
+      `if(bootStep.val<${idx})`, `{`, `chkI${idx}.pic=${CHK_BASE}`, `}`
     );
-  });
+  }
   return lines;
 }
 
 const startupComps = [
   pageRoot('startup'),
   picture(21),
-  ...Array.from({ length: 8 }, (_, i) => [
-    apply(text(`chkD${i}`, 366, 101 + i * 36, 282, 24, 'Pending...', 21, FONT_18), {
-      xcen: 0, pco: COL_DARK, txt_maxl: 36, vscope: 0
-    }),
-    apply(text(`chkS${i}`, 666, 100 + i * 36, 96, 26, 'WAIT', 21, FONT_18), {
-      sta: 1, xcen: 1, bco: COL_WELL_OFF, pco: COL_SUB, txt_maxl: 12, vscope: 0
-    })
-  ]).flat(),
-  apply(text('bootMsg', 34, 408, 506, 22, 'Initializing hardware self-check...', 21, FONT_18), {
+  ...Array.from({ length: 8 }, (_, i) => {
+    const iy = 69 + i * 39;
+    return apply(picture(CHK_BASE), {
+      objname: `chkI${i}`, x: 414, y: iy, w: 24, h: 24, endx: 437, endy: iy + 23, vscope: 0
+    });
+  }),
+  apply(text('bootMsg', 36, 406, 510, 22, 'Initializing hardware self-check...', 21, FONT_18), {
     xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0
   }),
-  apply(text('bootPct', 546, 408, 84, 22, '0%', 21, FONT_18), {
+  apply(text('bootPct', 552, 406, 78, 22, '0%', 21, FONT_18), {
     xcen: 2, pco: COL_BLUE, txt_maxl: 8, vscope: 0
   }),
-  pressHotspot(21, 'btnSkip', 654, 406, 124, 58, ['page 0']),
+  pressHotspot(21, 'btnSkip', 654, 402, 122, 58, ['page 0']),
   number('bootStep', 0), number('bootTick', 0), number('bootPctV', 0), number('bootDone', 0),
   number('nTmp', 0), number('nMin', 0), number('nSec', 0),
   number('rxF0', 0), number('rxF1', 0), number('rxF2', 0), number('rxF3', 0), number('rxF4', 0), number('rxF5', 0),
@@ -2309,7 +2301,8 @@ const iconFiles = [
   ),
   'start_up.png',
   'start_down.png',
-  'led_dim.png', 'led_green.png', 'led_yellow.png', 'led_red.png'
+  'led_dim.png', 'led_green.png', 'led_yellow.png', 'led_red.png',
+  'chk_wait.png', 'chk_run.png', 'chk_ok.png', 'chk_err.png', 'chk_warn.png'
 ];
 const iconAssets = iconFiles.map((f, idx) => ({
   picId: WIFI_BASE + idx,

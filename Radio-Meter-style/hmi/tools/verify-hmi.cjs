@@ -16,6 +16,7 @@ const WL_BASE = 30;
 const START_UP_PIC = 51;
 const START_DOWN_PIC = 52;
 const LED_BASE = 53;
+const CHK_BASE = 57;
 
 const defaultPrimary = path.join(v2Root, 'hmi/build/may_ra_dong_v2.HMI');
 const defaultFallback = path.join(v2Root, 'hmi/build/may_ra_dong_v2_updated.HMI');
@@ -497,12 +498,12 @@ for (const pgIdx of [0, 14, 15, 16, 17]) {
   assert.equal(vm.context.recmod, 1, `codesloadend on page ${pgIdx} must set recmod=1`);
 }
 
-// Page 17: Startup Hardware Self-Check (W5E top-to-bottom checklist + loading bar + auto-enter Home)
+// Page 17: Startup Hardware Self-Check (W5E compact checkmark sprites + loading bar + auto-enter Home)
 assert.ok(/\bpage\s+17\b/.test(programTxt), 'Program.s must boot into startup page 17');
 bindPage(17);
 assert.equal(vm.context.bootPct.txt, '0%');
-assert.equal(vm.context.chkS0.txt, 'CHECK');
-assert.equal(vm.context.chkS7.txt, 'WAIT');
+assert.equal(vm.context.chkI0.pic, CHK_BASE + 1, 'Row 0 must start in CHECK sprite');
+assert.equal(vm.context.chkI7.pic, CHK_BASE, 'Row 7 must start in WAIT sprite');
 // Feed W5E with step=8, pct=100, pass=0xDF (bit5=0), fail=0x20 (P2.5 IRQ fault)
 vm.push(proto.encode(0x5E, '8,100,223,32'));
 runTimer(17, 'tmUart');
@@ -510,11 +511,10 @@ assert.equal(vm.home.bootLive.val, 1, 'W5E must mark bootLive=1');
 assert.equal(vm.home.bootTarget.val, 8, 'W5E must set bootTarget=8');
 for (let step = 0; step < 8; step++) runTimer(17, 'tmBoot');
 assert.equal(vm.context.bootPct.txt, '100%', 'Startup progress must reach 100% after 8 steps');
-assert.equal(vm.context.chkS0.txt, 'PASS', 'Row 0 (PT1000 & SPI) must show PASS');
-assert.equal(vm.context.chkS5.txt, 'FAIL', 'Row 5 (P2.5 IRQ bit5) must show FAIL');
-assert.equal(vm.context.chkS6.txt, 'PASS', 'Row 6 (Actuators excl. Drain) must show PASS');
-assert.equal(vm.context.chkS7.txt, 'PASS', 'Row 7 (UART1 & UART2) must show PASS');
-assert.equal(vm.context.chkD6.txt, 'Pumps/Fan/Heat/LED OFF');
+assert.equal(vm.context.chkI0.pic, CHK_BASE + 2, 'Row 0 (PT1000 & SPI) must show green checkmark sprite');
+assert.equal(vm.context.chkI5.pic, CHK_BASE + 3, 'Row 5 (P2.5 IRQ bit5) must show red cross sprite');
+assert.equal(vm.context.chkI6.pic, CHK_BASE + 2, 'Row 6 (Actuators excl. Drain) must show green checkmark sprite');
+assert.equal(vm.context.chkI7.pic, CHK_BASE + 2, 'Row 7 (UART1 & UART2) must show green checkmark sprite');
 // 6 ticks hold at 100% -> auto-enter page 0 (Home)
 for (let t = 0; t < 6; t++) runTimer(17, 'tmBoot');
 assert.equal(vm.context.page, 0, 'Startup must auto-enter Home (page 0) after completion');

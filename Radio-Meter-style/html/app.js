@@ -412,15 +412,15 @@
     renderStartup();
   }
 
-  const bootItems = [
-    { msg: 'Checking 01/08: PT1000 & SPI...',    det: () => state.svcSpi !== '--' ? state.svcSpi : 'SPI:OK(55/AA) DRDY:OK' },
-    { msg: 'Checking 02/08: DS18B20 P0.22...',   det: () => state.svcDs18 !== '--' ? state.svcDs18 : '28.5 C | 12bit | CRC:OK' },
-    { msg: 'Checking 03/08: Water Floats...',    det: () => state.svcWl !== '--' ? state.svcWl : 'Lv 2 [P2.7:1 P2.8:1 P2.9:0]' },
-    { msg: 'Checking 04/08: ADC0 P1.30...',      det: () => state.svcP130 !== '--' ? state.svcP130 : 'ADC:2048 (1650mV / 1.65V)' },
-    { msg: 'Checking 05/08: EEPROM 24C256...',   det: () => state.svcEep !== '--' ? state.svcEep : '0x50 ACK | Bus:1/1' },
-    { msg: 'Checking 06/08: P2.5 IRQ Guard...',  det: () => state.svcP25 !== '--' ? state.svcP25 : 'ARM Up L:1/1 IRQ:0 OK' },
-    { msg: 'Checking 07/08: Actuators (No Drn)', det: () => 'Pumps/Fan/Heat/LED Safe OFF' },
-    { msg: 'Checking 08/08: UART1 & UART2...',   det: () => state.svcU1 !== '--' ? state.svcU1 : '115200 8N1 OK' }
+  const bootMsgs = [
+    'Checking PT1000 4-CH & SPI...',
+    'Checking DS18B20 Sensor (P0.22)...',
+    'Checking Water Level Floats...',
+    'Checking Analog ADC0 (P1.30)...',
+    'Checking EEPROM 24C256 (I2C1)...',
+    'Checking Safety IRQ Guard (P2.5)...',
+    'Checking Actuators (Excl. Drain)...',
+    'Checking Comm Bus (UART1 & UART2)...'
   ];
 
   function renderStartup() {
@@ -431,31 +431,28 @@
     bar.classList.toggle('is-pass', state.bootStep >= 8 && state.bootFail === 0);
     bar.classList.toggle('is-warn', state.bootStep >= 8 && state.bootFail > 0);
     if (state.bootStep < 8) {
-      $('boot-msg').textContent = bootItems[state.bootStep].msg;
+      $('boot-msg').textContent = bootMsgs[state.bootStep];
     } else if (state.bootFail === 0) {
       $('boot-msg').textContent = 'All 8 hardware checks PASSED (excl. Drain)';
     } else {
       $('boot-msg').textContent = 'Hardware check complete (fault detected)';
     }
-    bootItems.forEach((it, idx) => {
-      const detEl = $(`boot-det-${idx}`);
+    for (let idx = 0; idx < 8; idx++) {
       const stEl = $(`boot-st-${idx}`);
-      stEl.className = 'st-pill';
+      stEl.className = 'st-ico';
+      stEl.textContent = '';
       if (idx < state.bootStep) {
-        detEl.textContent = it.det();
         const isFail = ((state.bootFail >> idx) & 1) === 1;
         const isPass = ((state.bootPass >> idx) & 1) === 1;
-        if (isFail) { stEl.textContent = 'FAIL'; stEl.classList.add('is-fail'); }
-        else if (isPass) { stEl.textContent = 'PASS'; stEl.classList.add('is-pass'); }
-        else { stEl.textContent = 'WARN'; stEl.classList.add('is-warn'); }
+        if (isFail) { stEl.textContent = '✕'; stEl.classList.add('is-fail'); }
+        else if (isPass) { stEl.textContent = '✓'; stEl.classList.add('is-pass'); }
+        else { stEl.textContent = '!'; stEl.classList.add('is-warn'); }
       } else if (idx === state.bootStep) {
-        detEl.textContent = 'Checking hardware...';
-        stEl.textContent = 'CHECK'; stEl.classList.add('is-check');
+        stEl.classList.add('is-check');
       } else {
-        detEl.textContent = 'Pending...';
-        stEl.textContent = 'WAIT'; stEl.classList.add('is-wait');
+        stEl.classList.add('is-wait');
       }
-    });
+    }
   }
 
   function renderHistory() {
