@@ -38,43 +38,50 @@
 
           <!-- ==================== PAGE 17: STARTUP HARDWARE SELF-CHECK ==================== -->
           <section class="startup-screen page-view" id="page-startup" hidden>
-            <div class="startup-main">
-              <div class="startup-hero">
-                <img src="brand_logo.png" alt="Medical Logo" class="startup-logo">
-                <div class="startup-hero-div"></div>
-                <div class="startup-hero-title">PLASMA THAWING BATH</div>
-                <div class="startup-hero-sub">Model v2 · System Boot Self-Check</div>
-              </div>
-
-              <div class="startup-chk-card">
-                <div class="startup-chk-head">
-                  <span class="card-kicker">HARDWARE SELF-CHECK</span>
-                  <span class="startup-chk-note">Excl. Drain</span>
-                </div>
-                <div class="startup-list" id="startup-list">
-                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-0"></span><span class="st-name">PT1000 4-CH &amp; SPI</span></div>
-                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-1"></span><span class="st-name">DS18B20 Sensor (P0.22)</span></div>
-                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-2"></span><span class="st-name">Water Level Floats</span></div>
-                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-3"></span><span class="st-name">Analog ADC0 (P1.30)</span></div>
-                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-4"></span><span class="st-name">EEPROM 24C256 (I2C1)</span></div>
-                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-5"></span><span class="st-name">Safety IRQ Guard (P2.5)</span></div>
-                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-6"></span><span class="st-name">Actuators (Pumps, Fan, Heat)</span></div>
-                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-7"></span><span class="st-name">Comm Bus (UART1 &amp; UART2)</span></div>
-                </div>
-              </div>
+            <div class="startup-topbar">
+              <strong>SYSTEM STARTUP</strong>
+              <span>HARDWARE POST · EXCL. DRAIN</span>
             </div>
-
-            <div class="startup-foot">
-              <div class="panel-card startup-prog-card">
-                <div class="startup-prog-head">
-                  <span id="boot-msg">Initializing hardware self-check...</span>
-                  <strong id="boot-pct">0%</strong>
+            <div class="startup-wrap">
+              <div class="startup-main">
+                <div class="startup-hero">
+                  <img src="brand_logo.png" alt="Medical Logo" class="startup-logo">
+                  <div class="startup-hero-div"></div>
+                  <div class="startup-hero-title">PLASMA THAWING BATH</div>
+                  <div class="startup-hero-sub">Model v2 · LPC1768 Clinical Controller</div>
                 </div>
-                <div class="startup-track">
-                  <div class="startup-fill" id="boot-bar" style="width:0%"></div>
+
+                <div class="startup-chk-card">
+                  <div class="startup-chk-head">
+                    <span class="card-kicker">SELF-CHECK</span>
+                    <span class="startup-chk-note">NO DRAIN</span>
+                  </div>
+                  <div class="startup-list" id="startup-list">
+                    <div class="startup-row"><span class="st-ico is-wait" id="boot-st-0"></span><span class="st-name">PT1000 4-CH &amp; SPI</span></div>
+                    <div class="startup-row"><span class="st-ico is-wait" id="boot-st-1"></span><span class="st-name">DS18B20 (P0.22)</span></div>
+                    <div class="startup-row"><span class="st-ico is-wait" id="boot-st-2"></span><span class="st-name">Water Level Floats</span></div>
+                    <div class="startup-row"><span class="st-ico is-wait" id="boot-st-3"></span><span class="st-name">Analog ADC0 (P1.30)</span></div>
+                    <div class="startup-row"><span class="st-ico is-wait" id="boot-st-4"></span><span class="st-name">EEPROM 24C256</span></div>
+                    <div class="startup-row"><span class="st-ico is-wait" id="boot-st-5"></span><span class="st-name">Safety IRQ (P2.5)</span></div>
+                    <div class="startup-row"><span class="st-ico is-wait" id="boot-st-6"></span><span class="st-name">Actuators (No Drain)</span></div>
+                    <div class="startup-row"><span class="st-ico is-wait" id="boot-st-7"></span><span class="st-name">UART1 &amp; UART2 Bus</span></div>
+                  </div>
+                  <div class="startup-chk-foot">8 Hardware Checks · Top to Bottom</div>
                 </div>
               </div>
-              <button type="button" class="med-btn is-primary startup-enter-btn" id="btn-boot-enter">Enter &gt;</button>
+
+              <div class="startup-foot">
+                <div class="panel-card startup-prog-card">
+                  <div class="startup-prog-head">
+                    <span id="boot-msg">Initializing hardware self-check...</span>
+                    <strong id="boot-pct">0%</strong>
+                  </div>
+                  <div class="startup-track">
+                    <div class="startup-fill" id="boot-bar" style="width:0%"></div>
+                  </div>
+                </div>
+                <button type="button" class="med-btn is-primary startup-enter-btn" id="btn-boot-enter">Enter &gt;</button>
+              </div>
             </div>
           </section>
 

@@ -2182,20 +2182,20 @@ function renderStartupLines() {
     lines.push(`if(bootStep.val==${idx})`, `{`, `bootMsg.txt="${msg}"`, `}`);
   });
 
-  // Loading progress bar inside track well (x: 39, y: 435, w: 588, h: 14)
+  // Loading progress bar inside track well (x: 37, y: 438, w: 604, h: 12)
   lines.push(
-    `fill 39,435,588,14,${COL_WELL_OFF}`,
-    `nTmp.val=bootPctV.val*59`,
-    `nTmp.val=nTmp.val/10`,
-    `if(nTmp.val>588)`, `{`, `nTmp.val=588`, `}`,
+    `fill 37,438,604,12,${COL_WELL_OFF}`,
+    `nTmp.val=bootPctV.val*604`,
+    `nTmp.val=nTmp.val/100`,
+    `if(nTmp.val>604)`, `{`, `nTmp.val=604`, `}`,
     `if(nTmp.val>0)`, `{`,
-    `if(bootStep.val<8)`, `{`, `fill 39,435,nTmp.val,14,${COL_BLUE}`, `}`,
-    `if(bootStep.val>=8&&${H('bootFail')}==0)`, `{`, `fill 39,435,nTmp.val,14,${COL_GREEN}`, `}`,
-    `if(bootStep.val>=8&&${H('bootFail')}>0)`, `{`, `fill 39,435,nTmp.val,14,${COL_YELLOW}`, `}`,
+    `if(bootStep.val<8)`, `{`, `fill 37,438,nTmp.val,12,${COL_BLUE}`, `}`,
+    `if(bootStep.val>=8&&${H('bootFail')}==0)`, `{`, `fill 37,438,nTmp.val,12,${COL_GREEN}`, `}`,
+    `if(bootStep.val>=8&&${H('bootFail')}>0)`, `{`, `fill 37,438,nTmp.val,12,${COL_YELLOW}`, `}`,
     `}`
   );
 
-  // Compact top-to-bottom 8 checkmark icon sprites (excluding Drain)
+  // Compact top-to-bottom 8 checkmark icon sprites (18x18, excluding Drain)
   for (let idx = 0; idx < 8; idx++) {
     const bit = 1 << idx;
     lines.push(
@@ -2221,18 +2221,18 @@ const startupComps = [
   pageRoot('startup'),
   picture(21),
   ...Array.from({ length: 8 }, (_, i) => {
-    const iy = 69 + i * 39;
+    const iy = 97 + i * 32;
     return apply(picture(CHK_BASE), {
-      objname: `chkI${i}`, x: 414, y: iy, w: 24, h: 24, endx: 437, endy: iy + 23, vscope: 0
+      objname: `chkI${i}`, x: 520, y: iy, w: 18, h: 18, endx: 537, endy: iy + 17, vscope: 0
     });
   }),
-  apply(text('bootMsg', 36, 406, 510, 22, 'Initializing hardware self-check...', 21, FONT_18), {
+  apply(text('bootMsg', 34, 409, 520, 20, 'Initializing hardware self-check...', 21, FONT_18), {
     xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0
   }),
-  apply(text('bootPct', 552, 406, 78, 22, '0%', 21, FONT_18), {
+  apply(text('bootPct', 560, 409, 82, 20, '0%', 21, FONT_18), {
     xcen: 2, pco: COL_BLUE, txt_maxl: 8, vscope: 0
   }),
-  pressHotspot(21, 'btnSkip', 654, 402, 122, 58, ['page 0']),
+  pressHotspot(21, 'btnSkip', 668, 406, 110, 56, ['page 0']),
   number('bootStep', 0), number('bootTick', 0), number('bootPctV', 0), number('bootDone', 0),
   number('nTmp', 0), number('nMin', 0), number('nSec', 0),
   number('rxF0', 0), number('rxF1', 0), number('rxF2', 0), number('rxF3', 0), number('rxF4', 0), number('rxF5', 0),
