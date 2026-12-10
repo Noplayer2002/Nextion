@@ -40,10 +40,13 @@ __attribute__((used)) volatile float    g_pid_out_float    = 0.0f;
 __attribute__((used)) volatile float    g_pid_ui_float     = 0.0f;
 __attribute__((used)) volatile float    g_pid_err_float    = 0.0f;
 __attribute__((used)) volatile uint32_t g_fsm_state        = (uint32_t)STATE_INIT;
+__attribute__((used)) volatile float    g_pid_up_float     = 0.0f;
+__attribute__((used)) volatile uint32_t g_ssr_tick         = 0U;
+__attribute__((used)) volatile uint32_t g_error_code       = 0U;
 
 static PID_Controller_t s_warm_pid;
 static SSR_PwmGen_t     s_warm_pwm;
-static bool             s_manual_override        = false;
+static bool             s_heater_manual_override = false;
 static bool             s_boot_post_actuators_ok = true;
 static uint32_t         s_pid_last_ms            = 0U;
 static uint32_t         s_pwm_last_ms            = 0U;
@@ -112,7 +115,7 @@ static void sync_machine_from_diag(void) {
     g_machine.heater_duty = Heater_GetDuty();
     g_machine.pumps_active = (g_swd_diag.io.pumps_mask != 0U);
     g_machine.fan_active  = (g_swd_diag.io.fan_on != 0U);
-    if (s_manual_override) {
+    if (s_heater_manual_override) {
         g_machine.fsm_state  = STATE_STANDBY;
         g_machine.error_code = (g_swd_diag.p25.fault_latched != 0U) ? ERR_COMM_TIMEOUT : ERR_NONE;
     }
@@ -154,6 +157,9 @@ static void sync_machine_from_diag(void) {
     g_pid_ui_float     = s_warm_pid.last_ui;
     g_pid_err_float    = s_warm_pid.last_err;
     g_fsm_state        = (uint32_t)g_machine.fsm_state;
+    g_pid_up_float     = s_warm_pid.last_up;
+    g_ssr_tick         = (uint32_t)s_warm_pwm.tick_cnt;
+    g_error_code       = (uint32_t)g_machine.error_code;
     (void)ch2; (void)ch3;
 }
 
@@ -203,7 +209,7 @@ static void warming_stop_to_safe(FSM_State_t next_state, uint16_t err_code) {
 }
 
 static void warming_enter(uint32_t now_ms) {
-    s_manual_override                   = false;
+    s_heater_manual_override            = false;
     g_hw_test_cfg.heater_outer_enabled  = false;
     PID_Reset(&s_warm_pid);
     SSR_PwmReset(&s_warm_pwm);
@@ -225,7 +231,18 @@ static void warming_enter(uint32_t now_ms) {
 }
 
 static void warming_process(uint32_t now_ms) {
-    if (s_manual_override) {
+    if (s_heater_manual_override) {
+        /* Keep PID telemetry live during Service Heater manual override without driving P2.0 */
+        if (g_machine.pt100_ok && (uint32_t)(now_ms - s_pid_last_ms) >= WARMING_PID_PERIOD_MS) {
+            (void)PID_Compute(&s_warm_pid,
+                              g_machine.sp_t_operator,
+                              g_machine.temp_pt100,
+                              (float)WARMING_PID_PERIOD_MS / 1000.0f,
+                              g_machine.pid_kp,
+                              g_machine.pid_ti,
+                              g_machine.pid_td);
+            s_pid_last_ms = now_ms;
+        }
         return;
     }
 
@@ -277,7 +294,7 @@ static void warming_process(uint32_t now_ms) {
         return;
     }
 
-    if (g_machine.fsm_state == STATE_STANDBY) {
+    if (g_machine.fsm_state == STATE_STANDBY || g_machine.fsm_state == STATE_END) {
         if (g_machine.temp_pt100 < (g_machine.sp_t_operator - WARMING_REENTER_BAND_C)) {
             warming_enter(now_ms);
             return;
@@ -297,6 +314,7 @@ static void warming_process(uint32_t now_ms) {
         }
     }
 
+    /* Run Tustin PI + 100ms SSR PWM across ALL active states (WARMING, STANDBY, RUNNING, END) */
     bool run_pid = ((uint32_t)(now_ms - s_pid_last_ms) >= WARMING_PID_PERIOD_MS);
     bool run_pwm = ((uint32_t)(now_ms - s_pwm_last_ms) >= WARMING_PWM_TICK_MS);
     warming_step_outputs(now_ms, run_pid, run_pwm);
@@ -476,27 +494,24 @@ static void handle_service_command(uint8_t fc, uint8_t len, const char *payload)
 
     switch (fc) {
         case 0x60U: /* STOP ALL actuators safely */
-            s_manual_override    = true;
-            g_machine.fsm_state  = STATE_STANDBY;
-            g_machine.error_code = ERR_NONE;
+            s_heater_manual_override = true;
+            g_machine.fsm_state      = STATE_STANDBY;
+            g_machine.error_code     = ERR_NONE;
             PID_Reset(&s_warm_pid);
             SSR_PwmReset(&s_warm_pwm);
-            s_pid_duty_pct       = 0U;
-            s_heater_mode        = 0U;
-            s_heater_duty        = 0U;
+            s_pid_duty_pct           = 0U;
+            s_heater_mode            = 0U;
+            s_heater_duty            = 0U;
             HWTest_StopAllActuators();
             publish_w50_state();
             s_last_tx_ms = ms_ticks;
-            UART3_Printf("[SVC] STOP ALL actuators (manual override ON)\n");
+            UART3_Printf("[SVC] STOP ALL actuators (heater manual override ON)\n");
             break;
 
-        case 0x61U: /* Digital output control: [id][0|1] */
+        case 0x61U: /* Digital output control: [id][0|1] (does NOT stop PID/Heater) */
             if (len == 2U && (payload[1] == '0' || payload[1] == '1')) {
                 bool on = (payload[1] == '1');
                 char id = payload[0];
-                s_manual_override    = true;
-                g_machine.fsm_state  = STATE_STANDBY;
-                g_machine.error_code = ERR_NONE;
                 if (id >= '1' && id <= '5') {
                     uint32_t mask = (1U << g_hw_pump_pins[id - '1']);
                     if (on) LPC_GPIO2->FIOSET = mask;
@@ -540,9 +555,10 @@ static void handle_service_command(uint8_t fc, uint8_t len, const char *payload)
                     s_heater_period_ms = per;
                     s_heater_on_ms     = ton;
                 }
-                s_manual_override    = true;
-                g_machine.fsm_state  = STATE_STANDBY;
-                g_machine.error_code = ERR_NONE;
+                s_heater_manual_override = true;
+                g_machine.fsm_state      = STATE_STANDBY;
+                g_machine.error_code     = ERR_NONE;
+                Heater_Stop();
                 PID_Reset(&s_warm_pid);
                 SSR_PwmReset(&s_warm_pwm);
                 s_pid_duty_pct = 0U;
@@ -688,9 +704,12 @@ static void handle_hmi_operating_write(uint8_t fc, uint8_t len, const char *payl
     s_last_tx_ms = ms_ticks;
     UART3_Printf("[HMI->ESP] W%02X \"%s\"\n", (unsigned int)fc, wire4);
 
-    if (fc == 0x40U && !s_manual_override && g_machine.pt100_ok &&
-        g_machine.temp_pt100 < (g_machine.sp_t_operator - WARMING_READY_BAND_C)) {
-        warming_enter(ms_ticks);
+    if (fc == 0x40U) {
+        s_heater_manual_override = false;
+        if (g_machine.pt100_ok &&
+            g_machine.temp_pt100 < (g_machine.sp_t_operator - WARMING_READY_BAND_C)) {
+            warming_enter(ms_ticks);
+        }
     }
 }
 
@@ -702,9 +721,23 @@ void Service_OnUartRx(uint8_t uart_port, char cmd, uint8_t fc,
             handle_service_command(fc, len, payload);
         } else if (fc >= 0x40U && fc <= 0x44U && len == 4U) {
             handle_hmi_operating_write(fc, len, payload);
-        } else if ((fc == 0x17U || fc == 0x18U) && len == 14U) {
-            Protocol_SendWrite(fc, payload, len);
-            UART3_Printf("[HMI->ESP] W%02X \"%s\"\n", (unsigned int)fc, payload ? payload : "");
+        } else if (fc == 0x17U && len == 14U) {
+            Protocol_SendWrite(0x17U, payload, len);
+            if (!s_heater_manual_override && g_machine.fsm_state == STATE_STANDBY) {
+                g_machine.fsm_state  = STATE_RUNNING;
+                g_machine.error_code = ERR_NONE;
+                LPC_GPIO2->FIOSET    = PUMP_PINS_MASK;
+                LPC_GPIO0->FIOSET    = (1U << LED_RUN_PIN);
+            }
+            UART3_Printf("[HMI->ESP] W17 Batch Start \"%s\" (FSM=0x%04X)\n",
+                         payload ? payload : "", (unsigned int)g_machine.fsm_state);
+        } else if (fc == 0x18U && len == 14U) {
+            Protocol_SendWrite(0x18U, payload, len);
+            if (g_machine.fsm_state == STATE_RUNNING) {
+                g_machine.fsm_state = STATE_STANDBY;
+            }
+            UART3_Printf("[HMI->ESP] W18 Batch Done \"%s\" (FSM=0x%04X)\n",
+                         payload ? payload : "", (unsigned int)g_machine.fsm_state);
         }
     } else if (uart_port == 2U && cmd == 'W') {
         if (is_esp_display_frame(fc, len) && HMI_BridgeCacheWrite(fc, len, payload)) {
