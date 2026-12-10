@@ -103,6 +103,18 @@ typedef enum {
 // then STATE_STANDBY (0000) when ready. No separate 0006 completion code.
 #define STATE_WARMING ((FSM_State_t)0x0005U)
 
+/* Auto-warming Tustin discrete PI parameters (ported from medctek2 HMS p.324) */
+#define WARMING_DEFAULT_SP_C       37.0f
+#define WARMING_PID_KC_DEFAULT     0.4969f
+#define WARMING_PID_TI_DEFAULT     3960.45f
+#define WARMING_PID_TD_DEFAULT     0.0f
+#define WARMING_PID_PERIOD_MS      250U
+#define WARMING_PWM_TICK_MS        100U
+#define WARMING_READY_BAND_C       0.2f   /* Ready when temp >= SP - 0.2C for 3s */
+#define WARMING_REENTER_BAND_C     1.0f   /* Re-enter WARMING if temp < SP - 1.0C */
+#define WARMING_READY_HOLD_MS      3000U
+#define WARMING_REQUIRE_WATER      0      /* Set 1 on wet tank to enforce water_level > 0 */
+
 // =============================================================================
 // 3. MÃ LỖI PHẦN CỨNG (FC 0x32 SANG ESP32)
 // =============================================================================

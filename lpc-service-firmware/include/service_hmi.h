@@ -22,6 +22,11 @@ extern volatile uint32_t g_fan_on;
 extern volatile uint32_t g_water_level;
 extern volatile uint32_t g_pt_valid_mask;
 extern volatile uint32_t g_uptime_ms;
+extern volatile float    g_temp_setpoint;
+extern volatile float    g_pid_out_float;
+extern volatile float    g_pid_ui_float;
+extern volatile float    g_pid_err_float;
+extern volatile uint32_t g_fsm_state;
 
 /* Initialize all hardware diagnostics, safe actuator defaults (ALL OFF),
  * UART1 (Nextion HMI) / UART2 (ESP32) / UART3 (Debug CLI), and Service callbacks. */

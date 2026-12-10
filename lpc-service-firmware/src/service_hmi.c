@@ -9,6 +9,7 @@
 #include "p25_irq.h"
 #include "protocol_lpc.h"
 #include "hmi_bridge.h"
+#include "pid_controller.h"
 #include "uart_debug.h"
 #include <stdio.h>
 #include <string.h>
@@ -34,6 +35,21 @@ __attribute__((used)) volatile uint32_t g_fan_on           = 0U;
 __attribute__((used)) volatile uint32_t g_water_level      = 0U;
 __attribute__((used)) volatile uint32_t g_pt_valid_mask    = 0U;
 __attribute__((used)) volatile uint32_t g_uptime_ms        = 0U;
+__attribute__((used)) volatile float    g_temp_setpoint    = WARMING_DEFAULT_SP_C;
+__attribute__((used)) volatile float    g_pid_out_float    = 0.0f;
+__attribute__((used)) volatile float    g_pid_ui_float     = 0.0f;
+__attribute__((used)) volatile float    g_pid_err_float    = 0.0f;
+__attribute__((used)) volatile uint32_t g_fsm_state        = (uint32_t)STATE_INIT;
+
+static PID_Controller_t s_warm_pid;
+static SSR_PwmGen_t     s_warm_pwm;
+static bool             s_manual_override        = false;
+static bool             s_boot_post_actuators_ok = true;
+static uint32_t         s_pid_last_ms            = 0U;
+static uint32_t         s_pwm_last_ms            = 0U;
+static uint32_t         s_ready_since_ms         = 0U;
+static bool             s_ready_timing           = false;
+static uint8_t          s_pid_duty_pct           = 0U;
 
 static uint8_t  s_heater_mode = 0U; /* 0=OFF, 1=Direct PWM, 2=Dual-Stage Window */
 static uint8_t  s_heater_duty = 0U;
@@ -96,8 +112,10 @@ static void sync_machine_from_diag(void) {
     g_machine.heater_duty = Heater_GetDuty();
     g_machine.pumps_active = (g_swd_diag.io.pumps_mask != 0U);
     g_machine.fan_active  = (g_swd_diag.io.fan_on != 0U);
-    g_machine.fsm_state   = STATE_STANDBY;
-    g_machine.error_code  = (g_swd_diag.p25.fault_latched != 0U) ? ERR_COMM_TIMEOUT : ERR_NONE;
+    if (s_manual_override) {
+        g_machine.fsm_state  = STATE_STANDBY;
+        g_machine.error_code = (g_swd_diag.p25.fault_latched != 0U) ? ERR_COMM_TIMEOUT : ERR_NONE;
+    }
 
     uint32_t valid_mask = 0U;
     for (uint8_t i = 0U; i < MAX31865_SENSOR_COUNT; i++) {
@@ -131,7 +149,157 @@ static void sync_machine_from_diag(void) {
     g_water_level      = (uint32_t)g_swd_diag.io.water_level;
     g_pt_valid_mask    = valid_mask;
     g_uptime_ms        = ms_ticks;
+    g_temp_setpoint    = g_machine.sp_t_operator;
+    g_pid_out_float    = s_warm_pid.last_out_pct;
+    g_pid_ui_float     = s_warm_pid.last_ui;
+    g_pid_err_float    = s_warm_pid.last_err;
+    g_fsm_state        = (uint32_t)g_machine.fsm_state;
     (void)ch2; (void)ch3;
+}
+
+static void warming_step_outputs(uint32_t now_ms, bool run_pid, bool run_pwm) {
+    if (run_pid) {
+        float out_pct = PID_Compute(&s_warm_pid,
+                                    g_machine.sp_t_operator,
+                                    g_machine.temp_pt100,
+                                    (float)WARMING_PID_PERIOD_MS / 1000.0f,
+                                    g_machine.pid_kp,
+                                    g_machine.pid_ti,
+                                    g_machine.pid_td);
+        s_pid_duty_pct = (uint8_t)(out_pct + 0.5f);
+        if (s_pid_duty_pct > 100U) {
+            s_pid_duty_pct = 100U;
+        }
+        s_heater_mode = (s_pid_duty_pct > 0U) ? 1U : 0U;
+        s_heater_duty = s_pid_duty_pct;
+        s_pid_last_ms = now_ms;
+    }
+    if (run_pwm) {
+        bool heat_on = SSR_PwmTick(&s_warm_pwm, s_pid_duty_pct);
+        Heater_SetDuty(heat_on ? 100U : 0U);
+        SWD_Diag_RefreshIo();
+        s_pwm_last_ms = now_ms;
+    }
+}
+
+static void warming_stop_to_safe(FSM_State_t next_state, uint16_t err_code) {
+    Heater_Stop();
+    LPC_GPIO2->FIOCLR = PUMP_PINS_MASK;
+    LPC_GPIO0->FIOCLR = (1U << LED_RUN_PIN);
+    if (err_code != ERR_NONE) {
+        LPC_GPIO0->FIOSET = (1U << LED_FAULT_PIN);
+    } else {
+        LPC_GPIO0->FIOCLR = (1U << LED_FAULT_PIN);
+    }
+    PID_Reset(&s_warm_pid);
+    SSR_PwmReset(&s_warm_pwm);
+    s_pid_duty_pct = 0U;
+    s_heater_mode  = 0U;
+    s_heater_duty  = 0U;
+    s_ready_timing = false;
+    g_machine.fsm_state  = next_state;
+    g_machine.error_code = err_code;
+    SWD_Diag_RefreshIo();
+}
+
+static void warming_enter(uint32_t now_ms) {
+    s_manual_override                   = false;
+    g_hw_test_cfg.heater_outer_enabled  = false;
+    PID_Reset(&s_warm_pid);
+    SSR_PwmReset(&s_warm_pwm);
+    s_ready_timing       = false;
+    g_machine.fsm_state  = STATE_WARMING;
+    g_machine.error_code = ERR_NONE;
+
+    LPC_GPIO2->FIOSET = PUMP_PINS_MASK;
+    LPC_GPIO0->FIOSET = (1U << LED_RUN_PIN);
+    LPC_GPIO0->FIOCLR = (1U << LED_FAULT_PIN);
+
+    warming_step_outputs(now_ms, true, true);
+    UART3_Printf("[WARMING] Enter WARMING: T=%ld.%ldC < SP=%ld.%ldC | PID duty=%u%%\n",
+                 (long)(scale_x10(g_machine.temp_pt100) / 10),
+                 (long)((scale_x10(g_machine.temp_pt100) < 0 ? -scale_x10(g_machine.temp_pt100) : scale_x10(g_machine.temp_pt100)) % 10),
+                 (long)(scale_x10(g_machine.sp_t_operator) / 10),
+                 (long)((scale_x10(g_machine.sp_t_operator) < 0 ? -scale_x10(g_machine.sp_t_operator) : scale_x10(g_machine.sp_t_operator)) % 10),
+                 (unsigned int)s_pid_duty_pct);
+}
+
+static void warming_process(uint32_t now_ms) {
+    if (s_manual_override) {
+        return;
+    }
+
+    if (!g_machine.pt100_ok) {
+        if (g_machine.fsm_state != STATE_ERROR || g_machine.error_code != ERR_PT100_FAULT) {
+            UART3_Printf("[WARMING] ERR_PT100_FAULT -> safe stop\n");
+        }
+        warming_stop_to_safe(STATE_ERROR, ERR_PT100_FAULT);
+        return;
+    }
+    if (g_machine.temp_pt100 >= g_machine.t_max) {
+        if (g_machine.fsm_state != STATE_ERROR || g_machine.error_code != ERR_OVERTEMP) {
+            UART3_Printf("[WARMING] ERR_OVERTEMP -> safe stop\n");
+        }
+        warming_stop_to_safe(STATE_ERROR, ERR_OVERTEMP);
+        return;
+    }
+    if (g_swd_diag.p25.fault_latched != 0U) {
+        if (g_machine.fsm_state != STATE_ERROR || g_machine.error_code != ERR_COMM_TIMEOUT) {
+            UART3_Printf("[WARMING] P2.5 safety fault -> safe stop\n");
+        }
+        warming_stop_to_safe(STATE_ERROR, ERR_COMM_TIMEOUT);
+        return;
+    }
+#if WARMING_REQUIRE_WATER
+    if (g_machine.water_level == 0U) {
+        if (g_machine.fsm_state != STATE_ERROR || g_machine.error_code != ERR_DRY_BOIL) {
+            UART3_Printf("[WARMING] ERR_DRY_BOIL -> safe stop\n");
+        }
+        warming_stop_to_safe(STATE_ERROR, ERR_DRY_BOIL);
+        return;
+    }
+#endif
+
+    if (g_machine.fsm_state == STATE_ERROR) {
+        if (g_machine.temp_pt100 < g_machine.sp_t_operator) {
+            warming_enter(now_ms);
+        } else {
+            g_machine.fsm_state  = STATE_STANDBY;
+            g_machine.error_code = ERR_NONE;
+            LPC_GPIO0->FIOCLR    = (1U << LED_FAULT_PIN);
+            LPC_GPIO0->FIOSET    = (1U << LED_RUN_PIN);
+            LPC_GPIO2->FIOSET    = PUMP_PINS_MASK;
+            PID_Reset(&s_warm_pid);
+            SSR_PwmReset(&s_warm_pwm);
+            s_pid_last_ms = now_ms;
+            s_pwm_last_ms = now_ms;
+        }
+        return;
+    }
+
+    if (g_machine.fsm_state == STATE_STANDBY) {
+        if (g_machine.temp_pt100 < (g_machine.sp_t_operator - WARMING_REENTER_BAND_C)) {
+            warming_enter(now_ms);
+            return;
+        }
+    } else if (g_machine.fsm_state == STATE_WARMING) {
+        if (g_machine.temp_pt100 >= (g_machine.sp_t_operator - WARMING_READY_BAND_C)) {
+            if (!s_ready_timing) {
+                s_ready_timing   = true;
+                s_ready_since_ms = now_ms;
+            } else if ((uint32_t)(now_ms - s_ready_since_ms) >= WARMING_READY_HOLD_MS) {
+                g_machine.fsm_state = STATE_STANDBY;
+                s_ready_timing      = false;
+                UART3_Printf("[WARMING] Reached setpoint -> STATE_STANDBY (Ready)\n");
+            }
+        } else {
+            s_ready_timing = false;
+        }
+    }
+
+    bool run_pid = ((uint32_t)(now_ms - s_pid_last_ms) >= WARMING_PID_PERIOD_MS);
+    bool run_pwm = ((uint32_t)(now_ms - s_pwm_last_ms) >= WARMING_PWM_TICK_MS);
+    warming_step_outputs(now_ms, run_pid, run_pwm);
 }
 
 static void publish_w50_state(void) {
@@ -293,10 +461,8 @@ static void compute_boot_masks(uint8_t *pass_out, uint8_t *fail_out) {
     /* 5: P2.5 Safety IRQ Guard */
     if (g_swd_diag.p25.armed != 0U && g_swd_diag.p25.fault_latched == 0U) p |= (1U << 5);
     else f |= (1U << 5);
-    /* 6: Actuators (Pumps, Fan, Heater, LEDs — explicitly excluding Drain) */
-    if (g_swd_diag.io.pumps_mask == 0U && g_swd_diag.io.fan_on == 0U &&
-        g_swd_diag.io.heater_duty == 0U && g_swd_diag.io.led_run_on == 0U &&
-        g_swd_diag.io.led_fault_on == 0U) p |= (1U << 6);
+    /* 6: Actuators (Boot POST snapshot excl. Drain, preserved across WARMING) */
+    if (s_boot_post_actuators_ok) p |= (1U << 6);
     else f |= (1U << 6);
     /* 7: Comm Bus UART1 & UART2 */
     if (g_swd_diag.uart.uart1.init_ok != 0U && g_swd_diag.uart.uart2.init_ok != 0U) p |= (1U << 7);
@@ -310,18 +476,27 @@ static void handle_service_command(uint8_t fc, uint8_t len, const char *payload)
 
     switch (fc) {
         case 0x60U: /* STOP ALL actuators safely */
-            s_heater_mode = 0U;
-            s_heater_duty = 0U;
+            s_manual_override    = true;
+            g_machine.fsm_state  = STATE_STANDBY;
+            g_machine.error_code = ERR_NONE;
+            PID_Reset(&s_warm_pid);
+            SSR_PwmReset(&s_warm_pwm);
+            s_pid_duty_pct       = 0U;
+            s_heater_mode        = 0U;
+            s_heater_duty        = 0U;
             HWTest_StopAllActuators();
             publish_w50_state();
             s_last_tx_ms = ms_ticks;
-            UART3_Printf("[SVC] STOP ALL actuators\n");
+            UART3_Printf("[SVC] STOP ALL actuators (manual override ON)\n");
             break;
 
         case 0x61U: /* Digital output control: [id][0|1] */
             if (len == 2U && (payload[1] == '0' || payload[1] == '1')) {
                 bool on = (payload[1] == '1');
                 char id = payload[0];
+                s_manual_override    = true;
+                g_machine.fsm_state  = STATE_STANDBY;
+                g_machine.error_code = ERR_NONE;
                 if (id >= '1' && id <= '5') {
                     uint32_t mask = (1U << g_hw_pump_pins[id - '1']);
                     if (on) LPC_GPIO2->FIOSET = mask;
@@ -365,8 +540,14 @@ static void handle_service_command(uint8_t fc, uint8_t len, const char *payload)
                     s_heater_period_ms = per;
                     s_heater_on_ms     = ton;
                 }
-                s_heater_mode = mode;
-                s_heater_duty = (mode == 0U || duty == 0U) ? 0U : (uint8_t)duty;
+                s_manual_override    = true;
+                g_machine.fsm_state  = STATE_STANDBY;
+                g_machine.error_code = ERR_NONE;
+                PID_Reset(&s_warm_pid);
+                SSR_PwmReset(&s_warm_pwm);
+                s_pid_duty_pct = 0U;
+                s_heater_mode  = mode;
+                s_heater_duty  = (mode == 0U || duty == 0U) ? 0U : (uint8_t)duty;
                 if (s_heater_duty == 0U) {
                     s_heater_mode = 0U;
                     HWTest_HeaterDualStop();
@@ -448,11 +629,46 @@ static void handle_service_command(uint8_t fc, uint8_t len, const char *payload)
     }
 }
 
+static void handle_w40_setpoint(uint8_t len, const char *payload) {
+    if (!payload || len != 4U) return;
+    bool neg = (payload[0] == '-');
+    uint32_t mag = 0U;
+    if (neg) {
+        if (!parse_u32_fixed(&payload[1], 3U, &mag)) return;
+    } else {
+        if (!parse_u32_fixed(payload, 4U, &mag)) return;
+    }
+    int32_t tenths = neg ? -(int32_t)mag : (int32_t)mag;
+    float sp = (float)tenths / 10.0f;
+    float lo = (g_machine.t_max > g_machine.t_min) ? g_machine.t_min : 0.0f;
+    float hi = (g_machine.t_max > g_machine.t_min) ? g_machine.t_max : 99.9f;
+    if (sp < lo) sp = lo;
+    if (sp > hi) sp = hi;
+    g_machine.sp_t_operator = sp;
+
+    int32_t sp10 = scale_x10(sp);
+    if (sp10 < -999) sp10 = -999;
+    if (sp10 > 9999) sp10 = 9999;
+    char p4[5];
+    if (sp10 < 0) snprintf(p4, sizeof(p4), "-%03ld", (long)(-sp10));
+    else          snprintf(p4, sizeof(p4), "%04ld", (long)sp10);
+    Protocol_SendUart1Write(0x40U, p4, 4U);
+
+    if (!s_manual_override && g_machine.pt100_ok &&
+        g_machine.temp_pt100 < (g_machine.sp_t_operator - WARMING_READY_BAND_C)) {
+        warming_enter(ms_ticks);
+    }
+}
+
 void Service_OnUartRx(uint8_t uart_port, char cmd, uint8_t fc,
                       uint8_t len, const char *payload, bool lrc_ok) {
     if (!lrc_ok) return;
-    if (uart_port == 1U && cmd == 'W' && fc >= 0x60U && fc <= 0x66U) {
-        handle_service_command(fc, len, payload);
+    if (uart_port == 1U && cmd == 'W') {
+        if (fc >= 0x60U && fc <= 0x66U) {
+            handle_service_command(fc, len, payload);
+        } else if (fc == 0x40U && len == 4U) {
+            handle_w40_setpoint(len, payload);
+        }
     }
 }
 
@@ -516,9 +732,10 @@ void Service_Init(void) {
 
     /* 07: Actuators Safe OFF (Pumps, Fan, Heater, LEDs — excl. Drain) */
     SWD_Diag_RefreshIo();
-    if (g_swd_diag.io.pumps_mask == 0U && g_swd_diag.io.fan_on == 0U &&
-        g_swd_diag.io.heater_duty == 0U && g_swd_diag.io.led_run_on == 0U &&
-        g_swd_diag.io.led_fault_on == 0U) bpass |= (1U << 6);
+    s_boot_post_actuators_ok = (g_swd_diag.io.pumps_mask == 0U && g_swd_diag.io.fan_on == 0U &&
+                                g_swd_diag.io.heater_duty == 0U && g_swd_diag.io.led_run_on == 0U &&
+                                g_swd_diag.io.led_fault_on == 0U);
+    if (s_boot_post_actuators_ok) bpass |= (1U << 6);
     else bfail |= (1U << 6);
     publish_w50_state();
     publish_boot_status(7U, bpass, bfail);
@@ -536,25 +753,28 @@ void Service_Init(void) {
 
     sync_machine_from_diag();
 
-    /* Diagnostic boot test: send W12=36.8C (3x, 500ms apart) BEFORE Service Mode loop
-     * so we can verify UART1->Nextion W12 display independently. Service loop (slot 16)
-     * will NOT overwrite W12 afterwards. */
-    UART3_Printf("\n[BOOT] Sending pre-service W12=36.8C (3x) before Service Mode...\n");
-    for (uint8_t i = 0U; i < 3U; i++) {
-        Protocol_SendUart1Write(0x12U, "368", 3U);
-        const Protocol_UartPortDiag_t *u1 = Protocol_GetUart1Diag();
-        UART3_Printf("[BOOT] TX W12 #%u: \"%s\"\n", (unsigned int)(i + 1U),
-                     u1->last_tx_frame[0] ? u1->last_tx_frame : "-");
-        uint32_t t0 = ms_ticks;
-        while ((uint32_t)(ms_ticks - t0) < 500U) {
-            __NOP();
-        }
+    /* Boot auto-warming check against default 37.0C setpoint */
+    if (!g_machine.pt100_ok) {
+        warming_stop_to_safe(STATE_ERROR, ERR_PT100_FAULT);
+    } else if (g_machine.temp_pt100 < g_machine.sp_t_operator) {
+        warming_enter(ms_ticks);
+    } else {
+        g_machine.fsm_state  = STATE_STANDBY;
+        g_machine.error_code = ERR_NONE;
+        PID_Reset(&s_warm_pid);
+        SSR_PwmReset(&s_warm_pwm);
+        LPC_GPIO2->FIOSET    = PUMP_PINS_MASK;
+        LPC_GPIO0->FIOSET    = (1U << LED_RUN_PIN);
+        s_pid_last_ms        = ms_ticks;
+        s_pwm_last_ms        = ms_ticks;
     }
+    sync_machine_from_diag();
 
     s_last_tx_ms  = ms_ticks;
     s_last_log_ms = ms_ticks;
 
-    UART3_Printf("[SERVICE MODE] Ready on UART1 (115200 8N1) for Nextion HMI.\n");
+    UART3_Printf("[SERVICE MODE] Ready on UART1 (115200 8N1) for Nextion HMI (FSM=0x%04X).\n",
+                 (unsigned int)g_machine.fsm_state);
 }
 
 void Service_Process(uint32_t now_ms) {
@@ -565,11 +785,20 @@ void Service_Process(uint32_t now_ms) {
     Protocol_ProcessRx();
     sync_machine_from_diag();
     now_ms = ms_ticks;
+    warming_process(now_ms);
+    sync_machine_from_diag();
+    now_ms = ms_ticks;
 
     if ((uint32_t)(now_ms - s_last_log_ms) >= 3000U) {
         s_last_log_ms = now_ms;
         const Protocol_UartPortDiag_t *u1 = Protocol_GetUart1Diag();
-        UART3_Printf("[SVC LIVE] U1(TX=%lu RX=%lu ERR=%lu) EEP(det=%u) P25(arm=%u irq=%lu) PT0ok=%u DS18ok=%u ADC=%u lastTX=\"%s\"\n",
+        int32_t sp10 = scale_x10(g_machine.sp_t_operator);
+        int32_t t010 = scale_x10(g_machine.temp_pt100);
+        UART3_Printf("[SVC LIVE] FSM=0x%04X SP=%ld.%ldC T0=%ld.%ldC PID=%u%% | U1(TX=%lu RX=%lu ERR=%lu) EEP(det=%u) P25(arm=%u irq=%lu) PT0ok=%u DS18ok=%u ADC=%u lastTX=\"%s\"\n",
+                     (unsigned int)g_machine.fsm_state,
+                     (long)(sp10 / 10), (long)((sp10 < 0 ? -sp10 : sp10) % 10),
+                     (long)(t010 / 10), (long)((t010 < 0 ? -t010 : t010) % 10),
+                     (unsigned int)s_pid_duty_pct,
                      (unsigned long)u1->tx_frames, (unsigned long)u1->rx_frames_ok,
                      (unsigned long)u1->rx_frames_err,
                      (unsigned int)g_swd_diag.eeprom.detected,
@@ -610,13 +839,18 @@ void Service_Process(uint32_t now_ms) {
                 sent = false;
             }
             break;
-        case 14: Protocol_SendUart1Write(0x31U, "0000", 4U); break;
+        case 14: {
+            char st[5];
+            snprintf(st, sizeof(st), "%04X", (unsigned int)g_machine.fsm_state);
+            Protocol_SendUart1Write(0x31U, st, 4U);
+            break;
+        }
         case 15:
             send_u1_temp_x10(0x11U, g_machine.temp_ds18b20, g_machine.ds18b20_ok);
             break;
         case 16:
-            /* Hold pre-service W12 (36.8C) untouched on Home for UART1 verification */
-            sent = false;
+            if (g_machine.pt100_ok) send_u1_temp_x10(0x12U, g_machine.temp_pt100, true);
+            else sent = false;
             break;
         case 17:
             if (g_machine.pt100_sensors[2].ok) send_u1_temp_x10(0x14U, g_machine.pt100_sensors[2].temp_c, true);
