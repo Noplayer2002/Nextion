@@ -9,9 +9,11 @@ extern void UART1_SendString(const char *text);
 static char s_network[4][16];
 static char s_config[16][5];
 static char s_barcodes[16][33];
+static bool s_barcode_seen[16];
 static int s_tcp, s_cloud, s_usb_native, s_usb_ch376;
 static uint32_t s_last_send;
 static uint8_t s_slot;
+static uint8_t s_cache_slot;
 
 static bool decimal_value(const char *text, uint8_t length, int32_t *value) {
     if (!text || !length || length > 11) return false;
@@ -57,10 +59,12 @@ void HMI_BridgeInit(uint32_t now_ms) {
     for (unsigned i = 0; i < 16; ++i) {
         s_config[i][0] = '\0';
         s_barcodes[i][0] = '\0';
+        s_barcode_seen[i] = false;
     }
     s_tcp = s_cloud = s_usb_native = s_usb_ch376 = -1;
     s_last_send = now_ms;
     s_slot = 0;
+    s_cache_slot = 0;
 }
 
 bool HMI_BridgeCacheWrite(uint8_t fc, uint8_t length, const char *payload) {
@@ -110,6 +114,7 @@ bool HMI_BridgeCacheWrite(uint8_t fc, uint8_t length, const char *payload) {
             target[i] = c >= 32 && c <= 126 ? (char)c : '?';
         }
         target[length] = '\0';
+        s_barcode_seen[fc - 1] = true;
         return true;
     }
     return false;
@@ -229,4 +234,57 @@ void HMI_BridgeProcess(uint32_t now_ms, const HMI_LiveData *live) {
     }
     if (fc && length) send_write(fc, payload, length);
     if (++s_slot == 46) s_slot = 0;
+}
+
+bool HMI_BridgeEmitNextCached(void) {
+    char payload[33];
+    for (uint8_t attempt = 0U; attempt < 37U; ++attempt) {
+        uint8_t slot = s_cache_slot;
+        if (++s_cache_slot >= 37U) s_cache_slot = 0U;
+
+        uint8_t fc = 0U, length = 0U;
+        if (slot == 0U) {
+            if (s_tcp >= 0 && s_cloud >= 0) {
+                fc = 0x20U;
+                payload[0] = (char)('0' + s_tcp);
+                payload[1] = (char)('0' + s_cloud);
+                length = 2U;
+            }
+        } else if (slot == 1U) {
+            if (s_usb_native >= 0 && s_usb_ch376 >= 0) {
+                fc = 0x30U;
+                payload[0] = (char)('0' + s_usb_native);
+                payload[1] = (char)('0' + s_usb_ch376);
+                length = 2U;
+            }
+        } else if (slot <= 5U) {
+            unsigned idx = slot - 2U;
+            if (s_network[idx][0]) {
+                fc = (uint8_t)(0x1AU + idx);
+                length = (uint8_t)strlen(s_network[idx]);
+                memcpy(payload, s_network[idx], length);
+            }
+        } else if (slot <= 20U) {
+            unsigned idx = (slot - 6U) + 1U; /* Skip W40 (owned by g_machine.sp_t_operator) */
+            if (s_config[idx][0]) {
+                fc = (uint8_t)(0x40U + idx);
+                length = 4U;
+                memcpy(payload, s_config[idx], length);
+            }
+        } else {
+            unsigned idx = slot - 21U;
+            if (idx < 16U && s_barcode_seen[idx]) {
+                fc = (uint8_t)(idx + 1U);
+                length = 32U;
+                memset(payload, ' ', length);
+                memcpy(payload, s_barcodes[idx], strlen(s_barcodes[idx]));
+            }
+        }
+
+        if (fc != 0U && length != 0U) {
+            send_write(fc, payload, length);
+            return true;
+        }
+    }
+    return false;
 }

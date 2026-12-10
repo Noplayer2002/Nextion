@@ -24,4 +24,7 @@ bool HMI_BridgeCacheWrite(uint8_t fc, uint8_t length, const char *payload);
    FC33 is the display-only sensor validity mask (ASCII '0'..'3'). */
 void HMI_BridgeProcess(uint32_t now_ms, const HMI_LiveData *live);
 
+/* Emits at most one cached ESP32 display frame over UART1; returns true if sent. */
+bool HMI_BridgeEmitNextCached(void);
+
 #endif

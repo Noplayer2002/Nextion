@@ -129,11 +129,12 @@ void Protocol_Init(uint32_t baudrate) {
 
     // 6. Bật FIFO, reset RX và TX FIFO
     LPC_UART2->FCR = 0x07;
+    LPC_UART2->TER = (1U << 7); /* Explicitly enable UART2 TX (TXEN=1) */
     s_rx_head = s_rx_tail = 0;
     s_line_idx = 0;
 
-    // 7. Bật ngắt nhận dữ liệu RBR (Receiver Buffer Register Interrupt)
-    LPC_UART2->IER = (1 << 0);
+    // 7. Bật ngắt nhận dữ liệu RBR + Line Status Error (RDA + RLS)
+    LPC_UART2->IER = 5U;
     NVIC_SetPriority(UART2_IRQn, 2);
     NVIC_EnableIRQ(UART2_IRQn);
 }
@@ -141,11 +142,14 @@ void Protocol_Init(uint32_t baudrate) {
 // Ngắt nhận UART2
 void UART2_IRQHandler(void) {
     uint32_t iir = LPC_UART2->IIR;
-    if ((iir & 0x0E) == 0x04 || (iir & 0x0E) == 0x0C) { // RDA hoặc CTI Timeout
-        while (LPC_UART2->LSR & (1 << 0)) {
+    if ((iir & 0x0EU) == 0x04U || (iir & 0x0EU) == 0x0CU || (iir & 0x0EU) == 0x06U) { // RDA, CTI, hoặc RLS
+        for (;;) {
+            uint32_t lsr = LPC_UART2->LSR;
+            if (!(lsr & 1U)) break;
             uint8_t byte = (uint8_t)LPC_UART2->RBR;
+            if (lsr & 0x0EU) continue;
             s_uart2_diag.rx_bytes++;
-            uint16_t next_head = (s_rx_head + 1) % RX_BUFFER_SIZE;
+            uint16_t next_head = (uint16_t)((s_rx_head + 1U) % RX_BUFFER_SIZE);
             if (next_head != s_rx_tail) {
                 s_rx_ring[s_rx_head] = byte;
                 s_rx_head = next_head;
@@ -423,77 +427,16 @@ static void HandleWriteFromEsp(uint8_t fc, uint8_t dataLen, const char *payload,
         return; // Sai LRC -> bỏ qua
     }
 
-    /* Cache only validated ESP data. FC45..4C remain display-only.
-       Operating FC40..44 are stored; existing actuator algorithms are unchanged.
-       FC20 with two status digits
-       belongs to networking, never to the machine start/stop interface. */
+    /* Cache only validated ESP display frames. UART2 is currently in HMI pass-through
+       mode, so ESP32 frames are forwarded for display without mutating local warming/PID state. */
     bool display_frame = (fc >= 0x01 && fc <= 0x10) ||
                          (fc >= 0x1A && fc <= 0x1D) || fc == 0x30 ||
                          (fc >= 0x40 && fc <= 0x4F) ||
                          (fc == 0x20 && dataLen == 2);
-    if (display_frame && !HMI_BridgeCacheWrite(fc, dataLen, payload)) return;
-    if (fc == 0x20) return; /* LEN=2 cached above; all other FC20 forms ignored. */
-
-    // 2. Phân loại theo Function Code
-    switch (fc) {
-        // --- Cập nhật trạng thái FSM từ xa (FC 0x31) ---
-        case 0x31:
-        {
-            unsigned int st = 0;
-            if (dataLen == 4 && strspn(payload,"0123456789abcdefABCDEF") == 4 && sscanf(payload, "%4x", &st) == 1) {
-                if (st == STATE_RUNNING) {
-                    g_cmd_start_batch = true;
-                } else if (st == STATE_STANDBY) {
-                    g_cmd_stop_batch = true;
-                }
-            }
-            break;
-        }
-
-        // --- Reset lỗi bo mạch (FC 0x32) ---
-        case 0x32:
-        {
-            unsigned int err = 0;
-            if (dataLen == 4 && strspn(payload,"0123456789abcdefABCDEF") == 4 && sscanf(payload, "%4x", &err) == 1 && err == 0) {
-                g_cmd_reset_error = true;
-            }
-            break;
-        }
-
-        // --- Tham số nhiệt độ cài đặt rã đông (FC 0x40: sp_t_operator) ---
-        case 0x40:
-        case 0x41:
-        case 0x42:
-        case 0x43:
-        case 0x44:
-        {
-            int val = 0;
-            if (sscanf(payload, "%d", &val) == 1) {
-                ApplyOperatingValue(fc,val);
-            }
-            break;
-        }
-
-        // --- Tham số PID (FC 0x4D, 0x4E, 0x4F) ---
-        case 0x4D:
-        {
-            int val = 0;
-            if (sscanf(payload, "%d", &val) == 1) g_machine.pid_kp = val / 10.0f;
-            break;
-        }
-        case 0x4E:
-        {
-            int val = 0;
-            if (sscanf(payload, "%d", &val) == 1) g_machine.pid_ti = val / 10.0f;
-            break;
-        }
-        case 0x4F:
-        {
-            int val = 0;
-            if (sscanf(payload, "%d", &val) == 1) g_machine.pid_td = val / 10.0f;
-            break;
-        }
+    if (display_frame) {
+        (void)HMI_BridgeCacheWrite(fc, dataLen, payload);
     }
+    return;
 }
 
 static void HandleReadFromEsp(uint8_t fc, uint8_t receivedLrc) {
@@ -606,7 +549,9 @@ void Protocol_ProcessRx(void) {
     for(unsigned count=0; count<64U && s_hmi_head!=s_hmi_tail && !s_hmi_overflow; ++count) {
         uint8_t byte=s_hmi_ring[s_hmi_tail];
         s_hmi_tail=(uint16_t)((s_hmi_tail+1U)%RX_BUFFER_SIZE);
-        HMI_CommandFeed(&s_hmi_rx,byte,ApplyHmiConfig);
+        if (s_rx_cb == NULL) {
+            HMI_CommandFeed(&s_hmi_rx,byte,ApplyHmiConfig);
+        }
         feed_diag_line(1U, (char)byte, s_hmi_line_buf, sizeof(s_hmi_line_buf), &s_hmi_line_idx);
     }
     while (s_rx_head != s_rx_tail) {

@@ -629,32 +629,66 @@ static void handle_service_command(uint8_t fc, uint8_t len, const char *payload)
     }
 }
 
-static void handle_w40_setpoint(uint8_t len, const char *payload) {
-    if (!payload || len != 4U) return;
+static bool is_esp_display_frame(uint8_t fc, uint8_t len) {
+    if (fc >= 0x01U && fc <= 0x10U && len == 32U) return true;
+    if (fc >= 0x1AU && fc <= 0x1DU && len >= 1U && len <= 15U) return true;
+    if ((fc == 0x20U || fc == 0x30U) && len == 2U) return true;
+    if (fc >= 0x40U && fc <= 0x4FU && len == 4U) return true;
+    return false;
+}
+
+static bool parse_signed_tenths4(const char *payload, int32_t *tenths_out) {
+    if (!payload || !tenths_out) return false;
     bool neg = (payload[0] == '-');
     uint32_t mag = 0U;
     if (neg) {
-        if (!parse_u32_fixed(&payload[1], 3U, &mag)) return;
+        if (!parse_u32_fixed(&payload[1], 3U, &mag)) return false;
+        *tenths_out = -(int32_t)mag;
     } else {
-        if (!parse_u32_fixed(payload, 4U, &mag)) return;
+        if (!parse_u32_fixed(payload, 4U, &mag)) return false;
+        *tenths_out = (int32_t)mag;
     }
-    int32_t tenths = neg ? -(int32_t)mag : (int32_t)mag;
-    float sp = (float)tenths / 10.0f;
-    float lo = (g_machine.t_max > g_machine.t_min) ? g_machine.t_min : 0.0f;
-    float hi = (g_machine.t_max > g_machine.t_min) ? g_machine.t_max : 99.9f;
-    if (sp < lo) sp = lo;
-    if (sp > hi) sp = hi;
-    g_machine.sp_t_operator = sp;
+    return true;
+}
 
-    int32_t sp10 = scale_x10(sp);
-    if (sp10 < -999) sp10 = -999;
-    if (sp10 > 9999) sp10 = 9999;
-    char p4[5];
-    if (sp10 < 0) snprintf(p4, sizeof(p4), "-%03ld", (long)(-sp10));
-    else          snprintf(p4, sizeof(p4), "%04ld", (long)sp10);
-    Protocol_SendUart1Write(0x40U, p4, 4U);
+static void handle_hmi_operating_write(uint8_t fc, uint8_t len, const char *payload) {
+    int32_t tenths = 0;
+    if (len != 4U || !parse_signed_tenths4(payload, &tenths)) return;
 
-    if (!s_manual_override && g_machine.pt100_ok &&
+    float val = (float)tenths / 10.0f;
+    char wire4[5];
+
+    if (fc == 0x40U) {
+        float lo = (g_machine.t_max > g_machine.t_min) ? g_machine.t_min : 0.0f;
+        float hi = (g_machine.t_max > g_machine.t_min) ? g_machine.t_max : 99.9f;
+        if (val < lo) val = lo;
+        if (val > hi) val = hi;
+        g_machine.sp_t_operator = val;
+
+        int32_t sp10 = scale_x10(val);
+        if (sp10 < -999) sp10 = -999;
+        if (sp10 > 9999) sp10 = 9999;
+        if (sp10 < 0) snprintf(wire4, sizeof(wire4), "-%03ld", (long)(-sp10));
+        else          snprintf(wire4, sizeof(wire4), "%04ld", (long)sp10);
+    } else {
+        switch (fc) {
+            case 0x41U: g_machine.sp_t_hot = val; break;
+            case 0x42U: g_machine.sp_fan   = val; break;
+            case 0x43U: g_machine.t_max    = val; break;
+            case 0x44U: g_machine.t_min    = val; break;
+            default: return;
+        }
+        memcpy(wire4, payload, 4U);
+        wire4[4] = '\0';
+    }
+
+    (void)HMI_BridgeCacheWrite(fc, 4U, wire4);
+    Protocol_SendUart1Write(fc, wire4, 4U);
+    Protocol_SendWrite(fc, wire4, 4U);
+    s_last_tx_ms = ms_ticks;
+    UART3_Printf("[HMI->ESP] W%02X \"%s\"\n", (unsigned int)fc, wire4);
+
+    if (fc == 0x40U && !s_manual_override && g_machine.pt100_ok &&
         g_machine.temp_pt100 < (g_machine.sp_t_operator - WARMING_READY_BAND_C)) {
         warming_enter(ms_ticks);
     }
@@ -666,8 +700,17 @@ void Service_OnUartRx(uint8_t uart_port, char cmd, uint8_t fc,
     if (uart_port == 1U && cmd == 'W') {
         if (fc >= 0x60U && fc <= 0x66U) {
             handle_service_command(fc, len, payload);
-        } else if (fc == 0x40U && len == 4U) {
-            handle_w40_setpoint(len, payload);
+        } else if (fc >= 0x40U && fc <= 0x44U && len == 4U) {
+            handle_hmi_operating_write(fc, len, payload);
+        } else if ((fc == 0x17U || fc == 0x18U) && len == 14U) {
+            Protocol_SendWrite(fc, payload, len);
+            UART3_Printf("[HMI->ESP] W%02X \"%s\"\n", (unsigned int)fc, payload ? payload : "");
+        }
+    } else if (uart_port == 2U && cmd == 'W') {
+        if (is_esp_display_frame(fc, len) && HMI_BridgeCacheWrite(fc, len, payload)) {
+            Protocol_SendUart1Write(fc, payload, len);
+            s_last_tx_ms = ms_ticks;
+            UART3_Printf("[ESP->HMI] W%02X len=%u\n", (unsigned int)fc, (unsigned int)len);
         }
     }
 }
@@ -792,15 +835,18 @@ void Service_Process(uint32_t now_ms) {
     if ((uint32_t)(now_ms - s_last_log_ms) >= 3000U) {
         s_last_log_ms = now_ms;
         const Protocol_UartPortDiag_t *u1 = Protocol_GetUart1Diag();
+        const Protocol_UartPortDiag_t *u2 = Protocol_GetUart2Diag();
         int32_t sp10 = scale_x10(g_machine.sp_t_operator);
         int32_t t010 = scale_x10(g_machine.temp_pt100);
-        UART3_Printf("[SVC LIVE] FSM=0x%04X SP=%ld.%ldC T0=%ld.%ldC PID=%u%% | U1(TX=%lu RX=%lu ERR=%lu) EEP(det=%u) P25(arm=%u irq=%lu) PT0ok=%u DS18ok=%u ADC=%u lastTX=\"%s\"\n",
+        UART3_Printf("[SVC LIVE] FSM=0x%04X SP=%ld.%ldC T0=%ld.%ldC PID=%u%% | U1(TX=%lu RX=%lu ERR=%lu) U2(TX=%lu RX=%lu ERR=%lu) EEP(det=%u) P25(arm=%u irq=%lu) PT0ok=%u DS18ok=%u ADC=%u lastTX=\"%s\"\n",
                      (unsigned int)g_machine.fsm_state,
                      (long)(sp10 / 10), (long)((sp10 < 0 ? -sp10 : sp10) % 10),
                      (long)(t010 / 10), (long)((t010 < 0 ? -t010 : t010) % 10),
                      (unsigned int)s_pid_duty_pct,
                      (unsigned long)u1->tx_frames, (unsigned long)u1->rx_frames_ok,
                      (unsigned long)u1->rx_frames_err,
+                     (unsigned long)u2->tx_frames, (unsigned long)u2->rx_frames_ok,
+                     (unsigned long)u2->rx_frames_err,
                      (unsigned int)g_swd_diag.eeprom.detected,
                      (unsigned int)g_swd_diag.p25.armed,
                      (unsigned long)g_swd_diag.p25.irq_count,
@@ -891,6 +937,9 @@ void Service_Process(uint32_t now_ms) {
             compute_boot_masks(&s_boot_pass_mask, &s_boot_fail_mask);
             publish_boot_status(8U, s_boot_pass_mask, s_boot_fail_mask);
             break;
+        case 24:
+            sent = HMI_BridgeEmitNextCached();
+            break;
         default:
             sent = false;
             break;
@@ -898,5 +947,5 @@ void Service_Process(uint32_t now_ms) {
     if (sent) {
         s_last_tx_ms = now_ms;
     }
-    if (++s_tx_slot >= 24U) s_tx_slot = 0U;
+    if (++s_tx_slot >= 25U) s_tx_slot = 0U;
 }
