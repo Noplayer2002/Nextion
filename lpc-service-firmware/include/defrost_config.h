@@ -17,6 +17,9 @@
 #define PUMP_PINS_MASK          ((1U << PUMP1_PIN) | (1U << PUMP2_PIN) | \
                                  (1U << PUMP3_PIN) | (1U << PUMP4_PIN) | \
                                  (1U << PUMP5_PIN))
+#define PUMP_ZONE_A_MASK        ((1U << PUMP1_PIN) | (1U << PUMP2_PIN))
+#define PUMP_ZONE_B_MASK        ((1U << PUMP3_PIN) | (1U << PUMP4_PIN))
+#define PUMP5_CIRC_MASK         (1U << PUMP5_PIN)
 
 // Chân giám sát GPIO P2.5 (Ngắt ngoài Port 2 qua EINT3 báo lỗi khi đổi trạng thái bất ngờ)
 #define P25_GUARD_PIN           5   // P2.5 (GPIO Input + EINT3 Rising/Falling IRQ)
@@ -113,6 +116,8 @@ typedef enum {
 #define WARMING_READY_BAND_C       0.2f   /* Ready when temp >= SP - 0.2C for 3s */
 #define WARMING_REENTER_BAND_C     1.0f   /* Re-enter WARMING if temp < SP - 1.0C */
 #define WARMING_READY_HOLD_MS      3000U
+#define READY_TEMP_MIN_C           35.0f  /* Ready / Start unlock when bath temp > 35.0 C */
+#define READY_REENTER_HYST_C       0.2f   /* Re-enter WARMING when idle and bath temp <= 34.8 C */
 #define WARMING_REQUIRE_WATER      0      /* Set 1 on wet tank to enforce water_level > 0 */
 
 // =============================================================================

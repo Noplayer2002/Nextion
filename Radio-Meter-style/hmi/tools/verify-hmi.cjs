@@ -215,11 +215,20 @@ assert.equal(vm.context.stLed.pic, LED_BASE + 1);
 runTimer(0, 'tmLed');
 assert.equal(vm.context.stLed.pic, LED_BASE, 'tmLed blink must alternate to dim LED sprite');
 
-// Test independent Zone A & Zone B Play -> Stop -> Done + W17/W18 + W31 lock/unlock + barA/barB
-assert.equal(vm.context.btnPlayA.touchEnabled, true, 'btnPlayA must unlock when W31==0000');
-assert.equal(vm.context.btnPlayB.touchEnabled, true, 'btnPlayB must unlock when W31==0000');
+// Test independent Zone A & Zone B Play -> Stop -> Done + W67/W17/W18 + >35C lock/unlock + barA/barB
+vm.push(proto.encode(0x12, '350')); // 35.0C must lock both Start buttons even when W31==0000
+runTimer(0, 'tmUart');
+assert.equal(vm.context.btnPlayA.touchEnabled, false, 'btnPlayA must lock at <=35.0C');
+assert.equal(vm.context.btnPlayB.touchEnabled, false, 'btnPlayB must lock at <=35.0C');
+assert.equal(vm.context.stZoneA.txt, 'Locked (<35C)');
+vm.push(proto.encode(0x12, '351')); // >35.0C unlocks Start
+runTimer(0, 'tmUart');
+assert.equal(vm.context.btnPlayA.touchEnabled, true, 'btnPlayA must unlock when W31==0000 and temp > 35.0C');
+assert.equal(vm.context.btnPlayB.touchEnabled, true, 'btnPlayB must unlock when W31==0000 and temp > 35.0C');
 assert.equal(vm.context.btnPlayA.pic, PLAY_BASE, 'btnPlayA must rest at Play Ready sprite');
 assert.equal(vm.context.stZoneA.txt, 'Ready');
+vm.push(proto.encode(0x12, '368')); // restore 36.8C
+runTimer(0, 'tmUart');
 pressDown(0, 'btnPlayA');
 assert.equal(vm.context.btnPlayA.pic, PLAY_BASE + 1, 'btnPlayA press-down must swap to sunken sprite');
 for (const [pg, name] of [[0, 'barA'], [0, 'barB'], [0, 'upA'], [0, 'upB'], [0, 'btnSave'], [0, 'btnLogs'], [1, 'navNet'], [4, 'edit0'], [12, 'btnClr']]) {
@@ -239,8 +248,11 @@ assert.equal(vm.context.btnPlayB.touchEnabled, true);
 clickHotspot(0, 'upA'); // Zone A -> 01:00 (60s)
 assert.equal(vm.context.tmA.txt, '01:00');
 vm.tx.length = 0;
-clickHotspot(0, 'btnPlayA'); // Start Zone A -> transmits W17
-assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x17, '20261123165500'));
+clickHotspot(0, 'btnPlayA'); // Start Zone A -> transmits W67 A1 (Pump 1+2 ON) + W17
+assert.equal(
+  Buffer.from(vm.tx).toString('latin1'),
+  proto.encode(0x67, 'A1') + proto.encode(0x17, '20261123165500')
+);
 assert.equal(vm.home.gRunA.val, 1);
 assert.equal(vm.context.btnPlayA.pic, PLAY_BASE + 3, 'Running Zone A must show Stop sprite');
 assert.equal(vm.context.stZoneA.txt, 'Running');
@@ -251,13 +263,18 @@ assert.equal(vm.context.btnPlayB.pic, PLAY_BASE, 'Idle Zone B must keep Play Rea
 
 vm.home.gZoneB.val = 1; // 1s on Zone B
 vm.tx.length = 0;
-clickHotspot(0, 'btnPlayB'); // Start Zone B independently -> transmits W17
-assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x17, '20261123165500'));
+clickHotspot(0, 'btnPlayB'); // Start Zone B independently -> transmits W67 B1 (Pump 3+4 ON) + W17
+assert.equal(
+  Buffer.from(vm.tx).toString('latin1'),
+  proto.encode(0x67, 'B1') + proto.encode(0x17, '20261123165500')
+);
 assert.equal(vm.home.gRunB.val, 1);
 assert.equal(vm.context.btnPlayB.pic, PLAY_BASE + 3);
 
-// Stop + Done on Zone A while Zone B is still running must NOT transmit W18
+// Stop + Done on Zone A while Zone B is still running must send W67 A0 (Pump 1+2 OFF) and NOT transmit W18
+vm.tx.length = 0;
 clickHotspot(0, 'btnPlayA'); // Stop -> Done on Zone A
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x67, 'A0'));
 assert.equal(vm.home.gRunA.val, 2);
 assert.equal(vm.context.btnPlayA.pic, PLAY_BASE + 4, 'Stopped Zone A must show Done sprite');
 vm.tx.length = 0;
@@ -265,11 +282,13 @@ clickHotspot(0, 'btnPlayA'); // Done on Zone A -> no W18 because Zone B still ru
 assert.equal(vm.tx.length, 0, 'Done on Zone A must NOT send W18 while Zone B is running');
 assert.equal(vm.home.gRunA.val, 0);
 
-// Tick 1s: Zone B counts down to 00:00 -> emits Done chime + enters Done
+// Tick 1s: Zone B counts down to 00:00 -> transmits W67 B0 (Pump 3+4 OFF) + Done chime + enters Done
 vm.context.rtc5 = 55;
+vm.tx.length = 0;
 vm.sounds.length = 0;
 runTimer(0, 'tmClk');
 assert.equal(vm.context.tmB.txt, '00:00');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x67, 'B0'));
 assert.equal(vm.home.gRunB.val, 2, 'Zone B reaching 00:00 must enter Done state');
 assert.equal(vm.context.btnPlayB.pic, PLAY_BASE + 4);
 assert.ok(vm.sounds.some(s => s.ch === 1 && s.id === 1), 'Zone B reaching 00:00 must emit ch1 done chime');
@@ -278,6 +297,11 @@ clickHotspot(0, 'btnPlayB'); // Done on last running zone -> transmits W18
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x18, '20261123165555'));
 assert.equal(vm.home.gRunB.val, 0);
 assert.equal(vm.home.gRun.val, 0);
+
+// Duplicate W31=0002 while already in gState==2 and gRun==0 must NOT falsely resurrect gRunA
+vm.push(proto.encode(0x31, '0002'));
+runTimer(0, 'tmUart');
+assert.equal(vm.home.gRunA.val, 0, 'Duplicate W31=0002 must not restart Zone A');
 
 // Return LPC to Ready 0000 & verify 5-second inline barcode overlay per Zone on Home
 vm.push(proto.encode(0x31, '0000'));

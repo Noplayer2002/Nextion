@@ -264,10 +264,17 @@ function renderZonePlayLines(btnName, stName, runVar) {
     `${stName}.pco=${COL_BLUE}`,
     `}else`, `{`,
     `if(${H('gState')}==0||${H('gState')}==2)`, `{`,
+    `if(${H('seenWater')}==1&&${H('tempWater')}<=350)`, `{`,
+    `tsw ${btnName},0`,
+    `${btnName}.pic=${PLAY_BASE + 2}`,
+    `${stName}.txt="Locked (<35C)"`,
+    `${stName}.pco=${COL_SUB}`,
+    `}else`, `{`,
     `tsw ${btnName},1`,
     `${btnName}.pic=${PLAY_BASE}`,
     `${stName}.txt="Ready"`,
     `${stName}.pco=${COL_GREEN}`,
+    `}`,
     `}else`, `{`,
     `tsw ${btnName},0`,
     `${btnName}.pic=${PLAY_BASE + 2}`,
@@ -864,10 +871,13 @@ function buildUartParserLines(pageRenderLines) {
     ${H('histCnt')}++
     }
     }
-    if(${H('rxNum')}==2&&${H('gRun')}==0)
+    if(${H('gState')}!=2&&${H('rxNum')}==2)
+    {
+    if(${H('gRun')}==0)
     {
     ${H('gRunA')}=1
     ${H('gRun')}=1
+    }
     }
     if(${H('rxNum')}==3)
     {
@@ -1157,11 +1167,19 @@ function ageTickLines(pageRenderLines) {
     `}`,
     `if(${H('gRunA')}==1)`, `{`,
     `if(${H('gZoneA')}>0)`, `{`, `${H('gHadTimerA')}=1`, `${H('gZoneA')}--`, `}`,
-    `if(${H('gHadTimerA')}==1&&${H('gZoneA')}==0)`, `{`, `${H('gRunA')}=2`, `${H('gHadTimerA')}=0`, AUDIO_READY, `}`,
+    `if(${H('gHadTimerA')}==1&&${H('gZoneA')}==0)`, `{`,
+    `${H('gRunA')}=2`, `${H('gHadTimerA')}=0`,
+    ...txFixed(0x67, 'A0'),
+    AUDIO_READY,
+    `}`,
     `}`,
     `if(${H('gRunB')}==1)`, `{`,
     `if(${H('gZoneB')}>0)`, `{`, `${H('gHadTimerB')}=1`, `${H('gZoneB')}--`, `}`,
-    `if(${H('gHadTimerB')}==1&&${H('gZoneB')}==0)`, `{`, `${H('gRunB')}=2`, `${H('gHadTimerB')}=0`, AUDIO_READY, `}`,
+    `if(${H('gHadTimerB')}==1&&${H('gZoneB')}==0)`, `{`,
+    `${H('gRunB')}=2`, `${H('gHadTimerB')}=0`,
+    ...txFixed(0x67, 'B0'),
+    AUDIO_READY,
+    `}`,
     `}`,
     ...syncGlobalRunLines(),
     ...pageRenderLines,
@@ -1395,7 +1413,7 @@ function rtcSaveLines(kind) {
 }
 
 // ==================== PAGE 0: HOME (pic = 4) ====================
-function buildZonePlayWidget(btnName, x, y, runVar, otherRunVar, timerVar, hadTimerVar) {
+function buildZonePlayWidget(btnName, x, y, zoneId, runVar, otherRunVar, timerVar, hadTimerVar) {
   const w = apply(picture(PLAY_BASE + 2), {
     objname: btnName, x, y, w: 136, h: 136, endx: x + 135, endy: y + 135, vscope: 0
   });
@@ -1404,6 +1422,7 @@ function buildZonePlayWidget(btnName, x, y, runVar, otherRunVar, timerVar, hadTi
     `if(${H(runVar)}==1)`, `{`,
     `${H(runVar)}=2`,
     `${H(hadTimerVar)}=0`,
+    ...txFixed(0x67, `${zoneId}0`),
     `}else`, `{`,
     `if(${H(runVar)}==2)`, `{`,
     `${H(runVar)}=0`,
@@ -1412,7 +1431,11 @@ function buildZonePlayWidget(btnName, x, y, runVar, otherRunVar, timerVar, hadTi
     ...buildBatchTimestampTxLines('18', 24),
     `}`,
     `}else`, `{`,
-    `if(${H('gState')}==0||${H('gState')}==2)`, `{`,
+    `nTmp.val=0`,
+    `if(${H('gState')}==0||${H('gState')}==2)`, `{`, `nTmp.val=1`, `}`,
+    `if(${H('seenWater')}==1&&${H('tempWater')}<=350)`, `{`, `nTmp.val=0`, `}`,
+    `if(nTmp.val==1)`, `{`,
+    ...txFixed(0x67, `${zoneId}1`),
     ...buildBatchTimestampTxLines('17', 23),
     `${H(runVar)}=1`,
     `${H(hadTimerVar)}=0`,
@@ -1440,8 +1463,8 @@ const homeComps = [
   apply(text('tempMain', 336, 108, 128, 66, '--', 4, FONT_48), { pco: COL_DARK, vscope: 0 }),
   apply(text('spVal', 336, 244, 128, 48, '--', 4, FONT_32), { pco: COL_DARK, vscope: 0 }),
   apply(text('saveNotice', 326, 366, 148, 22, 'W40 Ready', 4, FONT_18), { pco: COL_SUB, vscope: 0 }),
-  buildZonePlayWidget('btnPlayA', 126, 130, 'gRunA', 'gRunB', 'gZoneA', 'gHadTimerA'),
-  buildZonePlayWidget('btnPlayB', 538, 130, 'gRunB', 'gRunA', 'gZoneB', 'gHadTimerB'),
+  buildZonePlayWidget('btnPlayA', 126, 130, 'A', 'gRunA', 'gRunB', 'gZoneA', 'gHadTimerA'),
+  buildZonePlayWidget('btnPlayB', 538, 130, 'B', 'gRunB', 'gRunA', 'gZoneB', 'gHadTimerB'),
   // Inline 5-second barcode overlay widgets inside Zone A (86..302) and Zone B (498..714)
   apply(text('bcAHdr', 86, 66, 216, 38, 'ZONE A - BAGS (5s)', 4, FONT_18), {
     sta: 1, bco: COL_CARD_BG, pco: COL_BLUE, txt_maxl: 28, vscope: 0

@@ -25,7 +25,7 @@
     bootLive: false, bootTarget: 14, bootStep: 0, bootPass: 0x3FFF, bootFail: 0, bootHold: 0, bootUserScroll: false,
     calTab: 'oper',
     svcTab: 'out',
-    svcPumps: [false, false, false, false, false],
+    svcPumps: [false, false, false, false, true],
     svcFan: false, svcDrn: false, svcLedG: false, svcLedR: false,
     svcHMode: 0, svcHDuty: 0, svcHPer: 1000, svcHTon: 500, svcP130M: 0, svcP25A: 0,
     svcPt: ['--', '--', '--', '--'],
@@ -276,6 +276,7 @@
     }
 
     // 4. Independent Zone A / Zone B Play / Stop / Done medallions
+    const tempOk = state.waterTenths === null || state.waterTenths > 350;
     ['a', 'b'].forEach((tag, idx) => {
       const btn = $(`btn-play-${tag}`);
       const st = $(`st-zone-${tag}`);
@@ -291,14 +292,17 @@
         btn.classList.add('is-done');
         st.textContent = 'Tap to Done';
         st.className = 'zone-sym-status is-done';
-      } else if (state.fsmCode === '0000' || state.fsmCode === '0002') {
+      } else if ((state.fsmCode === '0000' || state.fsmCode === '0002') && tempOk) {
         btn.disabled = false;
         st.textContent = 'Ready';
         st.className = 'zone-sym-status is-ready';
       } else {
         btn.disabled = true;
         btn.classList.add('is-locked');
-        st.textContent = state.fsmCode === '0005' ? 'Locked (Warm)' : (state.fsmCode === '0003' ? 'Locked (Err)' : 'Locked (Wait)');
+        if (state.fsmCode === '0005') st.textContent = 'Locked (Warm)';
+        else if (state.fsmCode === '0003') st.textContent = 'Locked (Err)';
+        else if ((state.fsmCode === '0000' || state.fsmCode === '0002') && !tempOk) st.textContent = 'Locked (<35C)';
+        else st.textContent = 'Locked (Wait)';
         st.className = 'zone-sym-status';
       }
     });
@@ -871,22 +875,46 @@
     sendCalibWrite(0, state.editTargetTenths);
   });
 
+  function canStartZone() {
+    return (state.fsmCode === '0000' || state.fsmCode === '0002') &&
+      (state.waterTenths === null || state.waterTenths > 350);
+  }
+
+  function syncZonePumpsAndFsm() {
+    state.svcPumps[0] = state.runPhase[0] === 'running';
+    state.svcPumps[1] = state.runPhase[0] === 'running';
+    state.svcPumps[2] = state.runPhase[1] === 'running';
+    state.svcPumps[3] = state.runPhase[1] === 'running';
+    state.svcPumps[4] = true;
+    if (state.runPhase[0] === 'running' || state.runPhase[1] === 'running') {
+      if (state.fsmCode !== '0002') applyFsm('0002');
+    } else if (state.fsmCode === '0002') {
+      applyFsm(state.waterTenths !== null && state.waterTenths <= 350 ? '0005' : '0000');
+    }
+    renderService();
+  }
+
   ['a', 'b'].forEach((tag, idx) => {
     $(`btn-play-${tag}`).addEventListener('click', () => {
       const other = 1 - idx;
+      const zid = tag.toUpperCase();
       if (state.runPhase[idx] === 'running') {
         state.runPhase[idx] = 'done';
         state.hadTimer[idx] = false;
-        $('uart-log').textContent = `Zone ${tag.toUpperCase()} đã dừng. Bấm Done để xác nhận.`;
+        syncZonePumpsAndFsm();
+        sendServiceCmd(0x67, `${zid}0`, `Zone ${zid} Stop (Pumps ${idx === 0 ? '1+2' : '3+4'} OFF, P5 ON)`);
       } else if (state.runPhase[idx] === 'done') {
         state.runPhase[idx] = 'idle';
         state.hadTimer[idx] = false;
+        syncZonePumpsAndFsm();
         if (state.runPhase[other] !== 'running') sendBatchTimestamp(0x18);
-        else $('uart-log').textContent = `Zone ${tag.toUpperCase()} Done (Zone ${other === 0 ? 'A' : 'B'} vẫn đang chạy).`;
-      } else if (state.fsmCode === '0000' || state.fsmCode === '0002') {
-        sendBatchTimestamp(0x17);
+        else $('uart-log').textContent = `Zone ${zid} Done (Zone ${other === 0 ? 'A' : 'B'} vẫn đang chạy).`;
+      } else if (canStartZone()) {
         state.runPhase[idx] = 'running';
         state.hadTimer[idx] = state.timers[idx] > 0;
+        syncZonePumpsAndFsm();
+        sendServiceCmd(0x67, `${zid}1`, `Zone ${zid} Start (Pumps ${idx === 0 ? '1+2' : '3+4'}+5 ON)`);
+        sendBatchTimestamp(0x17);
       }
       renderAll();
     });
@@ -1071,7 +1099,8 @@
         if (state.hadTimer[idx] && state.timers[idx] === 0) {
           state.runPhase[idx] = 'done';
           state.hadTimer[idx] = false;
-          $('uart-log').textContent = `Zone ${idx === 0 ? 'A' : 'B'} hoàn tất (00:00). Bấm Done để xác nhận.`;
+          syncZonePumpsAndFsm();
+          sendServiceCmd(0x67, `${idx === 0 ? 'A' : 'B'}0`, `Zone ${idx === 0 ? 'A' : 'B'} 00:00 Stop`);
         }
       }
       if (state.bcOverlaySec[idx] > 0) {
