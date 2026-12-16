@@ -55,9 +55,9 @@
     barcodes: Array(16).fill(''),
     selectedSlot: 0,
     // Run History (up to 20 records)
-    // History / Session Run ('idle' | 'running' | 'done')
-    runPhase: 'idle',
-    hadTimer: false,
+    // History / Session Run ('idle' | 'running' | 'done') per zone [A, B]
+    runPhase: ['idle', 'idle'],
+    hadTimer: [false, false],
     history: [],
     histFilter: 'all',
     // RTC offset (ms added to Date.now(); modified only when user explicitly clicks Save RTC)
@@ -238,8 +238,8 @@
 
     const cntA = state.barcodes.slice(0, 8).filter(Boolean).length;
     const cntB = state.barcodes.slice(8, 16).filter(Boolean).length;
-    $('bags-a').textContent = `${cntA} / 8 bags`;
-    $('bags-b').textContent = `${cntB} / 8 bags`;
+    $('bags-a').textContent = `${cntA}/8`;
+    $('bags-b').textContent = `${cntB}/8`;
     $('bc-count-a').textContent = `${cntA} / 8`;
     $('bc-count-b').textContent = `${cntB} / 8`;
 
@@ -255,16 +255,7 @@
     $('sp-val').textContent = shownSp === null ? '--' : (shownSp / 10).toFixed(1);
     $('sp-box').classList.toggle('is-editing', state.editingTarget);
 
-    // 3. Zone A / Zone B Temps (W14 / W15)
-    const za = $('zone-temp-a');
-    za.textContent = zoneAFresh ? (state.zoneATenths / 10).toFixed(1) : '--';
-    za.className = 'zone-temp ' + (zoneAFresh ? tempColorClass(state.zoneATenths) : '');
-    $('age-a').textContent = zoneAFresh ? 'Live (W14)' : 'Waiting';
-
-    const zb = $('zone-temp-b');
-    zb.textContent = zoneBFresh ? (state.zoneBTenths / 10).toFixed(1) : '--';
-    zb.className = 'zone-temp ' + (zoneBFresh ? tempColorClass(state.zoneBTenths) : '');
-    $('age-b').textContent = zoneBFresh ? 'Live (W15)' : 'Waiting';
+    // 3. Zone A / Zone B Temps (W14 / W15 cached in state; kept for subpages/logging)
 
     let statusMsg = 'W40 Ready';
     let calMsg = 'Tap tile to edit';
@@ -281,36 +272,33 @@
       $('cal-modal-notice').textContent = calMsg;
     }
 
-    // 4. Central Start / Stop / Done button (unlocks ONLY when W31 === '0000')
-    const startBtn = $('btn-start');
-    const startHint = $('start-hint');
-    if (state.runPhase === 'running') {
-      startBtn.disabled = false;
-      startBtn.textContent = 'Stop';
-      startBtn.classList.add('is-running');
-      startBtn.classList.remove('is-done');
-      startHint.textContent = 'Running...';
-      startHint.className = 'start-hint is-running';
-    } else if (state.runPhase === 'done') {
-      startBtn.disabled = false;
-      startBtn.textContent = 'Done';
-      startBtn.classList.remove('is-running');
-      startBtn.classList.add('is-done');
-      startHint.textContent = 'Tap Done (W18)';
-      startHint.className = 'start-hint is-done';
-    } else if (state.fsmCode === '0000') {
-      startBtn.disabled = false;
-      startBtn.textContent = 'Start';
-      startBtn.classList.remove('is-running', 'is-done');
-      startHint.textContent = 'Ready to start';
-      startHint.className = 'start-hint is-ready';
-    } else {
-      startBtn.disabled = true;
-      startBtn.textContent = 'Start';
-      startBtn.classList.remove('is-running', 'is-done');
-      startHint.textContent = state.fsmCode === '0005' ? 'Locked (Warm)' : (state.fsmCode === '0003' ? 'Locked (Err)' : 'Locked (Wait)');
-      startHint.className = 'start-hint';
-    }
+    // 4. Independent Zone A / Zone B Play / Stop / Done medallions
+    ['a', 'b'].forEach((tag, idx) => {
+      const btn = $(`btn-play-${tag}`);
+      const st = $(`st-zone-${tag}`);
+      const phase = state.runPhase[idx];
+      btn.classList.remove('is-running', 'is-done', 'is-locked');
+      if (phase === 'running') {
+        btn.disabled = false;
+        btn.classList.add('is-running');
+        st.textContent = 'Running';
+        st.className = 'zone-sym-status is-running';
+      } else if (phase === 'done') {
+        btn.disabled = false;
+        btn.classList.add('is-done');
+        st.textContent = 'Tap to Done';
+        st.className = 'zone-sym-status is-done';
+      } else if (state.fsmCode === '0000' || state.fsmCode === '0002') {
+        btn.disabled = false;
+        st.textContent = 'Ready';
+        st.className = 'zone-sym-status is-ready';
+      } else {
+        btn.disabled = true;
+        btn.classList.add('is-locked');
+        st.textContent = state.fsmCode === '0005' ? 'Locked (Warm)' : (state.fsmCode === '0003' ? 'Locked (Err)' : 'Locked (Wait)');
+        st.className = 'zone-sym-status';
+      }
+    });
 
     // Header, Icons & Footer
     renderHeaderIcons(waterFresh, levelFresh, netFresh, usbFresh);
@@ -510,14 +498,16 @@
       });
       if (state.history.length > 20) state.history.length = 20;
       if (completed) {
-        state.runPhase = 'done';
-        state.hadTimer = false;
+        if (state.runPhase[0] === 'running') { state.runPhase[0] = 'done'; state.hadTimer[0] = false; }
+        if (state.runPhase[1] === 'running') { state.runPhase[1] = 'done'; state.hadTimer[1] = false; }
       }
     }
-    if (code === '0002' && state.runPhase === 'idle') state.runPhase = 'running';
-    if (code === '0003' && state.runPhase === 'running') {
-      state.runPhase = 'idle';
-      state.hadTimer = false;
+    if (code === '0002' && state.runPhase[0] === 'idle' && state.runPhase[1] === 'idle') {
+      state.runPhase[0] = 'running';
+    }
+    if (code === '0003') {
+      state.runPhase = ['idle', 'idle'];
+      state.hadTimer = [false, false];
     }
     state.fsmCode = code;
     const map = {
@@ -832,21 +822,25 @@
     sendCalibWrite(0, state.editTargetTenths);
   });
 
-  $('btn-start').addEventListener('click', () => {
-    if (state.runPhase === 'running') {
-      state.runPhase = 'done';
-      state.hadTimer = false;
-      $('uart-log').textContent = 'Chu trình đã dừng (Standby/Ready). Bấm Done để gửi W18.';
-    } else if (state.runPhase === 'done') {
-      sendBatchTimestamp(0x18);
-      state.runPhase = 'idle';
-      state.hadTimer = false;
-    } else if (state.fsmCode === '0000') {
-      sendBatchTimestamp(0x17);
-      state.runPhase = 'running';
-      state.hadTimer = state.timers[0] > 0 || state.timers[1] > 0;
-    }
-    renderAll();
+  ['a', 'b'].forEach((tag, idx) => {
+    $(`btn-play-${tag}`).addEventListener('click', () => {
+      const other = 1 - idx;
+      if (state.runPhase[idx] === 'running') {
+        state.runPhase[idx] = 'done';
+        state.hadTimer[idx] = false;
+        $('uart-log').textContent = `Zone ${tag.toUpperCase()} đã dừng. Bấm Done để xác nhận.`;
+      } else if (state.runPhase[idx] === 'done') {
+        state.runPhase[idx] = 'idle';
+        state.hadTimer[idx] = false;
+        if (state.runPhase[other] !== 'running') sendBatchTimestamp(0x18);
+        else $('uart-log').textContent = `Zone ${tag.toUpperCase()} Done (Zone ${other === 0 ? 'A' : 'B'} vẫn đang chạy).`;
+      } else if (state.fsmCode === '0000' || state.fsmCode === '0002') {
+        sendBatchTimestamp(0x17);
+        state.runPhase[idx] = 'running';
+        state.hadTimer[idx] = state.timers[idx] > 0;
+      }
+      renderAll();
+    });
   });
 
   // Calibration Keypad Modal
@@ -1031,17 +1025,20 @@
   }
 
   setInterval(() => {
-    if (state.runPhase === 'running') {
-      if (state.timers[0] > 0 || state.timers[1] > 0) state.hadTimer = true;
-      if (state.timers[0] > 0) state.timers[0]--;
-      if (state.timers[1] > 0) state.timers[1]--;
-      renderTimers();
-      if (state.hadTimer && state.timers[0] === 0 && state.timers[1] === 0) {
-        state.runPhase = 'done';
-        state.hadTimer = false;
-        $('uart-log').textContent = 'Chu trình hoàn tất (00:00). Nút chuyển thành Done — bấm để gửi W18.';
+    for (let idx = 0; idx < 2; idx++) {
+      if (state.runPhase[idx] === 'running') {
+        if (state.timers[idx] > 0) {
+          state.hadTimer[idx] = true;
+          state.timers[idx]--;
+        }
+        if (state.hadTimer[idx] && state.timers[idx] === 0) {
+          state.runPhase[idx] = 'done';
+          state.hadTimer[idx] = false;
+          $('uart-log').textContent = `Zone ${idx === 0 ? 'A' : 'B'} hoàn tất (00:00). Bấm Done để xác nhận.`;
+        }
       }
     }
+    renderTimers();
     updateClock();
     renderAll();
   }, 1000);

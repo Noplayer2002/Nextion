@@ -116,12 +116,23 @@
             </div>
           </header>
 
-          <!-- ==================== PAGE 0: HOME (2 BATCHES) ==================== -->
-          <section class="hmi-workspace page-view" id="page-home">
-            <div class="workspace-h-divider"></div>
-
-            <!-- TOP-LEFT: ZONE A TIMER -->
-            <div class="batch-left batch-top" data-zone="0">
+          <!-- ==================== PAGE 0: HOME (SYMMETRICAL 3-COLUMN BATCHES) ==================== -->
+          <section class="hmi-workspace page-view home-sym-layout" id="page-home">
+            <!-- FAR-LEFT RAIL: Zone A Barcode + Timer Chevrons -->
+            <div class="zone-rail zone-rail-left">
+              <div class="rail-barcode-wrap">
+                <button type="button" class="rail-barcode-btn" id="bar-a" data-goto="barcode" aria-label="Barcode Zone A" title="Mở danh sách Barcode (Zone A 01–08)">
+                  <svg viewBox="0 0 36 32" width="36" height="32">
+                    <rect x="4" y="4" width="3.2" height="24" fill="#163864"/>
+                    <rect x="10" y="4" width="1.8" height="24" fill="#163864"/>
+                    <rect x="14.5" y="4" width="3.8" height="24" fill="#163864"/>
+                    <rect x="21" y="4" width="1.8" height="24" fill="#163864"/>
+                    <rect x="25.5" y="4" width="2.8" height="24" fill="#163864"/>
+                    <rect x="30.5" y="4" width="2.2" height="24" fill="#163864"/>
+                  </svg>
+                </button>
+                <span class="rail-bags" id="bags-a">0/8</span>
+              </div>
               <div class="q-controls">
                 <button type="button" class="circle-chevron up" data-ch="0" data-dir="1" aria-label="Tăng thời gian Zone A">
                   <svg viewBox="0 0 40 40"><path d="M12 21 L20 13 L28 21 M12 28 L20 20 L28 28"/></svg>
@@ -130,79 +141,35 @@
                   <svg viewBox="0 0 40 40"><path d="M12 13 L20 21 L28 13 M12 20 L20 28 L28 20"/></svg>
                 </button>
               </div>
-              <div class="q-timer-wrap">
-                <span class="q-label">TOP BATCH · ZONE A</span>
+            </div>
+
+            <!-- ZONE A CARD -->
+            <div class="zone-sym-card zone-sym-a">
+              <div class="zone-sym-title">ZONE A</div>
+              <button type="button" class="zone-play-btn is-locked" id="btn-play-a" aria-label="Play / Stop Zone A" disabled>
+                <svg class="ico-play" viewBox="0 0 100 100"><polygon points="36,24 36,76 78,50"/></svg>
+                <svg class="ico-stop" viewBox="0 0 100 100"><rect x="30" y="30" width="40" height="40" rx="6"/></svg>
+                <svg class="ico-done" viewBox="0 0 100 100"><path d="M26,52 L44,70 L76,32" fill="none" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <div class="zone-sym-status" id="st-zone-a">Locked (Wait)</div>
+              <div class="time-well" data-zone="0">
+                <span class="time-well-cap">TIME</span>
                 <div class="timer-display" id="timer-0" role="button" tabindex="0">
                   <span class="t-min">00</span><span class="t-colon">:</span><span class="t-sec">00</span>
                 </div>
               </div>
             </div>
 
-            <!-- TOP-RIGHT: ZONE A TEMP (W14) -->
-            <div class="batch-right batch-top">
-              <div class="zone-card" id="zone-card-a">
-                <div class="zone-card-head">
-                  <span class="zone-tag">ZONE A (01–08)</span>
-                  <span class="zone-bags" id="bags-a">0 / 8 bags</span>
-                </div>
-                <div class="zone-temp-wrap">
-                  <span class="zone-temp" id="zone-temp-a">--</span>
-                  <span class="zone-unit">°C</span>
-                </div>
-                <div class="zone-card-foot">
-                  <span>PT1000 Ch2 · W14</span>
-                  <span class="zone-age" id="age-a">Waiting</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- BOTTOM-LEFT: ZONE B TIMER -->
-            <div class="batch-left batch-bottom" data-zone="1">
-              <div class="q-controls">
-                <button type="button" class="circle-chevron up" data-ch="1" data-dir="1" aria-label="Tăng thời gian Zone B">
-                  <svg viewBox="0 0 40 40"><path d="M12 21 L20 13 L28 21 M12 28 L20 20 L28 28"/></svg>
-                </button>
-                <button type="button" class="circle-chevron down" data-ch="1" data-dir="-1" aria-label="Giảm thời gian Zone B">
-                  <svg viewBox="0 0 40 40"><path d="M12 13 L20 21 L28 13 M12 20 L20 28 L28 20"/></svg>
-                </button>
-              </div>
-              <div class="q-timer-wrap">
-                <span class="q-label">BOTTOM BATCH · ZONE B</span>
-                <div class="timer-display is-selected" id="timer-1" role="button" tabindex="0">
-                  <span class="t-min is-part-active">00</span><span class="t-colon">:</span><span class="t-sec">00</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- BOTTOM-RIGHT: ZONE B TEMP (W15) -->
-            <div class="batch-right batch-bottom">
-              <div class="zone-card" id="zone-card-b">
-                <div class="zone-card-head">
-                  <span class="zone-tag">ZONE B (09–16)</span>
-                  <span class="zone-bags" id="bags-b">0 / 8 bags</span>
-                </div>
-                <div class="zone-temp-wrap">
-                  <span class="zone-temp" id="zone-temp-b">--</span>
-                  <span class="zone-unit">°C</span>
-                </div>
-                <div class="zone-card-foot">
-                  <span>PT1000 Ch3 · W15</span>
-                  <span class="zone-age" id="age-b">Waiting</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- CENTER PILLAR: Bath W12 (read-only) | SP W40 (editable) | Central Start/Stop -->
-            <button type="button" class="mini-circle info-btn home-info-fab" id="btn-info" data-goto="info" title="Mở System Information (page 12)">i</button>
+            <!-- CENTER PILLAR: PV (W12) + SP (W40) -->
             <div class="center-pillar">
-              <div class="pillar-kicker">BATH TEMP (W12 · °C)</div>
+              <div class="pillar-title">PV (°C)</div>
               <div class="temp-box" id="temp-box" title="Nhiệt độ bể chính (W12 - chỉ đọc)">
                 <span id="bath-temp">--</span>
               </div>
 
               <div class="pillar-divider"></div>
 
-              <div class="pillar-kicker">SETPOINT (W40 · °C)</div>
+              <div class="pillar-title">SP (°C)</div>
               <div class="sp-box" id="sp-box" title="Nhiệt độ đặt W40">
                 <span id="sp-val">--</span>
               </div>
@@ -212,12 +179,48 @@
                 <button type="button" class="med-btn is-primary sp-save-btn" id="btn-save">Save</button>
               </div>
               <div class="save-notice" id="save-notice">W40 Ready</div>
+            </div>
 
-              <div class="pillar-divider"></div>
+            <!-- ZONE B CARD -->
+            <div class="zone-sym-card zone-sym-b">
+              <div class="zone-sym-title">ZONE B</div>
+              <button type="button" class="zone-play-btn is-locked" id="btn-play-b" aria-label="Play / Stop Zone B" disabled>
+                <svg class="ico-play" viewBox="0 0 100 100"><polygon points="36,24 36,76 78,50"/></svg>
+                <svg class="ico-stop" viewBox="0 0 100 100"><rect x="30" y="30" width="40" height="40" rx="6"/></svg>
+                <svg class="ico-done" viewBox="0 0 100 100"><path d="M26,52 L44,70 L76,32" fill="none" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <div class="zone-sym-status" id="st-zone-b">Locked (Wait)</div>
+              <div class="time-well" data-zone="1">
+                <span class="time-well-cap">TIME</span>
+                <div class="timer-display is-selected" id="timer-1" role="button" tabindex="0">
+                  <span class="t-min is-part-active">00</span><span class="t-colon">:</span><span class="t-sec">00</span>
+                </div>
+              </div>
+            </div>
 
-              <div class="start-hint" id="start-hint">Locked (Wait)</div>
-              <button type="button" class="start-btn" id="btn-start" disabled>Start</button>
-              <div class="start-note">W31=0000 · Start→W17 · Done→W18</div>
+            <!-- FAR-RIGHT RAIL: Zone B Barcode + Timer Chevrons -->
+            <div class="zone-rail zone-rail-right">
+              <div class="rail-barcode-wrap">
+                <button type="button" class="rail-barcode-btn" id="bar-b" data-goto="barcode" aria-label="Barcode Zone B" title="Mở danh sách Barcode (Zone B 09–16)">
+                  <svg viewBox="0 0 36 32" width="36" height="32">
+                    <rect x="4" y="4" width="3.2" height="24" fill="#163864"/>
+                    <rect x="10" y="4" width="1.8" height="24" fill="#163864"/>
+                    <rect x="14.5" y="4" width="3.8" height="24" fill="#163864"/>
+                    <rect x="21" y="4" width="1.8" height="24" fill="#163864"/>
+                    <rect x="25.5" y="4" width="2.8" height="24" fill="#163864"/>
+                    <rect x="30.5" y="4" width="2.2" height="24" fill="#163864"/>
+                  </svg>
+                </button>
+                <span class="rail-bags" id="bags-b">0/8</span>
+              </div>
+              <div class="q-controls">
+                <button type="button" class="circle-chevron up" data-ch="1" data-dir="1" aria-label="Tăng thời gian Zone B">
+                  <svg viewBox="0 0 40 40"><path d="M12 21 L20 13 L28 21 M12 28 L20 20 L28 28"/></svg>
+                </button>
+                <button type="button" class="circle-chevron down" data-ch="1" data-dir="-1" aria-label="Giảm thời gian Zone B">
+                  <svg viewBox="0 0 40 40"><path d="M12 13 L20 21 L28 13 M12 20 L20 28 L28 20"/></svg>
+                </button>
+              </div>
             </div>
           </section>
 

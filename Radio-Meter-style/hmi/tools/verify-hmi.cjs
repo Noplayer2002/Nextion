@@ -17,6 +17,7 @@ const START_UP_PIC = 51;
 const START_DOWN_PIC = 52;
 const LED_BASE = 53;
 const CHK_BASE = 57;
+const PLAY_BASE = 62;
 
 const defaultPrimary = path.join(v2Root, 'hmi/build/may_ra_dong_v2.HMI');
 const defaultFallback = path.join(v2Root, 'hmi/build/may_ra_dong_v2_updated.HMI');
@@ -37,9 +38,33 @@ assert.deepEqual(
   ['home', 'menu', 'network', 'datetime', 'cal_oper', 'cal_sens', 'cal_pid', 'barcode', 'cal_edit', 'rtc_time', 'rtc_date', 'rtc_key', 'info', 'history', 'svc_out', 'svc_sens', 'svc_bus', 'startup']
 );
 
-// 1. Audit Program.s and all events for unsafe RTC writes
+// 1. Audit Program.s (volume=75, NEVER write rtc0..rtc6) and all events for unsafe RTC writes
 const programTxt = hmi.program.toString('latin1');
 assert.equal(/\brtc[0-6]\s*=/.test(programTxt), false, 'Program.s must NEVER write rtc0..rtc6');
+assert.equal(/\bvolume=75\b/.test(programTxt), true, 'Program.s must set default volume=75');
+const rawEntries = crc.parseDirectory(raw).filter(e => !e.deleted);
+for (const wavName of ['0.wav', '1.wav', '2.wav']) {
+  const wavEntry = rawEntries.find(e => e.name === wavName);
+  assert.ok(wavEntry, `Missing embedded audio resource ${wavName}`);
+  const wavBuf = raw.subarray(wavEntry.offset, wavEntry.offset + wavEntry.size);
+  assert.equal(wavBuf.subarray(0, 4).toString('ascii'), 'RIFF', `${wavName} must start with RIFF`);
+  assert.equal(wavBuf.subarray(8, 12).toString('ascii'), 'WAVE', `${wavName} must contain WAVE`);
+  assert.equal(wavBuf.includes(Buffer.from('hmic', 'ascii')), true, `${wavName} must preserve Nextion hmic chunk`);
+}
+const mainEntry = rawEntries.find(e => e.name === 'main.HMI');
+assert.ok(mainEntry, 'Missing main.HMI manifest entry');
+const mainBuf = raw.subarray(mainEntry.offset, mainEntry.offset + mainEntry.size);
+const refCount = mainBuf.readUInt32LE(28);
+const manifestRefs = Array.from({ length: refCount }, (_, i) => ({
+  type: mainBuf.subarray(96 + i * 16, 104 + i * 16).toString('ascii').replace(/\0.*$/s, ''),
+  name: mainBuf.subarray(104 + i * 16, 112 + i * 16).toString('ascii').replace(/\0.*$/s, '')
+}));
+for (const wavName of ['0.wav', '1.wav', '2.wav']) {
+  assert.ok(
+    manifestRefs.some(r => r.type === 'wav' && r.name === wavName),
+    `main.HMI refs must include { type: 'wav', name: '${wavName}' }`
+  );
+}
 const rtcWriters = [];
 for (const p of hmi.pages) {
   for (const c of p.components) {
@@ -115,13 +140,20 @@ const runTimer = (pageIdx, name) => {
 bindPage(0);
 assert.equal(findComp(0, 'btnSet'), undefined, 'btnSet (S) must be removed from home');
 assert.equal(findComp(0, 'btnStatus'), undefined, 'btnStatus must be removed from home');
-assert.ok(findComp(0, 'btnInfo'), 'btnInfo (i) must exist on home');
+assert.equal(findComp(0, 'btnStart'), undefined, 'btnStart must be removed from home');
+assert.equal(findComp(0, 'btnInfo'), undefined, 'btnInfo must be removed from home');
+assert.equal(findComp(0, 'tempZoneA'), undefined, 'tempZoneA must be removed from home');
+assert.equal(findComp(0, 'tempZoneB'), undefined, 'tempZoneB must be removed from home');
+assert.ok(findComp(0, 'barA'), 'barA barcode shortcut must exist on home');
+assert.ok(findComp(0, 'barB'), 'barB barcode shortcut must exist on home');
+assert.ok(findComp(0, 'btnPlayA'), 'btnPlayA must exist on home');
+assert.ok(findComp(0, 'btnPlayB'), 'btnPlayB must exist on home');
+assert.ok(findComp(0, 'stZoneA'), 'stZoneA must exist on home');
+assert.ok(findComp(0, 'stZoneB'), 'stZoneB must exist on home');
 assert.ok(findComp(0, 'btnLogs'), 'btnLogs (Data logs) must exist on header');
 assert.ok(findComp(0, 'stLed'), 'stLed status lamp widget must exist next to stDev');
 assert.equal(vm.context.stLed.pic, LED_BASE + 3, 'Initial Error state must show red status LED');
 assert.equal(vm.context.tempMain.txt, '--');
-assert.equal(vm.context.tempZoneA.txt, '--');
-assert.equal(vm.context.tempZoneB.txt, '--');
 assert.equal(vm.context.fNet.txt, 'Cloud: Waiting');
 assert.equal(vm.context.wifi.pic, WIFI_BASE);
 assert.equal(vm.context.usba.pic, USB_BASE);
@@ -163,10 +195,8 @@ for (let i = 0; i < 4; i++) runTimer(0, 'tmUart');
 
 assert.equal(vm.context.tempMain.txt, '36.8');
 assert.equal(vm.context.spVal.txt, '37.0');
-assert.equal(vm.context.tempZoneA.txt, '36.8');
-assert.equal(vm.context.tempZoneB.txt, '37.2');
-assert.equal(vm.context.bagsA.txt, '1 / 8 bags');
-assert.equal(vm.context.bagsB.txt, '1 / 8 bags');
+assert.equal(vm.context.bagsA.txt, '1/8');
+assert.equal(vm.context.bagsB.txt, '1/8');
 assert.equal(findComp(0, 'metrics'), undefined, 'Header metrics (Lv text) must be removed');
 assert.equal(vm.context.wifi.pic, WIFI_BASE + 3, 'Wi-Fi sprite should be Online');
 assert.equal(vm.context.usba.pic, USB_BASE + 2, 'USB 1 sprite should be Flash (usb_1)');
@@ -178,60 +208,79 @@ assert.equal(vm.context.stLed.pic, LED_BASE + 1);
 runTimer(0, 'tmLed');
 assert.equal(vm.context.stLed.pic, LED_BASE, 'tmLed blink must alternate to dim LED sprite');
 
-// Test Home Start (W17) -> Stop -> Done (W18), timer expiry -> Done, and W31 lock/unlock
-assert.equal(vm.context.btnStart.touchEnabled, true, 'Start must unlock when W31==0000');
-assert.equal(vm.context.btnStart.txt, 'Start');
-assert.equal(vm.context.btnStart.pic, START_UP_PIC, 'Start must rest at raised sprite');
-pressDown(0, 'btnStart');
-assert.equal(vm.context.btnStart.pic, START_DOWN_PIC, 'Start press-down must swap to sunken sprite');
-for (const [pg, name] of [[0, 'upA'], [0, 'btnSave'], [0, 'btnInfo'], [0, 'btnLogs'], [1, 'navNet'], [4, 'edit0'], [13, 'btnClr']]) {
+// Test independent Zone A & Zone B Play -> Stop -> Done + W17/W18 + W31 lock/unlock + barA/barB
+assert.equal(vm.context.btnPlayA.touchEnabled, true, 'btnPlayA must unlock when W31==0000');
+assert.equal(vm.context.btnPlayB.touchEnabled, true, 'btnPlayB must unlock when W31==0000');
+assert.equal(vm.context.btnPlayA.pic, PLAY_BASE, 'btnPlayA must rest at Play Ready sprite');
+assert.equal(vm.context.stZoneA.txt, 'Ready');
+pressDown(0, 'btnPlayA');
+assert.equal(vm.context.btnPlayA.pic, PLAY_BASE + 1, 'btnPlayA press-down must swap to sunken sprite');
+for (const [pg, name] of [[0, 'barA'], [0, 'barB'], [0, 'upA'], [0, 'upB'], [0, 'btnSave'], [0, 'btnLogs'], [1, 'navNet'], [4, 'edit0'], [13, 'btnClr']]) {
   const evDown = findComp(pg, name).events.find(e => e.kind === 'codesdown');
   assert.ok(evDown && evDown.lines.length > 0, `Hotspot ${name} on page ${pg} must have sunken codesdown effect`);
 }
-vm.push(proto.encode(0x31, '0005')); // Warming locks Start
+vm.push(proto.encode(0x31, '0005')); // Warming locks both zones
 runTimer(0, 'tmUart');
-assert.equal(vm.context.btnStart.touchEnabled, false, 'Start must lock when W31==0005 (Warming)');
-vm.push(proto.encode(0x31, '0000')); // Ready unlocks Start again
+assert.equal(vm.context.btnPlayA.touchEnabled, false, 'btnPlayA must lock when W31==0005 (Warming)');
+assert.equal(vm.context.btnPlayB.touchEnabled, false, 'btnPlayB must lock when W31==0005 (Warming)');
+assert.equal(vm.context.stZoneA.txt, 'Locked (Warm)');
+vm.push(proto.encode(0x31, '0000')); // Ready unlocks again
 runTimer(0, 'tmUart');
-assert.equal(vm.context.btnStart.touchEnabled, true);
-clickHotspot(0, 'upA'); // Set Zone A to 01:00 (60s)
+assert.equal(vm.context.btnPlayA.touchEnabled, true);
+assert.equal(vm.context.btnPlayB.touchEnabled, true);
+
+clickHotspot(0, 'upA'); // Zone A -> 01:00 (60s)
 assert.equal(vm.context.tmA.txt, '01:00');
 vm.tx.length = 0;
-clickHotspot(0, 'btnStart'); // Start -> transmits W17 and enters Stop
-assert.equal(vm.context.btnStart.pic, START_UP_PIC, 'Release must restore raised sprite');
+clickHotspot(0, 'btnPlayA'); // Start Zone A -> transmits W17
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x17, '20261123165500'));
-assert.equal(vm.home.gRun.val, 1);
-assert.equal(vm.context.btnStart.txt, 'Stop');
-vm.context.rtc5 = 55;
-runTimer(0, 'tmClk');
-assert.equal(vm.context.tmA.txt, '00:59', 'Running session must decrement active batch timer');
-vm.tx.length = 0;
-clickHotspot(0, 'btnStart'); // Stop -> Done (no TX yet)
-assert.equal(vm.tx.length, 0, 'Stop tap must switch to Done without transmitting yet');
-assert.equal(vm.home.gRun.val, 2);
-assert.equal(vm.context.btnStart.txt, 'Done');
-assert.equal(vm.context.btnStart.touchEnabled, true);
-clickHotspot(0, 'btnStart'); // Done -> transmits W18 and returns to Start
-assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x18, '20261123165555'));
-assert.equal(vm.home.gRun.val, 0);
-assert.equal(vm.context.btnStart.txt, 'Start');
+assert.equal(vm.home.gRunA.val, 1);
+assert.equal(vm.context.btnPlayA.pic, PLAY_BASE + 3, 'Running Zone A must show Stop sprite');
+assert.equal(vm.context.stZoneA.txt, 'Running');
+vm.push(proto.encode(0x31, '0002')); // LPC enters RUNNING; Zone B remains unlocked
+runTimer(0, 'tmUart');
+assert.equal(vm.context.btnPlayB.touchEnabled, true, 'Zone B must stay unlocked while LPC is Running');
+assert.equal(vm.context.btnPlayB.pic, PLAY_BASE, 'Idle Zone B must keep Play Ready sprite');
 
-// Test timer counting down to 00:00 auto-switches Stop -> Done
-vm.home.gZoneA.val = 1;
-vm.home.gZoneB.val = 0;
+vm.home.gZoneB.val = 1; // 1s on Zone B
 vm.tx.length = 0;
-clickHotspot(0, 'btnStart'); // Start with 00:01 on Zone A
-assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x17, '20261123165555'));
-vm.context.rtc5 = 56;
+clickHotspot(0, 'btnPlayB'); // Start Zone B independently -> transmits W17
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x17, '20261123165500'));
+assert.equal(vm.home.gRunB.val, 1);
+assert.equal(vm.context.btnPlayB.pic, PLAY_BASE + 3);
+
+// Stop + Done on Zone A while Zone B is still running must NOT transmit W18
+clickHotspot(0, 'btnPlayA'); // Stop -> Done on Zone A
+assert.equal(vm.home.gRunA.val, 2);
+assert.equal(vm.context.btnPlayA.pic, PLAY_BASE + 4, 'Stopped Zone A must show Done sprite');
+vm.tx.length = 0;
+clickHotspot(0, 'btnPlayA'); // Done on Zone A -> no W18 because Zone B still running
+assert.equal(vm.tx.length, 0, 'Done on Zone A must NOT send W18 while Zone B is running');
+assert.equal(vm.home.gRunA.val, 0);
+
+// Tick 1s: Zone B counts down to 00:00 -> emits Done chime + enters Done
+vm.context.rtc5 = 55;
+vm.sounds.length = 0;
 runTimer(0, 'tmClk');
-assert.equal(vm.context.tmA.txt, '00:00');
-assert.equal(vm.home.gRun.val, 2, 'Reaching 00:00 must enter Done state');
-assert.equal(vm.context.btnStart.txt, 'Done');
+assert.equal(vm.context.tmB.txt, '00:00');
+assert.equal(vm.home.gRunB.val, 2, 'Zone B reaching 00:00 must enter Done state');
+assert.equal(vm.context.btnPlayB.pic, PLAY_BASE + 4);
+assert.ok(vm.sounds.some(s => s.ch === 1 && s.id === 1), 'Zone B reaching 00:00 must emit ch1 done chime');
 vm.tx.length = 0;
-clickHotspot(0, 'btnStart'); // Done -> transmits W18
-assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x18, '20261123165556'));
+clickHotspot(0, 'btnPlayB'); // Done on last running zone -> transmits W18
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x18, '20261123165555'));
+assert.equal(vm.home.gRunB.val, 0);
 assert.equal(vm.home.gRun.val, 0);
-assert.equal(vm.context.btnStart.txt, 'Start');
+
+// Return LPC to Ready 0000 for remaining tests & check barA/barB shortcuts to Barcode page 7
+vm.push(proto.encode(0x31, '0000'));
+runTimer(0, 'tmUart');
+clickHotspot(0, 'barA');
+assert.equal(vm.context.page, 7, 'barA must open Barcode page 7');
+bindPage(0);
+clickHotspot(0, 'barB');
+assert.equal(vm.context.page, 7, 'barB must open Barcode page 7');
+bindPage(0);
 
 // Test Home Save W40 guard (must adjust SP first)
 vm.tx.length = 0;
@@ -248,9 +297,7 @@ runTimer(0, 'tmUart');
 assert.equal(vm.home.cfgPending.val, 0);
 assert.equal(vm.home.cfgResult.val, 1);
 
-// Test Home 'i' -> Info page (12) live diagnostics (Board temp only; no Error/Mask rows)
-clickHotspot(0, 'btnInfo');
-assert.equal(vm.context.page, 12);
+// Info page (12) live diagnostics (Board temp only; no Error/Mask rows)
 bindPage(12);
 assert.equal(vm.context.infBoard.txt, '42.5 C');
 assert.equal(findComp(12, 'infErr'), undefined, 'infErr must be removed from info page');
@@ -289,13 +336,13 @@ assert.equal(vm.context.wl.pic, WL_BASE + 17 + 3, 'Water Level sprite must persi
 // Confirm home & info telemetry persist after 15s and updating one FC preserves all others
 bindPage(0);
 assert.equal(vm.context.tempMain.txt, '41.5');
-assert.equal(vm.context.tempZoneA.txt, '36.8');
-assert.equal(vm.context.tempZoneB.txt, '37.2');
+assert.equal(vm.home.tempZoneAVal.val, 368);
+assert.equal(vm.home.tempZoneBVal.val, 372);
 vm.push(proto.encode(0x14, '380'));
 runTimer(0, 'tmUart');
-assert.equal(vm.context.tempZoneA.txt, '38.0', 'Updating W14 must update Zone A');
+assert.equal(vm.home.tempZoneAVal.val, 380, 'Updating W14 must update Zone A cache');
 assert.equal(vm.context.tempMain.txt, '41.5', 'Updating W14 must preserve Bath Temp W12');
-assert.equal(vm.context.tempZoneB.txt, '37.2', 'Updating W14 must preserve Zone B W15');
+assert.equal(vm.home.tempZoneBVal.val, 372, 'Updating W14 must preserve Zone B W15');
 
 bindPage(12);
 assert.equal(vm.context.infBoard.txt, '42.5 C', 'Info board temp W11 must persist without timeout');
@@ -362,18 +409,18 @@ bindPage(0);
 vm.push(proto.encode(0x31, '0002') + proto.encode(0x31, '0004'));
 runTimer(0, 'tmUart');
 assert.equal(vm.home.gRun.val, 2, 'W31 0002->0004 must transition Running -> Done');
-assert.equal(vm.context.btnStart.txt, 'Done');
-assert.equal(vm.context.btnStart.touchEnabled, true, 'Done must stay clickable even while W31==0004');
+assert.equal(vm.context.btnPlayA.pic, PLAY_BASE + 4);
+assert.equal(vm.context.btnPlayA.touchEnabled, true, 'Done must stay clickable even while W31==0004');
 vm.tx.length = 0;
-clickHotspot(0, 'btnStart');
+clickHotspot(0, 'btnPlayA');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x18, '20240229165515'));
 assert.equal(vm.home.gRun.val, 0);
-assert.equal(vm.context.btnStart.txt, 'Start');
-assert.equal(vm.context.btnStart.touchEnabled, false, 'After Done on W31==0004, Start locks until W31==0000');
+assert.equal(vm.context.btnPlayA.pic, PLAY_BASE + 2);
+assert.equal(vm.context.btnPlayA.touchEnabled, false, 'After Done on W31==0004, Play locks until W31==0000');
 clickHotspot(0, 'btnLogs');
 assert.equal(vm.context.page, 13);
 bindPage(13);
-assert.equal(vm.context.hCount.txt, '1 records');
+assert.equal(vm.context.hCount.txt, '2 records');
 assert.match(vm.context.log0.txt, /Completed/);
 clickHotspot(13, 'btnClr');
 assert.equal(vm.context.hCount.txt, '0 records');
@@ -552,6 +599,64 @@ assert.equal(vm.home.svcEep.txt, 'NO ACK | Bus:1/1 | St:20', 'Split W59 NO ACK m
 assert.equal(vm.home.svcP25.txt, 'DIS Dn L:0/1 IRQ:7 FLT', 'W5A DIS/Dn/FLT edge state must format cleanly');
 assert.equal(vm.home.seenMask.val, 1, 'W33 mask must mark seenMask=1');
 assert.equal(vm.home.rxMask.val, 2, 'W33 mask payload 2 must update rxMask=2');
+
+// Verify Box Speaker audio triggers (ch0 touch click, ch1 ready/done chime & error alarm)
+bindPage(0);
+vm.sounds.length = 0;
+pressDown(0, 'btnPlayA');
+pressDown(0, 'upA');
+bindPage(14);
+pressDown(14, 'p1Btn');
+bindPage(9);
+pressDown(9, 'val0');
+assert.deepEqual(
+  vm.sounds,
+  Array.from({ length: 4 }, () => ({ ch: 0, id: 0, loop: 0 })),
+  'Pressing PlayA, Hotspot, Service toggle, and RTC val must emit ch0 touch click'
+);
+
+bindPage(0);
+vm.home.gState.val = 5; // Warming
+vm.sounds.length = 0;
+vm.push(proto.encode(0x31, '0000')); // Warming -> Ready
+runTimer(0, 'tmUart');
+assert.deepEqual(vm.sounds, [{ ch: 1, id: 1, loop: 0 }], 'Warming->Ready must emit ch1 ready chime');
+
+vm.sounds.length = 0;
+vm.push(proto.encode(0x31, '0004')); // End
+runTimer(0, 'tmUart');
+assert.deepEqual(vm.sounds, [{ ch: 1, id: 1, loop: 0 }], 'Transition to End must emit ch1 chime');
+
+vm.sounds.length = 0;
+vm.push(proto.encode(0x31, '0003')); // Error
+runTimer(0, 'tmUart');
+assert.deepEqual(vm.sounds, [{ ch: 1, id: 2, loop: 0 }], 'Transition to Error must emit ch1 alarm');
+
+vm.home.gRun.val = 1;
+vm.home.gRunA.val = 1;
+vm.home.gHadTimerA.val = 1;
+vm.home.gZoneA.val = 1;
+vm.home.gZoneB.val = 0;
+vm.context.rtc5 = (vm.home.rxSecond.val + 1) % 60;
+vm.sounds.length = 0;
+runTimer(0, 'tmClk');
+assert.deepEqual(vm.sounds, [{ ch: 1, id: 1, loop: 0 }], 'Timer reaching 00:00 must emit ch1 done chime');
+
+bindPage(17);
+vm.home.bootLive.val = 1;
+vm.home.bootFail.val = 0;
+vm.home.bootTarget.val = 8;
+vm.context.bootStep.val = 8;
+vm.context.bootDone.val = 0;
+vm.sounds.length = 0;
+runTimer(17, 'tmBoot');
+assert.deepEqual(vm.sounds, [{ ch: 1, id: 1, loop: 0 }], 'Startup POST pass must emit ch1 ready chime');
+
+vm.home.bootFail.val = 1;
+vm.context.bootDone.val = 0;
+vm.sounds.length = 0;
+runTimer(17, 'tmBoot');
+assert.deepEqual(vm.sounds, [{ ch: 1, id: 2, loop: 0 }], 'Startup POST fault must emit ch1 alarm');
 
 // Verify all HTML presets pass protocol.decode
 const htmlTxt = fs.readFileSync(path.join(v2Root, 'html/index.html'), 'utf8');

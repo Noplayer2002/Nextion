@@ -57,6 +57,12 @@ const COL_PRESS_CAVITY = 10829; // #2F496C sunken top/left inset shadow
 const COL_PRESS_RING = 19249;   // #48648B inner circle ring shadow
 const COL_PRESS_RIM = 59262;    // #E5EEF6 lower/right bevel catchlight
 
+// Nextion Box Speaker audio (Channel 0 = touch click, Channel 1 = system chimes/alarms)
+const AUDIO_TOUCH = 'play 0,0,0';
+const AUDIO_READY = 'play 1,1,0';
+const AUDIO_ALARM = 'play 1,2,0';
+const DEFAULT_VOLUME = 75;
+
 // Font IDs in manifest (after 0.zi, 3.zi, 4.zi): 5->SegoeUI18.. Wait: build order maps IDs 3..8!
 // Wait: existing manifest order: 0.zi(0), 3.zi(1), 4.zi(2), 5.zi(3=18px), 6.zi(4=24px), 7.zi(5=32px), 8.zi(6=72px), 9.zi(7=88px), 10.zi(8=48px)
 const FONT_18 = 3, FONT_24 = 4, FONT_32 = 5, FONT_48 = 8;
@@ -117,6 +123,7 @@ const START_UP_PIC = 51;
 const START_DOWN_PIC = 52;
 const LED_BASE = 53;  // 53: dim, 54: green, 55: yellow, 56: red
 const CHK_BASE = 57;  // 57: wait, 58: run, 59: ok (✓), 60: err (✕), 61: warn (!)
+const PLAY_BASE = 62; // 62: ready, 63: down, 64: locked, 65: stop, 66: done
 
 const txFixed = (fc, pay) => [
   `${HT('cfgTx')}="${proto.encode(fc, pay).slice(0, -2)}"`,
@@ -158,7 +165,7 @@ function pressHotspot(picId, name, x, y, w, h, lines, mode = 'rect') {
       `draw ${x},${y},${x + w - 1},${y + h - 1},${COL_PRESS_EDGE}`
     ];
   }
-  event(c, 'codesdown', downLines);
+  event(c, 'codesdown', [AUDIO_TOUCH, ...downLines]);
   return c;
 }
 
@@ -231,21 +238,61 @@ function bagCountLines(startIdx, outText, suffix) {
   return lines;
 }
 
+function syncGlobalRunLines() {
+  return [
+    `${H('gRun')}=0`,
+    `if(${H('gRunA')}==2||${H('gRunB')}==2)`, `{`, `${H('gRun')}=2`, `}`,
+    `if(${H('gRunA')}==1||${H('gRunB')}==1)`, `{`, `${H('gRun')}=1`, `}`
+  ];
+}
+
+function renderZonePlayLines(btnName, stName, runVar) {
+  return [
+    `if(${H(runVar)}==1)`, `{`,
+    `tsw ${btnName},1`,
+    `${btnName}.pic=${PLAY_BASE + 3}`,
+    `${stName}.txt="Running"`,
+    `${stName}.pco=${COL_RED}`,
+    `}else`, `{`,
+    `if(${H(runVar)}==2)`, `{`,
+    `tsw ${btnName},1`,
+    `${btnName}.pic=${PLAY_BASE + 4}`,
+    `${stName}.txt="Tap to Done"`,
+    `${stName}.pco=${COL_BLUE}`,
+    `}else`, `{`,
+    `if(${H('gState')}==0||${H('gState')}==2)`, `{`,
+    `tsw ${btnName},1`,
+    `${btnName}.pic=${PLAY_BASE}`,
+    `${stName}.txt="Ready"`,
+    `${stName}.pco=${COL_GREEN}`,
+    `}else`, `{`,
+    `tsw ${btnName},0`,
+    `${btnName}.pic=${PLAY_BASE + 2}`,
+    `${stName}.txt="Locked (Wait)"`,
+    `${stName}.pco=${COL_SUB}`,
+    `if(${H('gState')}==5)`, `{`, `${stName}.txt="Locked (Warm)"`, `}`,
+    `if(${H('gState')}==3)`, `{`, `${stName}.txt="Locked (Err)"`, `}`,
+    `}`,
+    `}`,
+    `}`
+  ];
+}
+
 function renderHomeDisplaysLines() {
   return [
     ...renderHeaderLines(),
     ...formatTimerLines('gZoneA', 'tmA'),
     ...formatTimerLines('gZoneB', 'tmB'),
-    ...bagCountLines(0, 'bagsA', ' / 8 bags'),
-    ...bagCountLines(8, 'bagsB', ' / 8 bags'),
-    // 1. Center Bath Temp (W12 — strictly read-only)
+    ...bagCountLines(0, 'bagsA', '/8'),
+    ...bagCountLines(8, 'bagsB', '/8'),
+    // 1. Center PV / Bath Temp (W12 — strictly read-only)
     `tempMain.txt="--"`,
     `tempMain.pco=${COL_DARK}`,
     `if(${H('seenWater')}==1)`, `{`,
     ...formatTenthsLines(H('tempWater'), 'tempMain'),
     ...applyTempColorLines('tempWater', 'tempMain'),
     `}`,
-    // 2. Center Setpoint (W40 — dedicated editable well)
+    // 2. Center SP / Setpoint (W40 — dedicated editable well)
     `if(${H('gEditing')}==1)`, `{`,
     ...formatTenthsLines(H('gTarget'), 'spVal'),
     `spVal.pco=${COL_BLUE}`,
@@ -256,25 +303,7 @@ function renderHomeDisplaysLines() {
     ...formatTenthsLines(H('cfgRaw0'), 'spVal'),
     `}`,
     `}`,
-    // 3. Zone A Temp (W14) — Top Batch, NO fallback to W12
-    `tempZoneA.txt="--"`,
-    `tempZoneA.pco=${COL_DARK}`,
-    `ageZoneA.txt="Waiting"`,
-    `if(${H('seenZoneA')}==1)`, `{`,
-    ...formatTenthsLines(H('tempZoneAVal'), 'tempZoneA'),
-    ...applyTempColorLines('tempZoneAVal', 'tempZoneA'),
-    `ageZoneA.txt="Live (W14)"`,
-    `}`,
-    // 4. Zone B Temp (W15) — Bottom Batch, NO fallback to W12
-    `tempZoneB.txt="--"`,
-    `tempZoneB.pco=${COL_DARK}`,
-    `ageZoneB.txt="Waiting"`,
-    `if(${H('seenZoneB')}==1)`, `{`,
-    ...formatTenthsLines(H('tempZoneBVal'), 'tempZoneB'),
-    ...applyTempColorLines('tempZoneBVal', 'tempZoneB'),
-    `ageZoneB.txt="Live (W15)"`,
-    `}`,
-    // 5. Save notice
+    // 3. Save notice
     `saveNotice.txt="W40 Ready"`,
     `if(${H('gEditing')}==1)`, `{`, `saveNotice.txt="Tap Save"`, `}`,
     `if(${H('cfgPending')}==1)`, `{`, `saveNotice.txt="Waiting LPC..."`, `}`,
@@ -282,30 +311,9 @@ function renderHomeDisplaysLines() {
     `if(${H('cfgResult')}==2)`, `{`, `saveNotice.txt="No confirm"`, `}`,
     `if(${H('cfgResult')}==3)`, `{`, `saveNotice.txt="Out of range"`, `}`,
     `if(${H('cfgResult')}==4)`, `{`, `saveNotice.txt="Adjust SP first"`, `}`,
-    // 6. Central Start / Stop / Done button (unlocks ONLY when W31 == 0000 per Section 5.1)
-    `if(${H('gRun')}==1)`, `{`,
-    `tsw btnStart,1`,
-    `btnStart.txt="Stop"`, `btnStart.pco=${COL_RED}`,
-    `startHint.txt="Running..."`, `startHint.pco=${COL_RED}`,
-    `}else`, `{`,
-    `if(${H('gRun')}==2)`, `{`,
-    `tsw btnStart,1`,
-    `btnStart.txt="Done"`, `btnStart.pco=${COL_BLUE}`,
-    `startHint.txt="Tap Done (W18)"`, `startHint.pco=${COL_BLUE}`,
-    `}else`, `{`,
-    `if(${H('gState')}==0)`, `{`,
-    `tsw btnStart,1`,
-    `btnStart.txt="Start"`, `btnStart.pco=${COL_GREEN}`,
-    `startHint.txt="Ready to start"`, `startHint.pco=${COL_GREEN}`,
-    `}else`, `{`,
-    `tsw btnStart,0`,
-    `btnStart.txt="Start"`, `btnStart.pco=${COL_MUTED}`,
-    `startHint.txt="Locked (Wait)"`, `startHint.pco=${COL_SUB}`,
-    `if(${H('gState')}==5)`, `{`, `startHint.txt="Locked (Warm)"`, `}`,
-    `if(${H('gState')}==3)`, `{`, `startHint.txt="Locked (Err)"`, `}`,
-    `}`,
-    `}`,
-    `}`
+    // 4. Independent Zone A / Zone B Play / Stop / Done medallions
+    ...renderZonePlayLines('btnPlayA', 'stZoneA', 'gRunA'),
+    ...renderZonePlayLines('btnPlayB', 'stZoneB', 'gRunB')
   ];
 }
 
@@ -781,6 +789,16 @@ function buildUartParserLines(pageRenderLines) {
     if(${H('rxNum')}==0||${H('rxNum')}==4)
     {
     ${HT('hist0')}+="   Completed"
+    if(${H('gRunA')}==1)
+    {
+    ${H('gRunA')}=2
+    ${H('gHadTimerA')}=0
+    }
+    if(${H('gRunB')}==1)
+    {
+    ${H('gRunB')}=2
+    ${H('gHadTimerB')}=0
+    }
     ${H('gRun')}=2
     ${H('gHadTimer')}=0
     }else
@@ -794,12 +812,29 @@ function buildUartParserLines(pageRenderLines) {
     }
     if(${H('rxNum')}==2&&${H('gRun')}==0)
     {
+    ${H('gRunA')}=1
     ${H('gRun')}=1
     }
-    if(${H('rxNum')}==3&&${H('gRun')}==1)
+    if(${H('rxNum')}==3)
     {
+    ${H('gRunA')}=0
+    ${H('gRunB')}=0
+    ${H('gHadTimerA')}=0
+    ${H('gHadTimerB')}=0
     ${H('gRun')}=0
     ${H('gHadTimer')}=0
+    }
+    if(${H('gState')}==5&&${H('rxNum')}==0)
+    {
+    ${AUDIO_READY}
+    }
+    if(${H('gState')}!=4&&${H('rxNum')}==4)
+    {
+    ${AUDIO_READY}
+    }
+    if(${H('gState')}!=3&&${H('rxNum')}==3)
+    {
+    ${AUDIO_ALARM}
     }
     ${H('gState')}=${H('rxNum')}
     }`.split('\n').map(l => l.trim()).filter(Boolean),
@@ -1066,14 +1101,15 @@ function ageTickLines(pageRenderLines) {
     `${H('cfgAge')}++`,
     `if(${H('cfgAge')}>=3)`, `{`, `${H('cfgPending')}=0`, `${H('cfgResult')}=2`, `}`,
     `}`,
-    `if(${H('gRun')}==1)`, `{`,
-    `if(${H('gZoneA')}>0||${H('gZoneB')}>0)`, `{`, `${H('gHadTimer')}=1`, `}`,
-    `if(${H('gZoneA')}>0)`, `{`, `${H('gZoneA')}--`, `}`,
-    `if(${H('gZoneB')}>0)`, `{`, `${H('gZoneB')}--`, `}`,
-    `if(${H('gHadTimer')}==1)`, `{`,
-    `if(${H('gZoneA')}==0&&${H('gZoneB')}==0)`, `{`, `${H('gRun')}=2`, `${H('gHadTimer')}=0`, `}`,
+    `if(${H('gRunA')}==1)`, `{`,
+    `if(${H('gZoneA')}>0)`, `{`, `${H('gHadTimerA')}=1`, `${H('gZoneA')}--`, `}`,
+    `if(${H('gHadTimerA')}==1&&${H('gZoneA')}==0)`, `{`, `${H('gRunA')}=2`, `${H('gHadTimerA')}=0`, AUDIO_READY, `}`,
     `}`,
+    `if(${H('gRunB')}==1)`, `{`,
+    `if(${H('gZoneB')}>0)`, `{`, `${H('gHadTimerB')}=1`, `${H('gZoneB')}--`, `}`,
+    `if(${H('gHadTimerB')}==1&&${H('gZoneB')}==0)`, `{`, `${H('gRunB')}=2`, `${H('gHadTimerB')}=0`, AUDIO_READY, `}`,
     `}`,
+    ...syncGlobalRunLines(),
     ...pageRenderLines,
     `}`
   ];
@@ -1317,51 +1353,57 @@ function rtcSaveLines(kind) {
 }
 
 // ==================== PAGE 0: HOME (pic = 4) ====================
-const btnStartWidget = apply(text('btnStart', 338, 320, 124, 58, 'Start', START_UP_PIC, FONT_32), {
-  sta: 2, pic: START_UP_PIC, pco: COL_MUTED, vscope: 0
-});
-event(btnStartWidget, 'codesdown', [`btnStart.pic=${START_DOWN_PIC}`]);
-event(btnStartWidget, 'codesup', [
-  `btnStart.pic=${START_UP_PIC}`,
-  `if(${H('gRun')}==1)`, `{`,
-  `${H('gRun')}=2`,
-  `${H('gHadTimer')}=0`,
-  `}else`, `{`,
-  `if(${H('gRun')}==2)`, `{`,
-  ...buildBatchTimestampTxLines('18', 24),
-  `${H('gRun')}=0`,
-  `${H('gHadTimer')}=0`,
-  `}else`, `{`,
-  `if(${H('gState')}==0)`, `{`,
-  ...buildBatchTimestampTxLines('17', 23),
-  `${H('gRun')}=1`,
-  `${H('gHadTimer')}=0`,
-  `if(${H('gZoneA')}>0||${H('gZoneB')}>0)`, `{`, `${H('gHadTimer')}=1`, `}`,
-  `}`,
-  `}`,
-  `}`,
-  ...renderHomeDisplaysLines()
-]);
+function buildZonePlayWidget(btnName, x, y, runVar, otherRunVar, timerVar, hadTimerVar) {
+  const w = apply(picture(PLAY_BASE + 2), {
+    objname: btnName, x, y, w: 136, h: 136, endx: x + 135, endy: y + 135, vscope: 0
+  });
+  event(w, 'codesdown', [AUDIO_TOUCH, `${btnName}.pic=${PLAY_BASE + 1}`]);
+  event(w, 'codesup', [
+    `if(${H(runVar)}==1)`, `{`,
+    `${H(runVar)}=2`,
+    `${H(hadTimerVar)}=0`,
+    `}else`, `{`,
+    `if(${H(runVar)}==2)`, `{`,
+    `${H(runVar)}=0`,
+    `${H(hadTimerVar)}=0`,
+    `if(${H(otherRunVar)}!=1)`, `{`,
+    ...buildBatchTimestampTxLines('18', 24),
+    `}`,
+    `}else`, `{`,
+    `if(${H('gState')}==0||${H('gState')}==2)`, `{`,
+    ...buildBatchTimestampTxLines('17', 23),
+    `${H(runVar)}=1`,
+    `${H(hadTimerVar)}=0`,
+    `if(${H(timerVar)}>0)`, `{`, `${H(hadTimerVar)}=1`, `}`,
+    `}`,
+    `}`,
+    `}`,
+    ...syncGlobalRunLines(),
+    ...renderHomeDisplaysLines()
+  ]);
+  return w;
+}
 
 const homeComps = [
   pageRoot('home'),
   picture(4),
   ...sharedChromeComponents(4),
-  apply(text('tmA', 88, 108, 186, 64, '00:00', 4, FONT_48), { pco: COL_DARK, vscope: 0 }),
-  apply(text('tmB', 88, 298, 186, 64, '00:00', 4, FONT_48), { pco: COL_DARK, vscope: 0 }),
-  apply(text('bagsA', 652, 75, 116, 20, '0 / 8 bags', 4, FONT_18), { xcen: 2, pco: COL_SUB, vscope: 0 }),
-  apply(text('bagsB', 652, 265, 116, 20, '0 / 8 bags', 4, FONT_18), { xcen: 2, pco: COL_SUB, vscope: 0 }),
-  apply(text('tempZoneA', 536, 114, 150, 64, '--', 4, FONT_48), { pco: COL_DARK, vscope: 0 }),
-  apply(text('ageZoneA', 650, 194, 116, 20, 'Waiting', 4, FONT_18), { xcen: 2, pco: COL_SUB, vscope: 0 }),
-  apply(text('tempZoneB', 536, 304, 150, 64, '--', 4, FONT_48), { pco: COL_DARK, vscope: 0 }),
-  apply(text('ageZoneB', 650, 384, 116, 20, 'Waiting', 4, FONT_18), { xcen: 2, pco: COL_SUB, vscope: 0 }),
-  apply(text('tempMain', 340, 86, 120, 54, '--', 4, FONT_32), { pco: COL_DARK, vscope: 0 }),
-  apply(text('spVal', 340, 179, 120, 32, '--', 4, FONT_24), { pco: COL_DARK, vscope: 0 }),
-  apply(text('saveNotice', 332, 260, 136, 20, 'W40 Ready', 4, FONT_18), { pco: COL_SUB, vscope: 0 }),
-  apply(text('startHint', 332, 294, 136, 20, 'Locked (Wait)', 4, FONT_18), { pco: COL_SUB, vscope: 0 }),
-  btnStartWidget,
+  apply(text('bagsA', 10, 124, 60, 20, '0/8', 4, FONT_18), { pco: COL_DARK, vscope: 0 }),
+  apply(text('bagsB', 730, 124, 60, 20, '0/8', 4, FONT_18), { pco: COL_DARK, vscope: 0 }),
+  apply(text('stZoneA', 90, 274, 208, 20, 'Locked (Wait)', 4, FONT_18), { pco: COL_SUB, vscope: 0 }),
+  apply(text('stZoneB', 502, 274, 208, 20, 'Locked (Wait)', 4, FONT_18), { pco: COL_SUB, vscope: 0 }),
+  apply(text('tmA', 102, 326, 184, 62, '00:00', 4, FONT_48), { pco: COL_DARK, vscope: 0 }),
+  apply(text('tmB', 514, 326, 184, 62, '00:00', 4, FONT_48), { pco: COL_DARK, vscope: 0 }),
+  apply(text('tempMain', 336, 108, 128, 66, '--', 4, FONT_48), { pco: COL_DARK, vscope: 0 }),
+  apply(text('spVal', 336, 244, 128, 48, '--', 4, FONT_32), { pco: COL_DARK, vscope: 0 }),
+  apply(text('saveNotice', 326, 366, 148, 22, 'W40 Ready', 4, FONT_18), { pco: COL_SUB, vscope: 0 }),
+  buildZonePlayWidget('btnPlayA', 126, 130, 'gRunA', 'gRunB', 'gZoneA', 'gHadTimerA'),
+  buildZonePlayWidget('btnPlayB', 538, 130, 'gRunB', 'gRunA', 'gZoneB', 'gHadTimerB'),
   // Shared globals stored on home (vscope=1)
-  number('gZoneA', 0, true), number('gZoneB', 0, true), number('gTarget', 370, true), number('gRun', 0, true), number('gHadTimer', 0, true),
+  number('gZoneA', 0, true), number('gZoneB', 0, true), number('gTarget', 370, true),
+  number('gRun', 0, true), number('gHadTimer', 0, true),
+  number('gRunA', 0, true), number('gRunB', 0, true),
+  number('gHadTimerA', 0, true), number('gHadTimerB', 0, true),
   number('tempWater', 0, true), number('seenWater', 0, true),
   number('tempBoard', 0, true), number('seenBoard', 0, true),
   number('tempZoneAVal', 0, true), number('seenZoneA', 0, true),
@@ -1408,23 +1450,25 @@ const homeComps = [
       'rxI', 'rxCh', 'rxHi', 'rxLo', 'rxSum', 'rxKind', 'rxNum', 'rxNeg', 'rxStart',
       'rxDig', 'rxWork', 'rxPart', 'rxMore', 'rxIpNum', 'rxIpDig', 'rxIpPart'].map(n => number(n, 0, true)),
   // Home hotspots (tactile sunken press effects)
-  pressHotspot(4, 'upA', 22, 84, 52, 52, [
+  pressHotspot(4, 'barA', 12, 62, 56, 58, ['page 7']),
+  pressHotspot(4, 'barB', 732, 62, 56, 58, ['page 7']),
+  pressHotspot(4, 'upA', 14, 250, 52, 52, [
     `if(${H('gZoneA')}<5940)`, `{`, `${H('gZoneA')}+=60`, `}`,
     ...formatTimerLines('gZoneA', 'tmA')
   ], 'circle'),
-  pressHotspot(4, 'dnA', 22, 158, 52, 52, [
+  pressHotspot(4, 'dnA', 14, 318, 52, 52, [
     `if(${H('gZoneA')}>=60)`, `{`, `${H('gZoneA')}-=60`, `}else`, `{`, `${H('gZoneA')}=0`, `}`,
     ...formatTimerLines('gZoneA', 'tmA')
   ], 'circle'),
-  pressHotspot(4, 'upB', 22, 272, 52, 52, [
+  pressHotspot(4, 'upB', 734, 250, 52, 52, [
     `if(${H('gZoneB')}<5940)`, `{`, `${H('gZoneB')}+=60`, `}`,
     ...formatTimerLines('gZoneB', 'tmB')
   ], 'circle'),
-  pressHotspot(4, 'dnB', 22, 346, 52, 52, [
+  pressHotspot(4, 'dnB', 734, 318, 52, 52, [
     `if(${H('gZoneB')}>=60)`, `{`, `${H('gZoneB')}-=60`, `}else`, `{`, `${H('gZoneB')}=0`, `}`,
     ...formatTimerLines('gZoneB', 'tmB')
   ], 'circle'),
-  pressHotspot(4, 'tmpDn', 334, 221, 38, 34, [
+  pressHotspot(4, 'tmpDn', 330, 310, 40, 42, [
     `if(${H('cfgPending')}==0)`, `{`,
     `if(${H('gEditing')}==0&&${H('cfgKnown0')}==1)`, `{`, `${H('gTarget')}=${H('cfgRaw0')}`, `}`,
     `${H('gEditing')}=1`,
@@ -1433,7 +1477,7 @@ const homeComps = [
     ...renderHomeDisplaysLines(),
     `}`
   ]),
-  pressHotspot(4, 'tmpUp', 376, 221, 38, 34, [
+  pressHotspot(4, 'tmpUp', 374, 310, 40, 42, [
     `if(${H('cfgPending')}==0)`, `{`,
     `if(${H('gEditing')}==0&&${H('cfgKnown0')}==1)`, `{`, `${H('gTarget')}=${H('cfgRaw0')}`, `}`,
     `${H('gEditing')}=1`,
@@ -1442,8 +1486,7 @@ const homeComps = [
     ...renderHomeDisplaysLines(),
     `}`
   ]),
-  pressHotspot(4, 'btnSave', 418, 221, 48, 34, buildSaveCalibLines(true)),
-  pressHotspot(4, 'btnInfo', 284, 200, 38, 38, ['page 12'], 'circle'),
+  pressHotspot(4, 'btnSave', 418, 310, 52, 42, buildSaveCalibLines(true)),
   pressHotspot(4, 'btnMenu', 12, 438, 112, 34, ['page 1']),
   pressHotspot(4, 'btnBarc', 134, 438, 112, 34, ['page 7']),
   buildLedTimer(),
@@ -1697,6 +1740,7 @@ function buildRtcEditorComps(name, picId, kind) {
       const vx = x + 10, vy = 206, vw = 152, vh = 74;
       const valComp = apply(text(`val${i}`, vx, vy, vw, vh, '0', picId, FONT_48), { pco: COL_DARK, vscope: 0 });
       event(valComp, 'codesdown', [
+        AUDIO_TOUCH,
         `fill ${vx},${vy},${vw},3,${COL_PRESS_CAVITY}`,
         `fill ${vx},${vy},3,${vh},${COL_PRESS_CAVITY}`,
         `line ${vx + 1},${vy + vh - 1},${vx + vw - 1},${vy + vh - 1},${COL_PRESS_RIM}`,
@@ -1981,6 +2025,7 @@ function buildSvcToggleBtn(row) {
     bco: COL_WELL_OFF, pco: COL_DARK, txt_maxl: 24, vscope: 0
   });
   event(c, 'codesdown', [
+    AUDIO_TOUCH,
     `fill ${x},${y},${w},3,${COL_PRESS_CAVITY}`,
     `fill ${x},${y},3,${h},${COL_PRESS_CAVITY}`,
     `line ${x + 1},${y + h - 1},${x + w - 1},${y + h - 1},${COL_PRESS_RIM}`,
@@ -2241,11 +2286,12 @@ const startupComps = [
     `bootTick.val++`,
     `if(${H('bootLive')}==1)`, `{`,
     `if(bootStep.val<${H('bootTarget')})`, `{`, `bootStep.val++`, `}`,
-    `if(bootStep.val>=8&&bootDone.val==0)`, `{`, `bootDone.val=1`, `bootTick.val=0`, `}`,
+    `if(bootStep.val>=8&&bootDone.val==0)`, `{`, `bootDone.val=1`, `bootTick.val=0`,
+    `if(${H('bootFail')}>0)`, `{`, AUDIO_ALARM, `}else`, `{`, AUDIO_READY, `}`, `}`,
     `if(bootDone.val==1&&bootTick.val>=6)`, `{`, `page 0`, `}`,
     `}else`, `{`,
     `if(bootTick.val>=4&&bootStep.val<8)`, `{`, `bootStep.val++`, `}`,
-    `if(bootStep.val>=8&&bootDone.val==0)`, `{`, `bootDone.val=1`, `bootTick.val=0`, `}`,
+    `if(bootStep.val>=8&&bootDone.val==0)`, `{`, `bootDone.val=1`, `bootTick.val=0`, AUDIO_READY, `}`,
     `if(bootDone.val==1&&bootTick.val>=6)`, `{`, `page 0`, `}`,
     `}`,
     ...renderStartupLines()
@@ -2302,7 +2348,8 @@ const iconFiles = [
   'start_up.png',
   'start_down.png',
   'led_dim.png', 'led_green.png', 'led_yellow.png', 'led_red.png',
-  'chk_wait.png', 'chk_run.png', 'chk_ok.png', 'chk_err.png', 'chk_warn.png'
+  'chk_wait.png', 'chk_run.png', 'chk_ok.png', 'chk_err.png', 'chk_warn.png',
+  'zone_play_ready.png', 'zone_play_down.png', 'zone_play_locked.png', 'zone_stop_up.png', 'zone_done_up.png'
 ];
 const iconAssets = iconFiles.map((f, idx) => ({
   picId: WIFI_BASE + idx,
@@ -2325,9 +2372,21 @@ const fontEntries = [18, 24, 32, 72, 88, 48].map((size, i) => ({
   data: fs.readFileSync(path.join(fontsRef, `SegoeUI${size}.zi`))
 }));
 
+const packedAudioDir = path.join(v2Root, 'hmi/assets/audio/packed');
+const audioEntries = ['0.wav', '1.wav', '2.wav'].map(name => {
+  const diskPath = path.join(packedAudioDir, name);
+  if (fs.existsSync(diskPath)) {
+    return { name, data: fs.readFileSync(diskPath) };
+  }
+  const existing = entries.find(e => e.name === name);
+  if (!existing) throw new Error(`Missing Nextion-packed audio resource ${name}`);
+  return { name, data: Buffer.from(blob(existing)) };
+});
+
 const refs = [
   ...Array.from({ length: 4 + allAssets.length }, (_, i) => ({ type: 'i', name: `${i}.i` })),
   ...['0.zi', '3.zi', '4.zi', ...fontEntries.map(f => f.name)].map(name => ({ type: 'zi', name })),
+  ...audioEntries.map(a => ({ type: 'wav', name: a.name })),
   ...pages.map(p => ({ type: 'pa', name: p.name }))
 ];
 
@@ -2343,7 +2402,7 @@ crc.sealManifest(main);
 
 // NEVER write rtc0..rtc6 inside Program.s
 const program = Buffer.from(
-  '// May Ra Dong v2 - 18 Pages (Radiometer Style + Service Mode + Startup)\r\nint sys0=0,sys1=0,sys2=0\r\nbaud=115200\r\ndim=100\r\nrecmod=1\r\npage 17\r\n',
+  `// May Ra Dong v2 - 18 Pages (Radiometer Style + Service Mode + Startup)\r\nint sys0=0,sys1=0,sys2=0\r\nbaud=115200\r\ndim=100\r\nvolume=${DEFAULT_VOLUME}\r\nrecmod=1\r\npage 17\r\n`,
   'ascii'
 );
 
@@ -2353,6 +2412,7 @@ const all = [
   ...originals,
   ...fontEntries,
   ...imageEntries,
+  ...audioEntries,
   ...pages.map(p => ({ name: p.name, data: p.data }))
 ];
 
@@ -2396,6 +2456,7 @@ console.log(JSON.stringify({
   target: outPath,
   lockedFallback,
   bytes: output.length,
+  audioCount: audioEntries.length,
   pages: pages.map(p => ({ name: p.name, pageName: p.pageName, components: p.components })),
   checksumsValid: validation.valid
 }, null, 2));
