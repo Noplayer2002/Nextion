@@ -1670,7 +1670,7 @@ LOAD c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/
 LOAD c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp/crtn.o
                 0x00000800                        STACK_SIZE = 0x800
 
-.text           0x00000000     0xa2cc
+.text           0x00000000     0xa980
  *(.isr_vector)
  .isr_vector    0x00000000       0xcc .pio\build\lpc1768\src\startup_LPC17xx.o
                 0x00000000                __isr_vector
@@ -2018,272 +2018,272 @@ LOAD c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/
                 0x00005c8c      0x7b8 .pio\build\lpc1768\src\service_hmi.o
                 0x00005c8c                Service_OnUartRx
  .text.Service_Init
-                0x00006444      0x3ec .pio\build\lpc1768\src\service_hmi.o
+                0x00006444      0x96c .pio\build\lpc1768\src\service_hmi.o
                 0x00006444                Service_Init
  .text.Service_Process
-                0x00006830      0x7cc .pio\build\lpc1768\src\service_hmi.o
-                0x00006830                Service_Process
- .text          0x00006ffc       0x44 .pio\build\lpc1768\src\startup_LPC17xx.o
-                0x00006ffc                Reset_Handler
-                0x0000702c                NMI_Handler
-                0x0000702e                HardFault_Handler
-                0x00007030                MemManage_Handler
-                0x00007032                BusFault_Handler
-                0x00007034                UsageFault_Handler
-                0x00007036                SVC_Handler
-                0x00007038                DebugMon_Handler
-                0x0000703a                PendSV_Handler
-                0x0000703e                I2C1_IRQHandler
-                0x0000703e                EINT2_IRQHandler
-                0x0000703e                CANActivity_IRQHandler
-                0x0000703e                TIMER3_IRQHandler
-                0x0000703e                UART0_IRQHandler
-                0x0000703e                USBActivity_IRQHandler
-                0x0000703e                PLL0_IRQHandler
-                0x0000703e                CAN_IRQHandler
-                0x0000703e                I2C0_IRQHandler
-                0x0000703e                SSP0_IRQHandler
-                0x0000703e                I2S_IRQHandler
-                0x0000703e                PWM1_IRQHandler
-                0x0000703e                RTC_IRQHandler
-                0x0000703e                TIMER0_IRQHandler
-                0x0000703e                RIT_IRQHandler
-                0x0000703e                SPI_IRQHandler
-                0x0000703e                EINT1_IRQHandler
-                0x0000703e                TIMER1_IRQHandler
-                0x0000703e                Default_Handler
-                0x0000703e                ADC_IRQHandler
-                0x0000703e                SSP1_IRQHandler
-                0x0000703e                USB_IRQHandler
-                0x0000703e                BOD_IRQHandler
-                0x0000703e                I2C2_IRQHandler
-                0x0000703e                WDT_IRQHandler
-                0x0000703e                PLL1_IRQHandler
-                0x0000703e                QEI_IRQHandler
-                0x0000703e                EINT0_IRQHandler
-                0x0000703e                DEF_IRQHandler
-                0x0000703e                DMA_IRQHandler
-                0x0000703e                TIMER2_IRQHandler
-                0x0000703e                UART3_IRQHandler
-                0x0000703e                MCPWM_IRQHandler
-                0x0000703e                ENET_IRQHandler
+                0x00006db0      0x814 .pio\build\lpc1768\src\service_hmi.o
+                0x00006db0                Service_Process
+ .text          0x000075c4       0x44 .pio\build\lpc1768\src\startup_LPC17xx.o
+                0x000075c4                Reset_Handler
+                0x000075f4                NMI_Handler
+                0x000075f6                HardFault_Handler
+                0x000075f8                MemManage_Handler
+                0x000075fa                BusFault_Handler
+                0x000075fc                UsageFault_Handler
+                0x000075fe                SVC_Handler
+                0x00007600                DebugMon_Handler
+                0x00007602                PendSV_Handler
+                0x00007606                I2C1_IRQHandler
+                0x00007606                EINT2_IRQHandler
+                0x00007606                CANActivity_IRQHandler
+                0x00007606                TIMER3_IRQHandler
+                0x00007606                UART0_IRQHandler
+                0x00007606                USBActivity_IRQHandler
+                0x00007606                PLL0_IRQHandler
+                0x00007606                CAN_IRQHandler
+                0x00007606                I2C0_IRQHandler
+                0x00007606                SSP0_IRQHandler
+                0x00007606                I2S_IRQHandler
+                0x00007606                PWM1_IRQHandler
+                0x00007606                RTC_IRQHandler
+                0x00007606                TIMER0_IRQHandler
+                0x00007606                RIT_IRQHandler
+                0x00007606                SPI_IRQHandler
+                0x00007606                EINT1_IRQHandler
+                0x00007606                TIMER1_IRQHandler
+                0x00007606                Default_Handler
+                0x00007606                ADC_IRQHandler
+                0x00007606                SSP1_IRQHandler
+                0x00007606                USB_IRQHandler
+                0x00007606                BOD_IRQHandler
+                0x00007606                I2C2_IRQHandler
+                0x00007606                WDT_IRQHandler
+                0x00007606                PLL1_IRQHandler
+                0x00007606                QEI_IRQHandler
+                0x00007606                EINT0_IRQHandler
+                0x00007606                DEF_IRQHandler
+                0x00007606                DMA_IRQHandler
+                0x00007606                TIMER2_IRQHandler
+                0x00007606                UART3_IRQHandler
+                0x00007606                MCPWM_IRQHandler
+                0x00007606                ENET_IRQHandler
  .text.max31865_update_channel_from_regs
-                0x00007040      0x18c .pio\build\lpc1768\src\swd_diag.o
+                0x00007608      0x18c .pio\build\lpc1768\src\swd_diag.o
  .text.ds18b20_commit_sample
-                0x000071cc       0xf4 .pio\build\lpc1768\src\swd_diag.o
+                0x00007794       0xf4 .pio\build\lpc1768\src\swd_diag.o
  .text.p130_commit_adc
-                0x000072c0       0xb8 .pio\build\lpc1768\src\swd_diag.o
+                0x00007888       0xb8 .pio\build\lpc1768\src\swd_diag.o
  .text.uart_sync_port_diag
-                0x00007378       0x88 .pio\build\lpc1768\src\swd_diag.o
+                0x00007940       0x88 .pio\build\lpc1768\src\swd_diag.o
  .text.SWD_Diag_RefreshMax31865.part.0
-                0x00007400      0x21c .pio\build\lpc1768\src\swd_diag.o
+                0x000079c8      0x21c .pio\build\lpc1768\src\swd_diag.o
  .text.SWD_Diag_Init
-                0x0000761c       0x30 .pio\build\lpc1768\src\swd_diag.o
-                0x0000761c                SWD_Diag_Init
+                0x00007be4       0x30 .pio\build\lpc1768\src\swd_diag.o
+                0x00007be4                SWD_Diag_Init
  .text.SWD_Diag_Heartbeat
-                0x0000764c       0x18 .pio\build\lpc1768\src\swd_diag.o
-                0x0000764c                SWD_Diag_Heartbeat
+                0x00007c14       0x18 .pio\build\lpc1768\src\swd_diag.o
+                0x00007c14                SWD_Diag_Heartbeat
  .text.SWD_Diag_RefreshMax31865All
-                0x00007664       0x1c .pio\build\lpc1768\src\swd_diag.o
-                0x00007664                SWD_Diag_RefreshMax31865All
+                0x00007c2c       0x1c .pio\build\lpc1768\src\swd_diag.o
+                0x00007c2c                SWD_Diag_RefreshMax31865All
  .text.SWD_Diag_RefreshDs18b20
-                0x00007680       0xa4 .pio\build\lpc1768\src\swd_diag.o
-                0x00007680                SWD_Diag_RefreshDs18b20
+                0x00007c48       0xa4 .pio\build\lpc1768\src\swd_diag.o
+                0x00007c48                SWD_Diag_RefreshDs18b20
  .text.SWD_Diag_RefreshEeprom
-                0x00007724      0x214 .pio\build\lpc1768\src\swd_diag.o
-                0x00007724                SWD_Diag_RefreshEeprom
+                0x00007cec      0x214 .pio\build\lpc1768\src\swd_diag.o
+                0x00007cec                SWD_Diag_RefreshEeprom
  .text.SWD_Diag_RefreshIo
-                0x00007938      0x19c .pio\build\lpc1768\src\swd_diag.o
-                0x00007938                SWD_Diag_RefreshIo
+                0x00007f00      0x19c .pio\build\lpc1768\src\swd_diag.o
+                0x00007f00                SWD_Diag_RefreshIo
  .text.SWD_Diag_PollMax31865
-                0x00007ad4      0x240 .pio\build\lpc1768\src\swd_diag.o
-                0x00007ad4                SWD_Diag_PollMax31865
+                0x0000809c      0x240 .pio\build\lpc1768\src\swd_diag.o
+                0x0000809c                SWD_Diag_PollMax31865
  .text.SWD_Diag_PollDs18b20
-                0x00007d14       0xec .pio\build\lpc1768\src\swd_diag.o
-                0x00007d14                SWD_Diag_PollDs18b20
+                0x000082dc       0xec .pio\build\lpc1768\src\swd_diag.o
+                0x000082dc                SWD_Diag_PollDs18b20
  .text.SWD_Diag_PollEeprom
-                0x00007e00      0x114 .pio\build\lpc1768\src\swd_diag.o
-                0x00007e00                SWD_Diag_PollEeprom
+                0x000083c8      0x114 .pio\build\lpc1768\src\swd_diag.o
+                0x000083c8                SWD_Diag_PollEeprom
  .text.SWD_Diag_PollIo
-                0x00007f14       0x30 .pio\build\lpc1768\src\swd_diag.o
-                0x00007f14                SWD_Diag_PollIo
+                0x000084dc       0x30 .pio\build\lpc1768\src\swd_diag.o
+                0x000084dc                SWD_Diag_PollIo
  .text.SWD_Diag_RefreshP130
-                0x00007f44      0x1d4 .pio\build\lpc1768\src\swd_diag.o
-                0x00007f44                SWD_Diag_RefreshP130
+                0x0000850c      0x1d4 .pio\build\lpc1768\src\swd_diag.o
+                0x0000850c                SWD_Diag_RefreshP130
  .text.SWD_Diag_PollP130
-                0x00008118       0x74 .pio\build\lpc1768\src\swd_diag.o
-                0x00008118                SWD_Diag_PollP130
+                0x000086e0       0x74 .pio\build\lpc1768\src\swd_diag.o
+                0x000086e0                SWD_Diag_PollP130
  .text.SWD_Diag_RefreshUart
-                0x0000818c       0xa8 .pio\build\lpc1768\src\swd_diag.o
-                0x0000818c                SWD_Diag_RefreshUart
+                0x00008754       0xa8 .pio\build\lpc1768\src\swd_diag.o
+                0x00008754                SWD_Diag_RefreshUart
  .text.SWD_Diag_PollUart
-                0x00008234       0x38 .pio\build\lpc1768\src\swd_diag.o
-                0x00008234                SWD_Diag_PollUart
+                0x000087fc       0x38 .pio\build\lpc1768\src\swd_diag.o
+                0x000087fc                SWD_Diag_PollUart
  .text.SWD_Diag_RefreshP25
-                0x0000826c       0xb0 .pio\build\lpc1768\src\swd_diag.o
-                0x0000826c                SWD_Diag_RefreshP25
+                0x00008834       0xb0 .pio\build\lpc1768\src\swd_diag.o
+                0x00008834                SWD_Diag_RefreshP25
  .text.SWD_Diag_PollP25
-                0x0000831c       0x5c .pio\build\lpc1768\src\swd_diag.o
-                0x0000831c                SWD_Diag_PollP25
+                0x000088e4       0x5c .pio\build\lpc1768\src\swd_diag.o
+                0x000088e4                SWD_Diag_PollP25
  .text.SystemCoreClockUpdate
-                0x00008378       0xe8 .pio\build\lpc1768\src\system_LPC17xx.o
-                0x00008378                SystemCoreClockUpdate
+                0x00008940       0xe8 .pio\build\lpc1768\src\system_LPC17xx.o
+                0x00008940                SystemCoreClockUpdate
  .text.SystemInit
-                0x00008460       0xb4 .pio\build\lpc1768\src\system_LPC17xx.o
-                0x00008460                SystemInit
+                0x00008a28       0xb4 .pio\build\lpc1768\src\system_LPC17xx.o
+                0x00008a28                SystemInit
  .text.UART3_Init
-                0x00008514       0x80 .pio\build\lpc1768\src\uart_debug.o
-                0x00008514                UART3_Init
+                0x00008adc       0x80 .pio\build\lpc1768\src\uart_debug.o
+                0x00008adc                UART3_Init
  .text.UART3_SendString
-                0x00008594       0x34 .pio\build\lpc1768\src\uart_debug.o
-                0x00008594                UART3_SendString
+                0x00008b5c       0x34 .pio\build\lpc1768\src\uart_debug.o
+                0x00008b5c                UART3_SendString
  .text.UART3_Printf
-                0x000085c8       0x5c .pio\build\lpc1768\src\uart_debug.o
-                0x000085c8                UART3_Printf
- .text.atexit   0x00008624        0xc c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-atexit.o)
-                0x00008624                atexit
- .text.exit     0x00008630       0x24 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-exit.o)
-                0x00008630                exit
+                0x00008b90       0x5c .pio\build\lpc1768\src\uart_debug.o
+                0x00008b90                UART3_Printf
+ .text.atexit   0x00008bec        0xc c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-atexit.o)
+                0x00008bec                atexit
+ .text.exit     0x00008bf8       0x24 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-exit.o)
+                0x00008bf8                exit
  .text.snprintf
-                0x00008654       0x68 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-snprintf.o)
-                0x00008654                sniprintf
-                0x00008654                snprintf
+                0x00008c1c       0x68 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-snprintf.o)
+                0x00008c1c                sniprintf
+                0x00008c1c                snprintf
  .text._vsnprintf_r
-                0x000086bc       0x56 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-vsnprintf.o)
-                0x000086bc                _vsniprintf_r
-                0x000086bc                _vsnprintf_r
- *fill*         0x00008712        0x2 
+                0x00008c84       0x56 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-vsnprintf.o)
+                0x00008c84                _vsniprintf_r
+                0x00008c84                _vsnprintf_r
+ *fill*         0x00008cda        0x2 
  .text.vsnprintf
-                0x00008714       0x1c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-vsnprintf.o)
-                0x00008714                vsniprintf
-                0x00008714                vsnprintf
- .text.memset   0x00008730       0x10 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memset.o)
-                0x00008730                memset
+                0x00008cdc       0x1c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-vsnprintf.o)
+                0x00008cdc                vsniprintf
+                0x00008cdc                vsnprintf
+ .text.memset   0x00008cf8       0x10 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memset.o)
+                0x00008cf8                memset
  .text.__libc_init_array
-                0x00008740       0x48 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-init.o)
-                0x00008740                __libc_init_array
+                0x00008d08       0x48 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-init.o)
+                0x00008d08                __libc_init_array
  .text.__libc_fini_array
-                0x00008788       0x28 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-fini.o)
-                0x00008788                __libc_fini_array
+                0x00008d50       0x28 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-fini.o)
+                0x00008d50                __libc_fini_array
  .text.__retarget_lock_acquire_recursive
-                0x000087b0        0x2 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-lock.o)
-                0x000087b0                __retarget_lock_acquire_recursive
+                0x00008d78        0x2 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-lock.o)
+                0x00008d78                __retarget_lock_acquire_recursive
  .text.__retarget_lock_release_recursive
-                0x000087b2        0x2 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-lock.o)
-                0x000087b2                __retarget_lock_release_recursive
- .text.memcpy   0x000087b4       0x1c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memcpy-stub.o)
-                0x000087b4                memcpy
- .text          0x000087d0       0x10 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strlen.o)
-                0x000087d0                strlen
+                0x00008d7a        0x2 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-lock.o)
+                0x00008d7a                __retarget_lock_release_recursive
+ .text.memcpy   0x00008d7c       0x1c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memcpy-stub.o)
+                0x00008d7c                memcpy
+ .text          0x00008d98       0x10 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strlen.o)
+                0x00008d98                strlen
  .text.__register_exitproc
-                0x000087e0       0xbc c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-__atexit.o)
-                0x000087e0                __register_exitproc
+                0x00008da8       0xbc c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-__atexit.o)
+                0x00008da8                __register_exitproc
  .text.__call_exitprocs
-                0x0000889c       0xc8 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-__call_atexit.o)
-                0x0000889c                __call_exitprocs
- .text._free_r  0x00008964       0x90 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-freer.o)
-                0x00008964                _free_r
+                0x00008e64       0xc8 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-__call_atexit.o)
+                0x00008e64                __call_exitprocs
+ .text._free_r  0x00008f2c       0x90 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-freer.o)
+                0x00008f2c                _free_r
  .text.sbrk_aligned
-                0x000089f4       0x44 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mallocr.o)
+                0x00008fbc       0x44 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mallocr.o)
  .text._malloc_r
-                0x00008a38      0x100 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mallocr.o)
-                0x00008a38                _malloc_r
+                0x00009000      0x100 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mallocr.o)
+                0x00009000                _malloc_r
  .text.__malloc_lock
-                0x00008b38        0xc c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mlock.o)
-                0x00008b38                __malloc_lock
+                0x00009100        0xc c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mlock.o)
+                0x00009100                __malloc_lock
  .text.__malloc_unlock
-                0x00008b44        0xc c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mlock.o)
-                0x00008b44                __malloc_unlock
+                0x0000910c        0xc c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mlock.o)
+                0x0000910c                __malloc_unlock
  .text.__ssputs_r
-                0x00008b50       0xb6 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-svfprintf.o)
-                0x00008b50                __ssputs_r
- *fill*         0x00008c06        0x2 
+                0x00009118       0xb6 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-svfprintf.o)
+                0x00009118                __ssputs_r
+ *fill*         0x000091ce        0x2 
  .text._svfprintf_r
-                0x00008c08      0x1f8 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-svfprintf.o)
-                0x00008c08                _svfiprintf_r
-                0x00008c08                _svfprintf_r
+                0x000091d0      0x1f8 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-svfprintf.o)
+                0x000091d0                _svfiprintf_r
+                0x000091d0                _svfprintf_r
  .text._printf_common
-                0x00008e00       0xe4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-vfprintf_i.o)
-                0x00008e00                _printf_common
+                0x000093c8       0xe4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-vfprintf_i.o)
+                0x000093c8                _printf_common
  .text._printf_i
-                0x00008ee4      0x258 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-vfprintf_i.o)
-                0x00008ee4                _printf_i
- .text.memmove  0x0000913c       0x34 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memmove.o)
-                0x0000913c                memmove
- .text._sbrk_r  0x00009170       0x20 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-sbrkr.o)
-                0x00009170                _sbrk_r
- .text.memchr   0x00009190       0x1c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memchr-stub.o)
-                0x00009190                memchr
+                0x000094ac      0x258 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-vfprintf_i.o)
+                0x000094ac                _printf_i
+ .text.memmove  0x00009704       0x34 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memmove.o)
+                0x00009704                memmove
+ .text._sbrk_r  0x00009738       0x20 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-sbrkr.o)
+                0x00009738                _sbrk_r
+ .text.memchr   0x00009758       0x1c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memchr-stub.o)
+                0x00009758                memchr
  .text._realloc_r
-                0x000091ac       0x5c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reallocr.o)
-                0x000091ac                _realloc_r
+                0x00009774       0x5c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reallocr.o)
+                0x00009774                _realloc_r
  .text._malloc_usable_size_r
-                0x00009208       0x10 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-msizer.o)
-                0x00009208                _malloc_usable_size_r
- .text          0x00009218      0x21c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_addsubsf3.o)
-                0x00009218                __aeabi_frsub
-                0x00009220                __subsf3
-                0x00009220                __aeabi_fsub
-                0x00009224                __aeabi_fadd
-                0x00009224                __addsf3
-                0x00009384                __aeabi_ui2f
-                0x00009384                __floatunsisf
-                0x0000938c                __aeabi_i2f
-                0x0000938c                __floatsisf
-                0x000093a8                __aeabi_ul2f
-                0x000093a8                __floatundisf
-                0x000093b8                __aeabi_l2f
-                0x000093b8                __floatdisf
- .text          0x00009434      0x2a0 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_muldivsf3.o)
-                0x00009434                __mulsf3
-                0x00009434                __aeabi_fmul
-                0x0000959c                __aeabi_fdiv
-                0x0000959c                __divsf3
- .text          0x000096d4       0xec c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_cmpsf2.o)
-                0x000096d4                __gesf2
-                0x000096d4                __gtsf2
-                0x000096dc                __lesf2
-                0x000096dc                __ltsf2
-                0x000096e4                __nesf2
-                0x000096e4                __eqsf2
-                0x000096e4                __cmpsf2
-                0x00009744                __aeabi_cfrcmple
-                0x0000974c                __aeabi_cfcmpeq
-                0x0000974c                __aeabi_cfcmple
-                0x0000975c                __aeabi_fcmpeq
-                0x00009770                __aeabi_fcmplt
-                0x00009784                __aeabi_fcmple
-                0x00009798                __aeabi_fcmpge
-                0x000097ac                __aeabi_fcmpgt
- .text          0x000097c0       0x2c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_unordsf2.o)
-                0x000097c0                __unordsf2
-                0x000097c0                __aeabi_fcmpun
- .text          0x000097ec       0x4c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_fixsfsi.o)
-                0x000097ec                __aeabi_f2iz
-                0x000097ec                __fixsfsi
- .text          0x00009838       0x40 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_fixunssfsi.o)
-                0x00009838                __fixunssfsi
-                0x00009838                __aeabi_f2uiz
- .text          0x00009878       0x30 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_aeabi_uldivmod.o)
-                0x00009878                __aeabi_uldivmod
+                0x000097d0       0x10 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-msizer.o)
+                0x000097d0                _malloc_usable_size_r
+ .text          0x000097e0      0x21c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_addsubsf3.o)
+                0x000097e0                __aeabi_frsub
+                0x000097e8                __subsf3
+                0x000097e8                __aeabi_fsub
+                0x000097ec                __aeabi_fadd
+                0x000097ec                __addsf3
+                0x0000994c                __aeabi_ui2f
+                0x0000994c                __floatunsisf
+                0x00009954                __aeabi_i2f
+                0x00009954                __floatsisf
+                0x00009970                __aeabi_ul2f
+                0x00009970                __floatundisf
+                0x00009980                __aeabi_l2f
+                0x00009980                __floatdisf
+ .text          0x000099fc      0x2a0 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_muldivsf3.o)
+                0x000099fc                __mulsf3
+                0x000099fc                __aeabi_fmul
+                0x00009b64                __aeabi_fdiv
+                0x00009b64                __divsf3
+ .text          0x00009c9c       0xec c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_cmpsf2.o)
+                0x00009c9c                __gesf2
+                0x00009c9c                __gtsf2
+                0x00009ca4                __lesf2
+                0x00009ca4                __ltsf2
+                0x00009cac                __nesf2
+                0x00009cac                __eqsf2
+                0x00009cac                __cmpsf2
+                0x00009d0c                __aeabi_cfrcmple
+                0x00009d14                __aeabi_cfcmpeq
+                0x00009d14                __aeabi_cfcmple
+                0x00009d24                __aeabi_fcmpeq
+                0x00009d38                __aeabi_fcmplt
+                0x00009d4c                __aeabi_fcmple
+                0x00009d60                __aeabi_fcmpge
+                0x00009d74                __aeabi_fcmpgt
+ .text          0x00009d88       0x2c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_unordsf2.o)
+                0x00009d88                __unordsf2
+                0x00009d88                __aeabi_fcmpun
+ .text          0x00009db4       0x4c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_fixsfsi.o)
+                0x00009db4                __aeabi_f2iz
+                0x00009db4                __fixsfsi
+ .text          0x00009e00       0x40 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_fixunssfsi.o)
+                0x00009e00                __fixunssfsi
+                0x00009e00                __aeabi_f2uiz
+ .text          0x00009e40       0x30 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_aeabi_uldivmod.o)
+                0x00009e40                __aeabi_uldivmod
  .text.__udivmoddi4
-                0x000098a8      0x2b8 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_udivmoddi4.o)
-                0x000098a8                __udivmoddi4
- .text          0x00009b60        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_dvmd_tls.o)
-                0x00009b60                __aeabi_idiv0
-                0x00009b60                __aeabi_ldiv0
- .text._sbrk    0x00009b64       0x1c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libnosys.a(sbrk.o)
-                0x00009b64                _sbrk
- .text._exit    0x00009b80        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libnosys.a(_exit.o)
-                0x00009b80                _exit
+                0x00009e70      0x2b8 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_udivmoddi4.o)
+                0x00009e70                __udivmoddi4
+ .text          0x0000a128        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_dvmd_tls.o)
+                0x0000a128                __aeabi_idiv0
+                0x0000a128                __aeabi_ldiv0
+ .text._sbrk    0x0000a12c       0x1c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libnosys.a(sbrk.o)
+                0x0000a12c                _sbrk
+ .text._exit    0x0000a148        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libnosys.a(_exit.o)
+                0x0000a148                _exit
  *(.init)
- .init          0x00009b84        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp/crti.o
-                0x00009b84                _init
- .init          0x00009b88        0x8 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp/crtn.o
+ .init          0x0000a14c        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp/crti.o
+                0x0000a14c                _init
+ .init          0x0000a150        0x8 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp/crtn.o
  *(.fini)
- .fini          0x00009b90        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp/crti.o
-                0x00009b90                _fini
- .fini          0x00009b94        0x8 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp/crtn.o
+ .fini          0x0000a158        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp/crti.o
+                0x0000a158                _fini
+ .fini          0x0000a15c        0x8 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp/crtn.o
  *crtbegin.o(.ctors)
  *crtbegin?.o(.ctors)
  *(EXCLUDE_FILE(*crtend.o *crtend?.o) .ctors)
@@ -2296,147 +2296,147 @@ LOAD c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/
  *(.dtors)
  *(.rodata*)
  .rodata.EEPROM_Init.str1.4
-                0x00009b9c        0x5 .pio\build\lpc1768\src\eeprom_24c256.o
- *fill*         0x00009ba1        0x3 
+                0x0000a164        0x5 .pio\build\lpc1768\src\eeprom_24c256.o
+ *fill*         0x0000a169        0x3 
  .rodata.EEPROM_WriteBuffer.str1.4
-                0x00009ba4       0x5b .pio\build\lpc1768\src\eeprom_24c256.o
- *fill*         0x00009bff        0x1 
+                0x0000a16c       0x5b .pio\build\lpc1768\src\eeprom_24c256.o
+ *fill*         0x0000a1c7        0x1 
  .rodata.EEPROM_ReadBuffer.str1.4
-                0x00009c00       0x5e .pio\build\lpc1768\src\eeprom_24c256.o
- *fill*         0x00009c5e        0x2 
+                0x0000a1c8       0x5e .pio\build\lpc1768\src\eeprom_24c256.o
+ *fill*         0x0000a226        0x2 
  .rodata.send_write.part.0.str1.4
-                0x00009c60       0x15 .pio\build\lpc1768\src\hmi_bridge.o
- *fill*         0x00009c75        0x3 
+                0x0000a228       0x15 .pio\build\lpc1768\src\hmi_bridge.o
+ *fill*         0x0000a23d        0x3 
  .rodata.HMI_BridgeCacheWrite.str1.4
-                0x00009c78        0x4 .pio\build\lpc1768\src\hmi_bridge.o
+                0x0000a240        0x4 .pio\build\lpc1768\src\hmi_bridge.o
  .rodata.HMI_BridgeProcess.str1.4
-                0x00009c7c        0x5 .pio\build\lpc1768\src\hmi_bridge.o
- *fill*         0x00009c81        0x3 
+                0x0000a244        0x5 .pio\build\lpc1768\src\hmi_bridge.o
+ *fill*         0x0000a249        0x3 
  .rodata.HMI_CommandFormat.str1.4
-                0x00009c84       0x13 .pio\build\lpc1768\src\hmi_command.o
- *fill*         0x00009c97        0x1 
+                0x0000a24c       0x13 .pio\build\lpc1768\src\hmi_command.o
+ *fill*         0x0000a25f        0x1 
  .rodata.print_uart_port_line.str1.4
-                0x00009c98       0x81 .pio\build\lpc1768\src\hw_test_suite.o
+                0x0000a260       0x81 .pio\build\lpc1768\src\hw_test_suite.o
                                  0x87 (size before relaxing)
- *fill*         0x00009d19        0x3 
+ *fill*         0x0000a2e1        0x3 
  .rodata.hw_uart_rx_monitor_cb.str1.4
-                0x00009d1c       0x8e .pio\build\lpc1768\src\hw_test_suite.o
+                0x0000a2e4       0x8e .pio\build\lpc1768\src\hw_test_suite.o
                                  0x9a (size before relaxing)
- *fill*         0x00009daa        0x2 
+ *fill*         0x0000a372        0x2 
  .rodata.HWTest_PollP25.str1.4
-                0x00009dac       0x59 .pio\build\lpc1768\src\hw_test_suite.o
- *fill*         0x00009e05        0x3 
+                0x0000a374       0x59 .pio\build\lpc1768\src\hw_test_suite.o
+ *fill*         0x0000a3cd        0x3 
  .rodata.g_hw_pump_pins
-                0x00009e08        0x5 .pio\build\lpc1768\src\hw_test_suite.o
-                0x00009e08                g_hw_pump_pins
+                0x0000a3d0        0x5 .pio\build\lpc1768\src\hw_test_suite.o
+                0x0000a3d0                g_hw_pump_pins
  .rodata.P25_EdgeToStr.str1.4
-                0x00009e0d        0x5 .pio\build\lpc1768\src\p25_irq.o
- *fill*         0x00009e0d        0x3 
+                0x0000a3d5        0x5 .pio\build\lpc1768\src\p25_irq.o
+ *fill*         0x0000a3d5        0x3 
  .rodata.str1.4
-                0x00009e10       0x29 .pio\build\lpc1768\src\p25_irq.o
- *fill*         0x00009e39        0x3 
+                0x0000a3d8       0x29 .pio\build\lpc1768\src\p25_irq.o
+ *fill*         0x0000a401        0x3 
  .rodata.CSWTCH.30
-                0x00009e3c        0xc .pio\build\lpc1768\src\p25_irq.o
+                0x0000a404        0xc .pio\build\lpc1768\src\p25_irq.o
  .rodata.send_write_on_port.str1.4
-                0x00009e48       0x15 .pio\build\lpc1768\src\protocol_lpc.o
+                0x0000a410       0x15 .pio\build\lpc1768\src\protocol_lpc.o
  .rodata.SendTemperature.str1.4
-                0x00009e48        0x4 .pio\build\lpc1768\src\protocol_lpc.o
+                0x0000a410        0x4 .pio\build\lpc1768\src\protocol_lpc.o
  .rodata.send_temp_fc.str1.4
-                0x00009e48        0x3 .pio\build\lpc1768\src\protocol_lpc.o
- *fill*         0x00009e4b        0x1 
+                0x0000a410        0x3 .pio\build\lpc1768\src\protocol_lpc.o
+ *fill*         0x0000a413        0x1 
  .rodata.ParsePortLine.str1.4
-                0x00009e4c        0x5 .pio\build\lpc1768\src\protocol_lpc.o
+                0x0000a414        0x5 .pio\build\lpc1768\src\protocol_lpc.o
                                   0xd (size before relaxing)
- *fill*         0x00009e51        0x3 
+ *fill*         0x0000a419        0x3 
  .rodata.send_read_on_port.str1.4
-                0x00009e54        0xd .pio\build\lpc1768\src\protocol_lpc.o
- *fill*         0x00009e61        0x3 
+                0x0000a41c        0xd .pio\build\lpc1768\src\protocol_lpc.o
+ *fill*         0x0000a429        0x3 
  .rodata.publish_w50_state.str1.4
-                0x00009e64       0x1d .pio\build\lpc1768\src\service_hmi.o
+                0x0000a42c       0x1d .pio\build\lpc1768\src\service_hmi.o
  .rodata.send_u1_temp_x10.str1.4
-                0x00009e81        0x4 .pio\build\lpc1768\src\service_hmi.o
- *fill*         0x00009e81        0x3 
+                0x0000a449        0x4 .pio\build\lpc1768\src\service_hmi.o
+ *fill*         0x0000a449        0x3 
  .rodata.warming_enter.str1.4
-                0x00009e84       0x43 .pio\build\lpc1768\src\service_hmi.o
- *fill*         0x00009ec7        0x1 
+                0x0000a44c       0x43 .pio\build\lpc1768\src\service_hmi.o
+ *fill*         0x0000a48f        0x1 
  .rodata.publish_pt_ch.part.0.str1.4
-                0x00009ec8        0xe .pio\build\lpc1768\src\service_hmi.o
+                0x0000a490        0xe .pio\build\lpc1768\src\service_hmi.o
  .rodata.publish_p130.str1.4
-                0x00009ed6        0xe .pio\build\lpc1768\src\service_hmi.o
+                0x0000a49e        0xe .pio\build\lpc1768\src\service_hmi.o
                                   0x7 (size before relaxing)
- *fill*         0x00009ed6        0x2 
+ *fill*         0x0000a49e        0x2 
  .rodata.publish_water_floats.str1.4
-                0x00009ed8        0xc .pio\build\lpc1768\src\service_hmi.o
+                0x0000a4a0        0xc .pio\build\lpc1768\src\service_hmi.o
  .rodata.publish_uart2.str1.4
-                0x00009ee4        0xf .pio\build\lpc1768\src\service_hmi.o
- *fill*         0x00009ef3        0x1 
+                0x0000a4ac        0xf .pio\build\lpc1768\src\service_hmi.o
+ *fill*         0x0000a4bb        0x1 
  .rodata.publish_spi.str1.4
-                0x00009ef4        0xf .pio\build\lpc1768\src\service_hmi.o
- *fill*         0x00009f03        0x1 
+                0x0000a4bc        0xf .pio\build\lpc1768\src\service_hmi.o
+ *fill*         0x0000a4cb        0x1 
  .rodata.publish_p25.str1.4
-                0x00009f04       0x13 .pio\build\lpc1768\src\service_hmi.o
- *fill*         0x00009f17        0x1 
+                0x0000a4cc       0x13 .pio\build\lpc1768\src\service_hmi.o
+ *fill*         0x0000a4df        0x1 
  .rodata.publish_ds18.str1.4
-                0x00009f18        0xd .pio\build\lpc1768\src\service_hmi.o
- *fill*         0x00009f25        0x3 
+                0x0000a4e0        0xd .pio\build\lpc1768\src\service_hmi.o
+ *fill*         0x0000a4ed        0x3 
  .rodata.Service_OnUartRx.str1.4
-                0x00009f28      0x139 .pio\build\lpc1768\src\service_hmi.o
+                0x0000a4f0      0x139 .pio\build\lpc1768\src\service_hmi.o
                                 0x13d (size before relaxing)
- *fill*         0x0000a061        0x3 
+ *fill*         0x0000a629        0x3 
  .rodata.Service_Init.str1.4
-                0x0000a064       0x8a .pio\build\lpc1768\src\service_hmi.o
- *fill*         0x0000a0ee        0x2 
+                0x0000a62c      0x176 .pio\build\lpc1768\src\service_hmi.o
+ *fill*         0x0000a7a2        0x2 
  .rodata.Service_Process.str1.4
-                0x0000a0f0      0x173 .pio\build\lpc1768\src\service_hmi.o
+                0x0000a7a4      0x173 .pio\build\lpc1768\src\service_hmi.o
                                 0x17d (size before relaxing)
- *fill*         0x0000a263        0x1 
+ *fill*         0x0000a917        0x1 
  .rodata.SWD_Diag_RefreshIo.str1.4
-                0x0000a264        0x6 .pio\build\lpc1768\src\swd_diag.o
+                0x0000a918        0x6 .pio\build\lpc1768\src\swd_diag.o
  .rodata._svfprintf_r.str1.1
-                0x0000a26a       0x11 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-svfprintf.o)
+                0x0000a91e       0x11 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-svfprintf.o)
  .rodata._printf_i.str1.1
-                0x0000a27b       0x22 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-vfprintf_i.o)
+                0x0000a92f       0x22 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-vfprintf_i.o)
  *(.eh_frame*)
- *fill*         0x0000a29d        0x3 
- .eh_frame      0x0000a2a0        0x0 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp/crtbegin.o
- .eh_frame      0x0000a2a0       0x28 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strlen.o)
- .eh_frame      0x0000a2c8        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp/crtend.o
+ *fill*         0x0000a951        0x3 
+ .eh_frame      0x0000a954        0x0 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp/crtbegin.o
+ .eh_frame      0x0000a954       0x28 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strlen.o)
+ .eh_frame      0x0000a97c        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp/crtend.o
 
-.glue_7         0x0000a2cc        0x0
- .glue_7        0x0000a2cc        0x0 linker stubs
+.glue_7         0x0000a980        0x0
+ .glue_7        0x0000a980        0x0 linker stubs
 
-.glue_7t        0x0000a2cc        0x0
- .glue_7t       0x0000a2cc        0x0 linker stubs
+.glue_7t        0x0000a980        0x0
+ .glue_7t       0x0000a980        0x0 linker stubs
 
-.vfp11_veneer   0x0000a2cc        0x0
- .vfp11_veneer  0x0000a2cc        0x0 linker stubs
+.vfp11_veneer   0x0000a980        0x0
+ .vfp11_veneer  0x0000a980        0x0 linker stubs
 
-.v4_bx          0x0000a2cc        0x0
- .v4_bx         0x0000a2cc        0x0 linker stubs
+.v4_bx          0x0000a980        0x0
+ .v4_bx         0x0000a980        0x0 linker stubs
 
-.iplt           0x0000a2cc        0x0
- .iplt          0x0000a2cc        0x0 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp/crtbegin.o
+.iplt           0x0000a980        0x0
+ .iplt          0x0000a980        0x0 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp/crtbegin.o
 
 .ARM.extab
  *(.ARM.extab* .gnu.linkonce.armextab.*)
-                0x0000a2cc                        __exidx_start = .
+                0x0000a980                        __exidx_start = .
 
-.ARM.exidx      0x0000a2cc        0x8
+.ARM.exidx      0x0000a980        0x8
  *(.ARM.exidx* .gnu.linkonce.armexidx.*)
- .ARM.exidx     0x0000a2cc        0x8 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp/crt0.o
+ .ARM.exidx     0x0000a980        0x8 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp/crt0.o
                                  0x10 (size before relaxing)
- .ARM.exidx     0x0000a2d4        0x0 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strlen.o)
+ .ARM.exidx     0x0000a988        0x0 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strlen.o)
                                   0x8 (size before relaxing)
  .ARM.exidx.text.__udivmoddi4
-                0x0000a2d4        0x0 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_udivmoddi4.o)
+                0x0000a988        0x0 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_udivmoddi4.o)
                                   0x8 (size before relaxing)
-                0x0000a2d4                        __exidx_end = .
-                0x0000a2d4                        __etext = .
+                0x0000a988                        __exidx_end = .
+                0x0000a988                        __etext = .
 
-.rel.dyn        0x0000a2d4        0x0
- .rel.iplt      0x0000a2d4        0x0 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp/crtbegin.o
+.rel.dyn        0x0000a988        0x0
+ .rel.iplt      0x0000a988        0x0 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp/crtbegin.o
 
-.data           0x100000c8      0x148 load address 0x0000a2d4
+.data           0x100000c8      0x148 load address 0x0000a988
                 0x100000c8                        __data_start__ = .
                 0x100000c8                        Image$$RW_IRAM1$$Base = .
  *(vtable)
@@ -2462,34 +2462,32 @@ LOAD c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/
                 0x1000018c        0x4 .pio\build\lpc1768\src\service_hmi.o
  .data.s_heater_period_ms
                 0x10000190        0x4 .pio\build\lpc1768\src\service_hmi.o
- .data.s_boot_post_actuators_ok
-                0x10000194        0x1 .pio\build\lpc1768\src\service_hmi.o
- *fill*         0x10000195        0x3 
  .data.g_fsm_state
-                0x10000198        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x10000198                g_fsm_state
+                0x10000194        0x4 .pio\build\lpc1768\src\service_hmi.o
+                0x10000194                g_fsm_state
  .data.g_temp_setpoint
-                0x1000019c        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x1000019c                g_temp_setpoint
+                0x10000198        0x4 .pio\build\lpc1768\src\service_hmi.o
+                0x10000198                g_temp_setpoint
  .data.g_heater_on_ms
-                0x100001a0        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x100001a0                g_heater_on_ms
+                0x1000019c        0x4 .pio\build\lpc1768\src\service_hmi.o
+                0x1000019c                g_heater_on_ms
  .data.g_heater_period_ms
-                0x100001a4        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x100001a4                g_heater_period_ms
+                0x100001a0        0x4 .pio\build\lpc1768\src\service_hmi.o
+                0x100001a0                g_heater_period_ms
  .data.SystemCoreClock
-                0x100001a8        0x4 .pio\build\lpc1768\src\system_LPC17xx.o
-                0x100001a8                SystemCoreClock
+                0x100001a4        0x4 .pio\build\lpc1768\src\system_LPC17xx.o
+                0x100001a4                SystemCoreClock
  .data._impure_ptr
-                0x100001ac        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-impure.o)
-                0x100001ac                _impure_ptr
+                0x100001a8        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-impure.o)
+                0x100001a8                _impure_ptr
  .data._impure_data
-                0x100001b0       0x4c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-impure.o)
-                0x100001b0                _impure_data
+                0x100001ac       0x4c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-impure.o)
+                0x100001ac                _impure_data
  .data.__atexit_recursive_mutex
-                0x100001fc        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-__call_atexit.o)
-                0x100001fc                __atexit_recursive_mutex
+                0x100001f8        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-__call_atexit.o)
+                0x100001f8                __atexit_recursive_mutex
                 0x10000200                        . = ALIGN (0x8)
+ *fill*         0x100001fc        0x4 
                 0x10000200                        PROVIDE (__preinit_array_start = .)
  *(.preinit_array)
                 0x10000200                        PROVIDE (__preinit_array_end = .)
@@ -2510,10 +2508,10 @@ LOAD c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/
  *fill*         0x1000020c        0x4 
                 0x10000210                        __data_end__ = .
 
-.igot.plt       0x10000210        0x0 load address 0x0000a41c
+.igot.plt       0x10000210        0x0 load address 0x0000aad0
  .igot.plt      0x10000210        0x0 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp/crtbegin.o
 
-.bss            0x10000210      0xc84 load address 0x0000a41c
+.bss            0x10000210      0xcac load address 0x0000aad0
                 0x10000210                        __bss_start__ = .
  *(.bss*)
  .bss.completed.1
@@ -2589,10 +2587,9 @@ LOAD c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/
  .bss.s_rx_ring
                 0x100008a8      0x100 .pio\build\lpc1768\src\protocol_lpc.o
  .bss.s_boot_fail_mask
-                0x100009a8        0x1 .pio\build\lpc1768\src\service_hmi.o
+                0x100009a8        0x2 .pio\build\lpc1768\src\service_hmi.o
  .bss.s_boot_pass_mask
-                0x100009a9        0x1 .pio\build\lpc1768\src\service_hmi.o
- *fill*         0x100009aa        0x2 
+                0x100009aa        0x2 .pio\build\lpc1768\src\service_hmi.o
  .bss.s_w5d_last_cmd_ms
                 0x100009ac        0x4 .pio\build\lpc1768\src\service_hmi.o
  .bss.s_w5d_ack_pending
@@ -2621,141 +2618,164 @@ LOAD c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/
                 0x100009c8        0x4 .pio\build\lpc1768\src\service_hmi.o
  .bss.s_pid_last_ms
                 0x100009cc        0x4 .pio\build\lpc1768\src\service_hmi.o
- .bss.s_heater_manual_override
+ .bss.s_boot_post_heater_ok
                 0x100009d0        0x1 .pio\build\lpc1768\src\service_hmi.o
- *fill*         0x100009d1        0x3 
+ .bss.s_boot_post_pump_fail_mask
+                0x100009d1        0x1 .pio\build\lpc1768\src\service_hmi.o
+ .bss.s_boot_post_pump_pass_mask
+                0x100009d2        0x1 .pio\build\lpc1768\src\service_hmi.o
+ .bss.s_boot_post_fan_ok
+                0x100009d3        0x1 .pio\build\lpc1768\src\service_hmi.o
+ .bss.s_heater_manual_override
+                0x100009d4        0x1 .pio\build\lpc1768\src\service_hmi.o
+ *fill*         0x100009d5        0x3 
  .bss.s_warm_pwm
-                0x100009d4        0x2 .pio\build\lpc1768\src\service_hmi.o
- *fill*         0x100009d6        0x2 
+                0x100009d8        0x2 .pio\build\lpc1768\src\service_hmi.o
+ *fill*         0x100009da        0x2 
  .bss.s_warm_pid
-                0x100009d8       0x20 .pio\build\lpc1768\src\service_hmi.o
- .bss.g_error_code
-                0x100009f8        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x100009f8                g_error_code
- .bss.g_ssr_tick
+                0x100009dc       0x20 .pio\build\lpc1768\src\service_hmi.o
+ .bss.g_post_fail_mask
                 0x100009fc        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x100009fc                g_ssr_tick
- .bss.g_pid_up_float
+                0x100009fc                g_post_fail_mask
+ .bss.g_post_pass_mask
                 0x10000a00        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x10000a00                g_pid_up_float
- .bss.g_pid_err_float
-                0x10000a04        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x10000a04                g_pid_err_float
- .bss.g_pid_ui_float
-                0x10000a08        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x10000a08                g_pid_ui_float
- .bss.g_pid_out_float
-                0x10000a0c        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x10000a0c                g_pid_out_float
- .bss.g_uptime_ms
-                0x10000a10        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x10000a10                g_uptime_ms
- .bss.g_pt_valid_mask
-                0x10000a14        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x10000a14                g_pt_valid_mask
- .bss.g_water_level
+                0x10000a00                g_post_pass_mask
+ .bss.g_post_pump_mv
+                0x10000a04       0x14 .pio\build\lpc1768\src\service_hmi.o
+                0x10000a04                g_post_pump_mv
+ .bss.g_post_fan_delta_mv
                 0x10000a18        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x10000a18                g_water_level
- .bss.g_fan_on  0x10000a1c        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x10000a1c                g_fan_on
- .bss.g_pumps_mask
+                0x10000a18                g_post_fan_delta_mv
+ .bss.g_post_fan_base_mv
+                0x10000a1c        0x4 .pio\build\lpc1768\src\service_hmi.o
+                0x10000a1c                g_post_fan_base_mv
+ .bss.g_error_code
                 0x10000a20        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x10000a20                g_pumps_mask
- .bss.g_heater_duty_out
+                0x10000a20                g_error_code
+ .bss.g_ssr_tick
                 0x10000a24        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x10000a24                g_heater_duty_out
- .bss.g_heater_duty_cmd
+                0x10000a24                g_ssr_tick
+ .bss.g_pid_up_float
                 0x10000a28        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x10000a28                g_heater_duty_cmd
- .bss.g_heater_mode
+                0x10000a28                g_pid_up_float
+ .bss.g_pid_err_float
                 0x10000a2c        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x10000a2c                g_heater_mode
- .bss.g_p130_volt
+                0x10000a2c                g_pid_err_float
+ .bss.g_pid_ui_float
                 0x10000a30        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x10000a30                g_p130_volt
- .bss.g_temp_ds18
+                0x10000a30                g_pid_ui_float
+ .bss.g_pid_out_float
                 0x10000a34        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x10000a34                g_temp_ds18
- .bss.g_temp_pt3
+                0x10000a34                g_pid_out_float
+ .bss.g_uptime_ms
                 0x10000a38        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x10000a38                g_temp_pt3
- .bss.g_temp_pt2
+                0x10000a38                g_uptime_ms
+ .bss.g_pt_valid_mask
                 0x10000a3c        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x10000a3c                g_temp_pt2
- .bss.g_temp_pt1
+                0x10000a3c                g_pt_valid_mask
+ .bss.g_water_level
                 0x10000a40        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x10000a40                g_temp_pt1
+                0x10000a40                g_water_level
+ .bss.g_fan_on  0x10000a44        0x4 .pio\build\lpc1768\src\service_hmi.o
+                0x10000a44                g_fan_on
+ .bss.g_pumps_mask
+                0x10000a48        0x4 .pio\build\lpc1768\src\service_hmi.o
+                0x10000a48                g_pumps_mask
+ .bss.g_heater_duty_out
+                0x10000a4c        0x4 .pio\build\lpc1768\src\service_hmi.o
+                0x10000a4c                g_heater_duty_out
+ .bss.g_heater_duty_cmd
+                0x10000a50        0x4 .pio\build\lpc1768\src\service_hmi.o
+                0x10000a50                g_heater_duty_cmd
+ .bss.g_heater_mode
+                0x10000a54        0x4 .pio\build\lpc1768\src\service_hmi.o
+                0x10000a54                g_heater_mode
+ .bss.g_p130_volt
+                0x10000a58        0x4 .pio\build\lpc1768\src\service_hmi.o
+                0x10000a58                g_p130_volt
+ .bss.g_temp_ds18
+                0x10000a5c        0x4 .pio\build\lpc1768\src\service_hmi.o
+                0x10000a5c                g_temp_ds18
+ .bss.g_temp_pt3
+                0x10000a60        0x4 .pio\build\lpc1768\src\service_hmi.o
+                0x10000a60                g_temp_pt3
+ .bss.g_temp_pt2
+                0x10000a64        0x4 .pio\build\lpc1768\src\service_hmi.o
+                0x10000a64                g_temp_pt2
+ .bss.g_temp_pt1
+                0x10000a68        0x4 .pio\build\lpc1768\src\service_hmi.o
+                0x10000a68                g_temp_pt1
  .bss.g_temp_pt0
-                0x10000a44        0x4 .pio\build\lpc1768\src\service_hmi.o
-                0x10000a44                g_temp_pt0
+                0x10000a6c        0x4 .pio\build\lpc1768\src\service_hmi.o
+                0x10000a6c                g_temp_pt0
  .bss.s_last_ms.0
-                0x10000a48        0x4 .pio\build\lpc1768\src\swd_diag.o
+                0x10000a70        0x4 .pio\build\lpc1768\src\swd_diag.o
  .bss.s_last_ms.1
-                0x10000a4c        0x4 .pio\build\lpc1768\src\swd_diag.o
- .bss.s_last_ms.2
-                0x10000a50        0x4 .pio\build\lpc1768\src\swd_diag.o
- .bss.s_last_ms.3
-                0x10000a54        0x4 .pio\build\lpc1768\src\swd_diag.o
- .bss.s_last_ms.4
-                0x10000a58        0x4 .pio\build\lpc1768\src\swd_diag.o
- .bss.s_t0.5    0x10000a5c        0x4 .pio\build\lpc1768\src\swd_diag.o
- .bss.s_rom.6   0x10000a60        0x8 .pio\build\lpc1768\src\swd_diag.o
- .bss.s_rom_ok.7
-                0x10000a68        0x1 .pio\build\lpc1768\src\swd_diag.o
- *fill*         0x10000a69        0x3 
- .bss.s_last.8  0x10000a6c        0x4 .pio\build\lpc1768\src\swd_diag.o
- .bss.s_state.9
-                0x10000a70        0x1 .pio\build\lpc1768\src\swd_diag.o
- *fill*         0x10000a71        0x3 
- .bss.s_last_verify.10
                 0x10000a74        0x4 .pio\build\lpc1768\src\swd_diag.o
- .bss.s_t0.11   0x10000a78        0x4 .pio\build\lpc1768\src\swd_diag.o
+ .bss.s_last_ms.2
+                0x10000a78        0x4 .pio\build\lpc1768\src\swd_diag.o
+ .bss.s_last_ms.3
+                0x10000a7c        0x4 .pio\build\lpc1768\src\swd_diag.o
+ .bss.s_last_ms.4
+                0x10000a80        0x4 .pio\build\lpc1768\src\swd_diag.o
+ .bss.s_t0.5    0x10000a84        0x4 .pio\build\lpc1768\src\swd_diag.o
+ .bss.s_rom.6   0x10000a88        0x8 .pio\build\lpc1768\src\swd_diag.o
+ .bss.s_rom_ok.7
+                0x10000a90        0x1 .pio\build\lpc1768\src\swd_diag.o
+ *fill*         0x10000a91        0x3 
+ .bss.s_last.8  0x10000a94        0x4 .pio\build\lpc1768\src\swd_diag.o
+ .bss.s_state.9
+                0x10000a98        0x1 .pio\build\lpc1768\src\swd_diag.o
+ *fill*         0x10000a99        0x3 
+ .bss.s_last_verify.10
+                0x10000a9c        0x4 .pio\build\lpc1768\src\swd_diag.o
+ .bss.s_t0.11   0x10000aa0        0x4 .pio\build\lpc1768\src\swd_diag.o
  .bss.s_state.12
-                0x10000a7c        0x1 .pio\build\lpc1768\src\swd_diag.o
- .bss.s_ch.13   0x10000a7d        0x1 .pio\build\lpc1768\src\swd_diag.o
- *fill*         0x10000a7e        0x2 
+                0x10000aa4        0x1 .pio\build\lpc1768\src\swd_diag.o
+ .bss.s_ch.13   0x10000aa5        0x1 .pio\build\lpc1768\src\swd_diag.o
+ *fill*         0x10000aa6        0x2 
  .bss.g_swd_diag
-                0x10000a80      0x234 .pio\build\lpc1768\src\swd_diag.o
-                0x10000a80                g_swd_diag
- .bss.__sf      0x10000cb4      0x138 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-findfp.o)
-                0x10000cb4                __sf
+                0x10000aa8      0x234 .pio\build\lpc1768\src\swd_diag.o
+                0x10000aa8                g_swd_diag
+ .bss.__sf      0x10000cdc      0x138 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-findfp.o)
+                0x10000cdc                __sf
  .bss.__stdio_exit_handler
-                0x10000dec        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-findfp.o)
-                0x10000dec                __stdio_exit_handler
- .bss.errno     0x10000df0        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reent.o)
-                0x10000df0                errno
+                0x10000e14        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-findfp.o)
+                0x10000e14                __stdio_exit_handler
+ .bss.errno     0x10000e18        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reent.o)
+                0x10000e18                errno
  .bss.__lock___malloc_recursive_mutex
-                0x10000df4        0x1 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-lock.o)
-                0x10000df4                __lock___malloc_recursive_mutex
+                0x10000e1c        0x1 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-lock.o)
+                0x10000e1c                __lock___malloc_recursive_mutex
  .bss.__lock___atexit_recursive_mutex
-                0x10000df5        0x1 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-lock.o)
-                0x10000df5                __lock___atexit_recursive_mutex
- *fill*         0x10000df6        0x2 
+                0x10000e1d        0x1 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-lock.o)
+                0x10000e1d                __lock___atexit_recursive_mutex
+ *fill*         0x10000e1e        0x2 
  .bss.__atexit0
-                0x10000df8       0x8c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-__atexit.o)
-                0x10000df8                __atexit0
- .bss.__atexit  0x10000e84        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-__call_atexit.o)
-                0x10000e84                __atexit
+                0x10000e20       0x8c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-__atexit.o)
+                0x10000e20                __atexit0
+ .bss.__atexit  0x10000eac        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-__call_atexit.o)
+                0x10000eac                __atexit
  .bss.__malloc_sbrk_start
-                0x10000e88        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mallocr.o)
-                0x10000e88                __malloc_sbrk_start
+                0x10000eb0        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mallocr.o)
+                0x10000eb0                __malloc_sbrk_start
  .bss.__malloc_free_list
-                0x10000e8c        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mallocr.o)
-                0x10000e8c                __malloc_free_list
+                0x10000eb4        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mallocr.o)
+                0x10000eb4                __malloc_free_list
  .bss.heap_end.0
-                0x10000e90        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libnosys.a(sbrk.o)
+                0x10000eb8        0x4 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libnosys.a(sbrk.o)
  *(COMMON)
-                0x10000e94                        __bss_end__ = .
-                0x10000e94                        Image$$RW_IRAM1$$ZI$$Limit = .
+                0x10000ebc                        __bss_end__ = .
+                0x10000ebc                        Image$$RW_IRAM1$$ZI$$Limit = .
 
-.heap           0x10000e98     0x6948 load address 0x0000b0a8
-                0x10000e98                        __end__ = .
-                0x10000e98                        end = __end__
+.heap           0x10000ec0     0x6920 load address 0x0000b780
+                0x10000ec0                        __end__ = .
+                0x10000ec0                        end = __end__
  *(.heap*)
- .heap          0x10000e98      0x800 .pio\build\lpc1768\src\startup_LPC17xx.o
-                0x10000e98                __HeapBase
+ .heap          0x10000ec0      0x800 .pio\build\lpc1768\src\startup_LPC17xx.o
+                0x10000ec0                __HeapBase
                 0x100077e0                        . = ((ORIGIN (RAM) + LENGTH (RAM)) - STACK_SIZE)
- *fill*         0x10001698     0x6148 
+ *fill*         0x100016c0     0x6120 
                 0x100077e0                        __HeapLimit = .
 
 .stack_dummy    0x100077e0      0xc00
@@ -2948,7 +2968,7 @@ LOAD linker stubs
  .comment       0x00000039       0x3a c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libnosys.a(_exit.o)
  .comment       0x00000039       0x3a c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp/crtend.o
 
-.debug_info     0x00000000    0x20bdc
+.debug_info     0x00000000    0x217ce
  .debug_info    0x00000000     0x1793 .pio\build\lpc1768\src\ds18b20.o
  .debug_info    0x00001793     0x309e .pio\build\lpc1768\src\eeprom_24c256.o
  .debug_info    0x00004831      0xe4b .pio\build\lpc1768\src\heater.o
@@ -2962,21 +2982,21 @@ LOAD linker stubs
  .debug_info    0x00012179      0x546 .pio\build\lpc1768\src\pid_controller.o
  .debug_info    0x000126bf      0x492 .pio\build\lpc1768\src\protocol_frame.o
  .debug_info    0x00012b51     0x3659 .pio\build\lpc1768\src\protocol_lpc.o
- .debug_info    0x000161aa     0x5077 .pio\build\lpc1768\src\service_hmi.o
- .debug_info    0x0001b221     0x3e68 .pio\build\lpc1768\src\swd_diag.o
- .debug_info    0x0001f089      0x3ba .pio\build\lpc1768\src\system_LPC17xx.o
- .debug_info    0x0001f443      0xd8c .pio\build\lpc1768\src\uart_debug.o
- .debug_info    0x000201cf       0xca c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_addsubsf3.o)
- .debug_info    0x00020299       0x57 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_muldivsf3.o)
- .debug_info    0x000202f0       0xdb c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_cmpsf2.o)
- .debug_info    0x000203cb       0x3c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_unordsf2.o)
- .debug_info    0x00020407       0x3c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_fixsfsi.o)
- .debug_info    0x00020443       0x3c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_fixunssfsi.o)
- .debug_info    0x0002047f       0x24 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_aeabi_uldivmod.o)
- .debug_info    0x000204a3      0x6fd c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_udivmoddi4.o)
- .debug_info    0x00020ba0       0x3c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_dvmd_tls.o)
+ .debug_info    0x000161aa     0x5c69 .pio\build\lpc1768\src\service_hmi.o
+ .debug_info    0x0001be13     0x3e68 .pio\build\lpc1768\src\swd_diag.o
+ .debug_info    0x0001fc7b      0x3ba .pio\build\lpc1768\src\system_LPC17xx.o
+ .debug_info    0x00020035      0xd8c .pio\build\lpc1768\src\uart_debug.o
+ .debug_info    0x00020dc1       0xca c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_addsubsf3.o)
+ .debug_info    0x00020e8b       0x57 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_muldivsf3.o)
+ .debug_info    0x00020ee2       0xdb c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_cmpsf2.o)
+ .debug_info    0x00020fbd       0x3c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_unordsf2.o)
+ .debug_info    0x00020ff9       0x3c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_fixsfsi.o)
+ .debug_info    0x00021035       0x3c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_fixunssfsi.o)
+ .debug_info    0x00021071       0x24 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_aeabi_uldivmod.o)
+ .debug_info    0x00021095      0x6fd c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_udivmoddi4.o)
+ .debug_info    0x00021792       0x3c c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_dvmd_tls.o)
 
-.debug_abbrev   0x00000000     0x4411
+.debug_abbrev   0x00000000     0x43fa
  .debug_abbrev  0x00000000      0x3ef .pio\build\lpc1768\src\ds18b20.o
  .debug_abbrev  0x000003ef      0x556 .pio\build\lpc1768\src\eeprom_24c256.o
  .debug_abbrev  0x00000945      0x28f .pio\build\lpc1768\src\heater.o
@@ -2990,21 +3010,21 @@ LOAD linker stubs
  .debug_abbrev  0x00002680      0x1d0 .pio\build\lpc1768\src\pid_controller.o
  .debug_abbrev  0x00002850      0x252 .pio\build\lpc1768\src\protocol_frame.o
  .debug_abbrev  0x00002aa2      0x728 .pio\build\lpc1768\src\protocol_lpc.o
- .debug_abbrev  0x000031ca      0x568 .pio\build\lpc1768\src\service_hmi.o
- .debug_abbrev  0x00003732      0x61e .pio\build\lpc1768\src\swd_diag.o
- .debug_abbrev  0x00003d50      0x100 .pio\build\lpc1768\src\system_LPC17xx.o
- .debug_abbrev  0x00003e50      0x32d .pio\build\lpc1768\src\uart_debug.o
- .debug_abbrev  0x0000417d       0x28 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_addsubsf3.o)
- .debug_abbrev  0x000041a5       0x28 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_muldivsf3.o)
- .debug_abbrev  0x000041cd       0x28 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_cmpsf2.o)
- .debug_abbrev  0x000041f5       0x28 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_unordsf2.o)
- .debug_abbrev  0x0000421d       0x28 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_fixsfsi.o)
- .debug_abbrev  0x00004245       0x28 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_fixunssfsi.o)
- .debug_abbrev  0x0000426d       0x14 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_aeabi_uldivmod.o)
- .debug_abbrev  0x00004281      0x16a c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_udivmoddi4.o)
- .debug_abbrev  0x000043eb       0x26 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_dvmd_tls.o)
+ .debug_abbrev  0x000031ca      0x551 .pio\build\lpc1768\src\service_hmi.o
+ .debug_abbrev  0x0000371b      0x61e .pio\build\lpc1768\src\swd_diag.o
+ .debug_abbrev  0x00003d39      0x100 .pio\build\lpc1768\src\system_LPC17xx.o
+ .debug_abbrev  0x00003e39      0x32d .pio\build\lpc1768\src\uart_debug.o
+ .debug_abbrev  0x00004166       0x28 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_addsubsf3.o)
+ .debug_abbrev  0x0000418e       0x28 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_muldivsf3.o)
+ .debug_abbrev  0x000041b6       0x28 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_cmpsf2.o)
+ .debug_abbrev  0x000041de       0x28 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_unordsf2.o)
+ .debug_abbrev  0x00004206       0x28 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_fixsfsi.o)
+ .debug_abbrev  0x0000422e       0x28 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_fixunssfsi.o)
+ .debug_abbrev  0x00004256       0x14 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_aeabi_uldivmod.o)
+ .debug_abbrev  0x0000426a      0x16a c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_udivmoddi4.o)
+ .debug_abbrev  0x000043d4       0x26 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_dvmd_tls.o)
 
-.debug_loc      0x00000000    0x1336a
+.debug_loc      0x00000000    0x13f78
  .debug_loc     0x00000000      0xc04 .pio\build\lpc1768\src\ds18b20.o
  .debug_loc     0x00000c04     0x2396 .pio\build\lpc1768\src\eeprom_24c256.o
  .debug_loc     0x00002f9a      0x1e0 .pio\build\lpc1768\src\heater.o
@@ -3018,10 +3038,10 @@ LOAD linker stubs
  .debug_loc     0x0000a0f5      0x4be .pio\build\lpc1768\src\pid_controller.o
  .debug_loc     0x0000a5b3      0x2c9 .pio\build\lpc1768\src\protocol_frame.o
  .debug_loc     0x0000a87c     0x244f .pio\build\lpc1768\src\protocol_lpc.o
- .debug_loc     0x0000cccb     0x3f9f .pio\build\lpc1768\src\service_hmi.o
- .debug_loc     0x00010c6a     0x23b4 .pio\build\lpc1768\src\swd_diag.o
- .debug_loc     0x0001301e       0x58 .pio\build\lpc1768\src\system_LPC17xx.o
- .debug_loc     0x00013076      0x2f4 .pio\build\lpc1768\src\uart_debug.o
+ .debug_loc     0x0000cccb     0x4bad .pio\build\lpc1768\src\service_hmi.o
+ .debug_loc     0x00011878     0x23b4 .pio\build\lpc1768\src\swd_diag.o
+ .debug_loc     0x00013c2c       0x58 .pio\build\lpc1768\src\system_LPC17xx.o
+ .debug_loc     0x00013c84      0x2f4 .pio\build\lpc1768\src\uart_debug.o
 
 .debug_aranges  0x00000000      0x960
  .debug_aranges
@@ -3077,7 +3097,7 @@ LOAD linker stubs
  .debug_aranges
                 0x00000940       0x20 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_dvmd_tls.o)
 
-.debug_ranges   0x00000000     0x3680
+.debug_ranges   0x00000000     0x3748
  .debug_ranges  0x00000000      0x418 .pio\build\lpc1768\src\ds18b20.o
  .debug_ranges  0x00000418      0xce0 .pio\build\lpc1768\src\eeprom_24c256.o
  .debug_ranges  0x000010f8      0x110 .pio\build\lpc1768\src\heater.o
@@ -3091,12 +3111,12 @@ LOAD linker stubs
  .debug_ranges  0x00002630       0x68 .pio\build\lpc1768\src\pid_controller.o
  .debug_ranges  0x00002698       0x98 .pio\build\lpc1768\src\protocol_frame.o
  .debug_ranges  0x00002730      0x510 .pio\build\lpc1768\src\protocol_lpc.o
- .debug_ranges  0x00002c40      0x588 .pio\build\lpc1768\src\service_hmi.o
- .debug_ranges  0x000031c8      0x3d0 .pio\build\lpc1768\src\swd_diag.o
- .debug_ranges  0x00003598       0x18 .pio\build\lpc1768\src\system_LPC17xx.o
- .debug_ranges  0x000035b0       0xd0 .pio\build\lpc1768\src\uart_debug.o
+ .debug_ranges  0x00002c40      0x650 .pio\build\lpc1768\src\service_hmi.o
+ .debug_ranges  0x00003290      0x3d0 .pio\build\lpc1768\src\swd_diag.o
+ .debug_ranges  0x00003660       0x18 .pio\build\lpc1768\src\system_LPC17xx.o
+ .debug_ranges  0x00003678       0xd0 .pio\build\lpc1768\src\uart_debug.o
 
-.debug_macro    0x00000000     0x4dbc
+.debug_macro    0x00000000     0x4dda
  .debug_macro   0x00000000       0xde .pio\build\lpc1768\src\ds18b20.o
  .debug_macro   0x000000de      0xaa8 .pio\build\lpc1768\src\ds18b20.o
  .debug_macro   0x00000b86       0x22 .pio\build\lpc1768\src\ds18b20.o
@@ -3160,17 +3180,17 @@ LOAD linker stubs
  .debug_macro   0x00003f37      0x142 .pio\build\lpc1768\src\pid_controller.o
  .debug_macro   0x00004079      0x139 .pio\build\lpc1768\src\protocol_frame.o
  .debug_macro   0x000041b2      0x21a .pio\build\lpc1768\src\protocol_lpc.o
- .debug_macro   0x000043cc      0x264 .pio\build\lpc1768\src\service_hmi.o
- .debug_macro   0x00004630      0x1e7 .pio\build\lpc1768\src\swd_diag.o
- .debug_macro   0x00004817       0x3a .pio\build\lpc1768\src\swd_diag.o
- .debug_macro   0x00004851      0x172 .pio\build\lpc1768\src\system_LPC17xx.o
- .debug_macro   0x000049c3      0x1ee .pio\build\lpc1768\src\uart_debug.o
- .debug_macro   0x00004bb1       0x16 .pio\build\lpc1768\src\uart_debug.o
- .debug_macro   0x00004bc7       0x9e .pio\build\lpc1768\src\uart_debug.o
- .debug_macro   0x00004c65      0x10b .pio\build\lpc1768\src\uart_debug.o
- .debug_macro   0x00004d70       0x4c .pio\build\lpc1768\src\uart_debug.o
+ .debug_macro   0x000043cc      0x282 .pio\build\lpc1768\src\service_hmi.o
+ .debug_macro   0x0000464e      0x1e7 .pio\build\lpc1768\src\swd_diag.o
+ .debug_macro   0x00004835       0x3a .pio\build\lpc1768\src\swd_diag.o
+ .debug_macro   0x0000486f      0x172 .pio\build\lpc1768\src\system_LPC17xx.o
+ .debug_macro   0x000049e1      0x1ee .pio\build\lpc1768\src\uart_debug.o
+ .debug_macro   0x00004bcf       0x16 .pio\build\lpc1768\src\uart_debug.o
+ .debug_macro   0x00004be5       0x9e .pio\build\lpc1768\src\uart_debug.o
+ .debug_macro   0x00004c83      0x10b .pio\build\lpc1768\src\uart_debug.o
+ .debug_macro   0x00004d8e       0x4c .pio\build\lpc1768\src\uart_debug.o
 
-.debug_line     0x00000000    0x127c0
+.debug_line     0x00000000    0x13000
  .debug_line    0x00000000      0xe49 .pio\build\lpc1768\src\ds18b20.o
  .debug_line    0x00000e49     0x262f .pio\build\lpc1768\src\eeprom_24c256.o
  .debug_line    0x00003478      0x632 .pio\build\lpc1768\src\heater.o
@@ -3184,21 +3204,21 @@ LOAD linker stubs
  .debug_line    0x0000acab      0x545 .pio\build\lpc1768\src\pid_controller.o
  .debug_line    0x0000b1f0      0x585 .pio\build\lpc1768\src\protocol_frame.o
  .debug_line    0x0000b775     0x1624 .pio\build\lpc1768\src\protocol_lpc.o
- .debug_line    0x0000cd99     0x24b5 .pio\build\lpc1768\src\service_hmi.o
- .debug_line    0x0000f24e     0x1ffb .pio\build\lpc1768\src\swd_diag.o
- .debug_line    0x00011249      0x4bb .pio\build\lpc1768\src\system_LPC17xx.o
- .debug_line    0x00011704      0x691 .pio\build\lpc1768\src\uart_debug.o
- .debug_line    0x00011d95      0x103 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_addsubsf3.o)
- .debug_line    0x00011e98      0x123 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_muldivsf3.o)
- .debug_line    0x00011fbb       0x9a c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_cmpsf2.o)
- .debug_line    0x00012055       0x57 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_unordsf2.o)
- .debug_line    0x000120ac       0x62 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_fixsfsi.o)
- .debug_line    0x0001210e       0x5e c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_fixunssfsi.o)
- .debug_line    0x0001216c       0x4e c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_aeabi_uldivmod.o)
- .debug_line    0x000121ba      0x5bc c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_udivmoddi4.o)
- .debug_line    0x00012776       0x4a c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_dvmd_tls.o)
+ .debug_line    0x0000cd99     0x2cf5 .pio\build\lpc1768\src\service_hmi.o
+ .debug_line    0x0000fa8e     0x1ffb .pio\build\lpc1768\src\swd_diag.o
+ .debug_line    0x00011a89      0x4bb .pio\build\lpc1768\src\system_LPC17xx.o
+ .debug_line    0x00011f44      0x691 .pio\build\lpc1768\src\uart_debug.o
+ .debug_line    0x000125d5      0x103 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_addsubsf3.o)
+ .debug_line    0x000126d8      0x123 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_muldivsf3.o)
+ .debug_line    0x000127fb       0x9a c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_cmpsf2.o)
+ .debug_line    0x00012895       0x57 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_unordsf2.o)
+ .debug_line    0x000128ec       0x62 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_fixsfsi.o)
+ .debug_line    0x0001294e       0x5e c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_fixunssfsi.o)
+ .debug_line    0x000129ac       0x4e c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_aeabi_uldivmod.o)
+ .debug_line    0x000129fa      0x5bc c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_udivmoddi4.o)
+ .debug_line    0x00012fb6       0x4a c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_dvmd_tls.o)
 
-.debug_str      0x00000000    0x13a16
+.debug_str      0x00000000    0x13c21
  .debug_str     0x00000000     0xb957 .pio\build\lpc1768\src\ds18b20.o
                                0xbb7a (size before relaxing)
  .debug_str     0x0000b957      0x92f .pio\build\lpc1768\src\eeprom_24c256.o
@@ -3215,41 +3235,41 @@ LOAD linker stubs
                                0xbb6f (size before relaxing)
  .debug_str     0x00011a6f      0x22e .pio\build\lpc1768\src\max31865.o
                                0xf5f1 (size before relaxing)
- .debug_str     0x00011c9d      0x2a9 .pio\build\lpc1768\src\p130_adc_ds28.o
+ .debug_str     0x00011c9d      0x2a1 .pio\build\lpc1768\src\p130_adc_ds28.o
                                0xbd5d (size before relaxing)
- .debug_str     0x00011f46      0x17c .pio\build\lpc1768\src\p25_irq.o
+ .debug_str     0x00011f3e      0x17c .pio\build\lpc1768\src\p25_irq.o
                                0xed37 (size before relaxing)
- .debug_str     0x000120c2      0x10d .pio\build\lpc1768\src\pid_controller.o
+ .debug_str     0x000120ba      0x10d .pio\build\lpc1768\src\pid_controller.o
                                0x752f (size before relaxing)
- .debug_str     0x000121cf       0xa4 .pio\build\lpc1768\src\protocol_frame.o
+ .debug_str     0x000121c7       0xa4 .pio\build\lpc1768\src\protocol_frame.o
                                0x6d11 (size before relaxing)
- .debug_str     0x00012273      0x32e .pio\build\lpc1768\src\protocol_lpc.o
+ .debug_str     0x0001226b      0x32e .pio\build\lpc1768\src\protocol_lpc.o
                               0x1017c (size before relaxing)
- .debug_str     0x000125a1      0x509 .pio\build\lpc1768\src\service_hmi.o
-                              0x103aa (size before relaxing)
- .debug_str     0x00012aaa      0x269 .pio\build\lpc1768\src\swd_diag.o
+ .debug_str     0x00012599      0x71c .pio\build\lpc1768\src\service_hmi.o
+                              0x1071c (size before relaxing)
+ .debug_str     0x00012cb5      0x269 .pio\build\lpc1768\src\swd_diag.o
                                0xf8f0 (size before relaxing)
- .debug_str     0x00012d13      0x2d8 .pio\build\lpc1768\src\system_LPC17xx.o
+ .debug_str     0x00012f1e      0x2d8 .pio\build\lpc1768\src\system_LPC17xx.o
                                0xb37d (size before relaxing)
- .debug_str     0x00012feb      0x121 .pio\build\lpc1768\src\uart_debug.o
+ .debug_str     0x000131f6      0x121 .pio\build\lpc1768\src\uart_debug.o
                                0xf0e7 (size before relaxing)
- .debug_str     0x0001310c      0x18e c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_addsubsf3.o)
+ .debug_str     0x00013317      0x18e c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_addsubsf3.o)
                                 0x1c1 (size before relaxing)
- .debug_str     0x0001329a       0x12 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_muldivsf3.o)
+ .debug_str     0x000134a5       0x12 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_muldivsf3.o)
                                 0x14d (size before relaxing)
- .debug_str     0x000132ac       0x88 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_cmpsf2.o)
+ .debug_str     0x000134b7       0x88 c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_cmpsf2.o)
                                 0x1d6 (size before relaxing)
- .debug_str     0x00013334        0xb c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_unordsf2.o)
+ .debug_str     0x0001353f        0xb c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_unordsf2.o)
                                 0x13b (size before relaxing)
- .debug_str     0x0001333f        0xa c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_fixsfsi.o)
+ .debug_str     0x0001354a        0xa c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_fixsfsi.o)
                                 0x138 (size before relaxing)
- .debug_str     0x00013349        0xd c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_fixunssfsi.o)
+ .debug_str     0x00013554        0xd c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_arm_fixunssfsi.o)
                                 0x13c (size before relaxing)
- .debug_str     0x00013356       0x6b c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_aeabi_uldivmod.o)
+ .debug_str     0x00013561       0x6b c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_aeabi_uldivmod.o)
                                 0x11c (size before relaxing)
- .debug_str     0x000133c1      0x5ca c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_udivmoddi4.o)
+ .debug_str     0x000135cc      0x5ca c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_udivmoddi4.o)
                                 0x722 (size before relaxing)
- .debug_str     0x0001398b       0x8b c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_dvmd_tls.o)
+ .debug_str     0x00013b96       0x8b c:/users/noplayer/.platformio/packages/toolchain-gccarmnoneeabi/bin/../lib/gcc/arm-none-eabi/12.3.1/thumb/v7-m/nofp\libgcc.a(_dvmd_tls.o)
                                 0x13c (size before relaxing)
 
 .debug_frame    0x00000000     0x1fc8

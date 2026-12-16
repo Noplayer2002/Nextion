@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Nextion HMI Builder for May Ra Dong v2 — 17 Pages (Radiometer Style + Service Mode + Startup)
+ * Nextion HMI Builder for May Ra Dong v2 — 18 Pages (Radiometer Style + Service Mode + Welcome & Startup Self-Test)
  * Target: NX8048P050_011 (800x480 Intelligent)
  *
  * Pages:
@@ -20,7 +20,8 @@
  *   13: svc_out   (Service Mode Tab 1: Outputs & Heater PWM W50/W60..W62)
  *   14: svc_sens  (Service Mode Tab 2: Sensors & Analog W51..W58)
  *   15: svc_bus   (Service Mode Tab 3: Bus, IRQ & UART W59..W5C/W64..W66)
- *   16: startup   (Boot POST Hardware Self-Check + Loading Bar, excl. Drain — W5E)
+ *   16: welcome   (Brand Introduction Splash -> auto-enters Startup Self-Test)
+ *   17: startup   (Boot POST Hardware Self-Check + Loading Bar, excl. Drain — W5E)
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -117,15 +118,15 @@ function applyTempColorLines(globalValName, targetText) {
   ];
 }
 
-// Header icon sprite base picture IDs (placed right after 17 screen PNGs at picId 4..20)
-const WIFI_BASE = 21; // 21..24: wifi_0..3
-const USB_BASE = 25;  // 25..28: usb_unknown, usb_0, usb_1, usb_2
-const WL_BASE = 29;   // 29: unknown; 30..33 neutral; 34..37 blue; 38..41 green; 42..45 yellow; 46..49 red
-const START_UP_PIC = 50;
-const START_DOWN_PIC = 51;
-const LED_BASE = 52;  // 52: dim, 53: green, 54: yellow, 55: red
-const CHK_BASE = 56;  // 56: wait, 57: run, 58: ok (✓), 59: err (✕), 60: warn (!)
-const PLAY_BASE = 61; // 61: ready, 62: down, 63: locked, 64: stop, 65: done
+// Header icon sprite base picture IDs (placed right after 18 screen PNGs at picId 4..21)
+const WIFI_BASE = 22; // 22..25: wifi_0..3
+const USB_BASE = 26;  // 26..29: usb_unknown, usb_0, usb_1, usb_2
+const WL_BASE = 30;   // 30: unknown; 31..34 neutral; 35..38 blue; 39..42 green; 43..46 yellow; 47..50 red
+const START_UP_PIC = 51;
+const START_DOWN_PIC = 52;
+const LED_BASE = 53;  // 53: dim, 54: green, 55: yellow, 56: red
+const CHK_BASE = 57;  // 57: wait, 58: run, 59: ok (✓), 60: err (✕), 61: warn (!)
+const PLAY_BASE = 62; // 62: ready, 63: down, 64: locked, 65: stop, 66: done
 
 const txFixed = (fc, pay) => [
   `${HT('cfgTx')}="${proto.encode(fc, pay).slice(0, -2)}"`,
@@ -1038,9 +1039,9 @@ function buildUartParserLines(pageRenderLines) {
     `if(${H('rxFc')}==91)`, `{`, `${HT('svcU1')}=tmpPay.txt`, `}else`, `{`, `${HT('svcU2')}=tmpPay.txt`, `}`,
     `}`,
     `}`,
-    // W5E (94): Startup Hardware Checklist -> step(0..8),pct(0..100),pass_mask(0..255),fail_mask(0..255)
+    // W5E (94): Startup Hardware Checklist (14 steps) -> step(0..14),pct(0..100),pass_mask(0..16383),fail_mask(0..16383)
     `if(${H('rxFc')}==94&&${H('rxIpPart')}==3)`, `{`,
-    `if(rxF0.val>=0&&rxF0.val<=8)`, `{`,
+    `if(rxF0.val>=0&&rxF0.val<=14)`, `{`,
     `${H('bootLive')}=1`,
     `${H('bootTarget')}=rxF0.val`,
     `${H('bootPass')}=rxF2.val`,
@@ -2261,68 +2262,152 @@ const svcBusComps = [
 ];
 event(svcBusComps[0], 'codesloadend', ['recmod=1', ...clockLines, ...renderSvcBusLines()]);
 
-// ==================== PAGE 16: STARTUP HARDWARE SELF-CHECK (pic = 20) ====================
-const startupMsgs = [
-  'Checking PT1000 4-CH & SPI...',
-  'Checking DS18B20 Sensor (P0.22)...',
-  'Checking Water Level Floats...',
-  'Checking Analog ADC0 (P1.30)...',
-  'Checking EEPROM 24C256 (I2C1)...',
-  'Checking Safety IRQ Guard (P2.5)...',
-  'Checking Actuators (Excl. Drain)...',
-  'Checking Comm Bus (UART1 & UART2)...'
+// ==================== PAGE 16: WELCOME BRAND SPLASH (pic = 20) ====================
+const welcomeComps = [
+  pageRoot('welcome'),
+  picture(20),
+  pressHotspot(20, 'btnNext', 636, 426, 108, 38, ['page 17']),
+  number('welTick', 0),
+  number('nTmp', 0), number('nMin', 0), number('nSec', 0),
+  number('rxF0', 0), number('rxF1', 0), number('rxF2', 0), number('rxF3', 0), number('rxF4', 0), number('rxF5', 0),
+  strVar('tmpTime', '', 32), strVar('tmpPay', '', 64), strVar('tmpCh', ' ', 4),
+  timer('tmWel', 250, [
+    `welTick.val++`,
+    `if(welTick.val>=10)`, `{`, `page 17`, `}`
+  ]),
+  timer('tmUart', 50, buildUartParserLines([]))
+];
+event(welcomeComps[0], 'codesloadend', [
+  'recmod=1',
+  'welTick.val=0'
+]);
+
+// ==================== PAGE 17: STARTUP HARDWARE SELF-CHECK (pic = 21) ====================
+const startupItems = [
+  ['PT1000 4-CH RTD & SPI',  'MAX31865 / TMUX1108', 'Checking PT1000 4-CH & SPI...'],
+  ['DS18B20 Board Temp',     '1-Wire / P0.22',      'Checking DS18B20 (P0.22)...'],
+  ['Water Level Floats',     'P2.7 / P2.8 / P2.9',  'Checking Water Level Floats...'],
+  ['Analog Input ADC0',      'AD0.4 / P1.30',       'Checking Analog ADC0 (P1.30)...'],
+  ['EEPROM 24C256',          'I2C1 / 0x50',         'Checking EEPROM 24C256...'],
+  ['Safety Guard IRQ',       'EINT3 / P2.5',        'Checking Safety IRQ (P2.5)...'],
+  ['Actuator: Cooling Fan',  'P1.29 / ADC0 delta',  'Checking Fan (ADC0 delta)...'],
+  ['Actuator: Pump 1 (20%)', 'P2.1 / ADC0 > 0.34V', 'Checking Pump 1 (20%) >0.34V...'],
+  ['Actuator: Pump 2 (40%)', 'P2.2 / ADC0 > 0.34V', 'Checking Pump 2 (40%) >0.34V...'],
+  ['Actuator: Pump 3 (60%)', 'P2.3 / ADC0 > 0.34V', 'Checking Pump 3 (60%) >0.34V...'],
+  ['Actuator: Pump 4 (80%)', 'P2.4 / ADC0 > 0.34V', 'Checking Pump 4 (80%) >0.34V...'],
+  ['Actuator: Pump 5 (100%)','P2.6 / ADC0 > 0.34V', 'Checking Pump 5 (100%) >0.34V...'],
+  ['Actuator: Heater',       'P2.0 / Soft Check',   'Checking Heater (soft check)...'],
+  ['Comm Bus (HMI & ESP32)', 'UART1 & UART2',       'Checking Comm Bus (UART1/2)...']
 ];
 
 function renderStartupLines() {
   const lines = [
-    `nTmp.val=bootStep.val*125`,
-    `bootPctV.val=nTmp.val/10`,
-    `if(bootPctV.val>100)`, `{`, `bootPctV.val=100`, `}`,
+    `nTmp.val=bootStep.val*100`,
+    `bootPctV.val=nTmp.val/14`,
+    `if(bootStep.val>=14)`, `{`, `bootPctV.val=100`, `}`,
     `cov bootPctV.val,tmpTime.txt,0`,
     `bootPct.txt=tmpTime.txt`,
     `bootPct.txt+="%"`,
-    `bootMsg.txt="Hardware check complete"`,
-    `if(bootStep.val>=8&&${H('bootLive')}==1)`, `{`,
-    `if(${H('bootFail')}==0)`, `{`, `bootMsg.txt="All 8 hardware checks PASSED"`, `}else`, `{`, `bootMsg.txt="Check complete (fault detected)"`, `}`,
+    `if(userScroll.val==0)`, `{`,
+    `scrollTop.val=0`,
+    `if(bootStep.val>5)`, `{`, `scrollTop.val=bootStep.val-5`, `}`,
+    `if(scrollTop.val>7)`, `{`, `scrollTop.val=7`, `}`,
     `}`,
-    `if(bootStep.val>=8&&${H('bootLive')}==0)`, `{`,
+    // Vertical scrollbar track + thumb (well 729,123,22,200; thumb h=100)
+    `fill 729,123,22,200,${COL_WELL_OFF}`,
+    `nTmp.val=scrollTop.val*100`,
+    `nTmp.val=nTmp.val/7`,
+    `nTmp.val+=123`,
+    `fill 729,nTmp.val,22,100,${COL_SUB}`,
+    // Scroll range indicator ("Items A-B / 14")
+    `nMin.val=scrollTop.val+1`,
+    `nSec.val=scrollTop.val+7`,
+    `scrollInfo.txt="Items "`,
+    `cov nMin.val,tmpTime.txt,0`, `scrollInfo.txt+=tmpTime.txt`,
+    `scrollInfo.txt+="-"`,
+    `cov nSec.val,tmpTime.txt,0`, `scrollInfo.txt+=tmpTime.txt`,
+    `scrollInfo.txt+=" / 14"`,
+    // Active / completion status line
+    `bootMsg.txt="Hardware check complete"`,
+    `if(bootStep.val>=14&&${H('bootLive')}==1)`, `{`,
+    `if(${H('bootFail')}==0)`, `{`, `bootMsg.txt="All 14 hardware checks PASSED"`, `}else`, `{`,
+    `bootMsg.txt="Hardware fault detected (check list)"`,
+    `nTmp.val=${H('bootFail')}/128`,
+    `nTmp.val=nTmp.val%32`,
+    `if(nTmp.val>0)`, `{`,
+    `bootMsg.txt="Pump FAULT:"`,
+    `nMin.val=nTmp.val%2`, `if(nMin.val==1)`, `{`, `bootMsg.txt+=" P1"`, `}`,
+    `nMin.val=nTmp.val/2`, `nMin.val=nMin.val%2`, `if(nMin.val==1)`, `{`, `bootMsg.txt+=" P2"`, `}`,
+    `nMin.val=nTmp.val/4`, `nMin.val=nMin.val%2`, `if(nMin.val==1)`, `{`, `bootMsg.txt+=" P3"`, `}`,
+    `nMin.val=nTmp.val/8`, `nMin.val=nMin.val%2`, `if(nMin.val==1)`, `{`, `bootMsg.txt+=" P4"`, `}`,
+    `nMin.val=nTmp.val/16`, `nMin.val=nMin.val%2`, `if(nMin.val==1)`, `{`, `bootMsg.txt+=" P5"`, `}`,
+    `}`,
+    `}`,
+    `}`,
+    `if(bootStep.val>=14&&${H('bootLive')}==0)`, `{`,
     `bootMsg.txt="Standalone boot ready (no MCU)"`,
     `}`
   ];
-  startupMsgs.forEach((msg, idx) => {
+  startupItems.forEach(([, , msg], idx) => {
     lines.push(`if(bootStep.val==${idx})`, `{`, `bootMsg.txt="${msg}"`, `}`);
   });
 
-  // Loading progress bar inside track well (x: 37, y: 438, w: 604, h: 12)
+  // Loading progress bar inside track well (x: 49, y: 438, w: 576, h: 12)
   lines.push(
-    `fill 37,438,604,12,${COL_WELL_OFF}`,
-    `nTmp.val=bootPctV.val*604`,
+    `fill 49,438,576,12,${COL_WELL_OFF}`,
+    `nTmp.val=bootPctV.val*576`,
     `nTmp.val=nTmp.val/100`,
-    `if(nTmp.val>604)`, `{`, `nTmp.val=604`, `}`,
+    `if(nTmp.val>576)`, `{`, `nTmp.val=576`, `}`,
     `if(nTmp.val>0)`, `{`,
-    `if(bootStep.val<8)`, `{`, `fill 37,438,nTmp.val,12,${COL_BLUE}`, `}`,
-    `if(bootStep.val>=8&&${H('bootFail')}==0)`, `{`, `fill 37,438,nTmp.val,12,${COL_GREEN}`, `}`,
-    `if(bootStep.val>=8&&${H('bootFail')}>0)`, `{`, `fill 37,438,nTmp.val,12,${COL_YELLOW}`, `}`,
+    `if(bootStep.val<14)`, `{`, `fill 49,438,nTmp.val,12,${COL_BLUE}`, `}`,
+    `if(bootStep.val>=14&&${H('bootFail')}==0)`, `{`, `fill 49,438,nTmp.val,12,${COL_GREEN}`, `}`,
+    `if(bootStep.val>=14&&${H('bootFail')}>0)`, `{`, `fill 49,438,nTmp.val,12,${COL_YELLOW}`, `}`,
     `}`
   );
 
-  // Compact top-to-bottom 8 checkmark icon sprites (18x18, excluding Drain)
-  for (let idx = 0; idx < 8; idx++) {
-    const bit = 1 << idx;
+  // PC-installer 7-slot scrollable viewport rendering items scrollTop..(scrollTop+6)
+  for (let slot = 0; slot < 7; slot++) {
+    lines.push(`nItem.val=scrollTop.val+${slot}`, `nBit.val=1`);
+    startupItems.forEach(([title, spec], idx) => {
+      lines.push(
+        `if(nItem.val==${idx})`, `{`,
+        `rowT${slot}.txt="${title}"`,
+        `rowS${slot}.txt="${spec}"`,
+        `nBit.val=${1 << idx}`,
+        `}`
+      );
+    });
     lines.push(
-      `if(bootStep.val>${idx})`, `{`,
+      `rowS${slot}.pco=${COL_SUB}`,
+      `if(bootStep.val>nItem.val)`, `{`,
       `if(${H('bootLive')}==1)`, `{`,
-      `nMin.val=${H('bootPass')}/${bit}`, `nMin.val=nMin.val%2`,
-      `nSec.val=${H('bootFail')}/${bit}`, `nSec.val=nSec.val%2`,
-      `chkI${idx}.pic=${CHK_BASE + 4}`,
-      `if(nMin.val==1)`, `{`, `chkI${idx}.pic=${CHK_BASE + 2}`, `}`,
-      `if(nSec.val==1)`, `{`, `chkI${idx}.pic=${CHK_BASE + 3}`, `}`,
+      `nMin.val=${H('bootPass')}/nBit.val`, `nMin.val=nMin.val%2`,
+      `nSec.val=${H('bootFail')}/nBit.val`, `nSec.val=nSec.val%2`,
+      `chkI${slot}.pic=${CHK_BASE + 4}`,
+      `if(nMin.val==1)`, `{`,
+      `chkI${slot}.pic=${CHK_BASE + 2}`,
+      `rowS${slot}.pco=${COL_GREEN}`,
+      `if(nItem.val>=7&&nItem.val<=11)`, `{`,
+      `nTmp.val=nItem.val-6`,
+      `nTmp.val=nTmp.val*20`,
+      `rowS${slot}.txt="PASS ("`,
+      `cov nTmp.val,tmpTime.txt,0`,
+      `rowS${slot}.txt+=tmpTime.txt`,
+      `rowS${slot}.txt+="%)"`,
+      `}`,
+      `}`,
+      `if(nSec.val==1)`, `{`,
+      `chkI${slot}.pic=${CHK_BASE + 3}`,
+      `rowS${slot}.pco=${COL_RED}`,
+      `if(nItem.val>=7&&nItem.val<=11)`, `{`, `rowS${slot}.txt="FAULT (<=0.34V)"`, `}`,
+      `}`,
       `}else`, `{`,
-      `chkI${idx}.pic=${CHK_BASE + 4}`,
+      `chkI${slot}.pic=${CHK_BASE + 2}`,
+      `rowS${slot}.pco=${COL_GREEN}`,
       `}`,
       `}`,
-      `if(bootStep.val==${idx})`, `{`, `chkI${idx}.pic=${CHK_BASE + 1}`, `}`,
-      `if(bootStep.val<${idx})`, `{`, `chkI${idx}.pic=${CHK_BASE}`, `}`
+      `if(bootStep.val==nItem.val)`, `{`, `chkI${slot}.pic=${CHK_BASE + 1}`, `rowS${slot}.pco=${COL_BLUE}`, `}`,
+      `if(bootStep.val<nItem.val)`, `{`, `chkI${slot}.pic=${CHK_BASE}`, `}`
     );
   }
   return lines;
@@ -2330,47 +2415,75 @@ function renderStartupLines() {
 
 const startupComps = [
   pageRoot('startup'),
-  picture(20),
-  ...Array.from({ length: 8 }, (_, i) => {
-    const iy = 97 + i * 32;
-    return apply(picture(CHK_BASE), {
-      objname: `chkI${i}`, x: 520, y: iy, w: 18, h: 18, endx: 537, endy: iy + 17, vscope: 0
-    });
+  picture(21),
+  ...Array.from({ length: 7 }, (_, slot) => {
+    const ry = 97 + slot * 36;
+    return [
+      apply(picture(CHK_BASE), {
+        objname: `chkI${slot}`, x: 56, y: ry + 9, w: 18, h: 18, endx: 73, endy: ry + 26, vscope: 0
+      }),
+      apply(text(`rowT${slot}`, 84, ry + 6, 340, 24, '', 21, FONT_18), {
+        xcen: 0, pco: COL_DARK, txt_maxl: 32, vscope: 0
+      }),
+      apply(text(`rowS${slot}`, 430, ry + 6, 280, 24, '', 21, FONT_18), {
+        xcen: 2, pco: COL_SUB, txt_maxl: 28, vscope: 0
+      })
+    ];
+  }).flat(),
+  apply(text('scrollInfo', 540, 363, 210, 22, 'Items 1-7 / 14', 21, FONT_18), {
+    xcen: 2, pco: COL_SUB, txt_maxl: 20, vscope: 0
   }),
-  apply(text('bootMsg', 34, 409, 520, 20, 'Initializing hardware self-check...', 20, FONT_18), {
+  pressHotspot(21, 'btnUp', 726, 92, 28, 26, [
+    'userScroll.val=1',
+    'if(scrollTop.val>0)', '{', 'scrollTop.val--', '}',
+    ...renderStartupLines()
+  ]),
+  pressHotspot(21, 'btnDn', 726, 328, 28, 26, [
+    'userScroll.val=1',
+    'if(scrollTop.val<7)', '{', 'scrollTop.val++', '}',
+    ...renderStartupLines()
+  ]),
+  apply(text('bootMsg', 46, 408, 500, 22, 'Initializing hardware self-check...', 21, FONT_18), {
     xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0
   }),
-  apply(text('bootPct', 560, 409, 82, 20, '0%', 20, FONT_18), {
+  apply(text('bootPct', 552, 408, 78, 22, '0%', 21, FONT_18), {
     xcen: 2, pco: COL_BLUE, txt_maxl: 8, vscope: 0
   }),
-  pressHotspot(20, 'btnSkip', 668, 406, 110, 56, ['page 0']),
+  pressHotspot(21, 'btnSkip', 656, 404, 112, 58, ['page 0']),
   number('bootStep', 0), number('bootTick', 0), number('bootPctV', 0), number('bootDone', 0),
+  number('scrollTop', 0), number('userScroll', 0), number('nItem', 0), number('nBit', 1),
   number('nTmp', 0), number('nMin', 0), number('nSec', 0),
   number('rxF0', 0), number('rxF1', 0), number('rxF2', 0), number('rxF3', 0), number('rxF4', 0), number('rxF5', 0),
   strVar('tmpTime', '', 32), strVar('tmpPay', '', 64), strVar('tmpCh', ' ', 4),
-  timer('tmBoot', 250, [
+  timer('tmBoot', 200, [
     `bootTick.val++`,
     `if(${H('bootLive')}==1)`, `{`,
     `if(bootStep.val<${H('bootTarget')})`, `{`, `bootStep.val++`, `}`,
-    `if(bootStep.val>=8&&bootDone.val==0)`, `{`, `bootDone.val=1`, `bootTick.val=0`,
+    `if(bootStep.val>=14&&bootDone.val==0)`, `{`, `bootDone.val=1`, `bootTick.val=0`,
     `if(${H('bootFail')}>0)`, `{`, AUDIO_ALARM, `}else`, `{`, AUDIO_READY, `}`, `}`,
-    `if(bootDone.val==1&&bootTick.val>=6)`, `{`, `page 0`, `}`,
+    `if(bootDone.val==1&&userScroll.val==0)`, `{`,
+    `if(${H('bootFail')}==0&&bootTick.val>=6)`, `{`, `page 0`, `}`,
+    `if(${H('bootFail')}>0&&bootTick.val>=16)`, `{`, `page 0`, `}`,
+    `}`,
     `}else`, `{`,
-    `if(bootTick.val>=4&&bootStep.val<8)`, `{`, `bootStep.val++`, `}`,
-    `if(bootStep.val>=8&&bootDone.val==0)`, `{`, `bootDone.val=1`, `bootTick.val=0`, AUDIO_READY, `}`,
-    `if(bootDone.val==1&&bootTick.val>=6)`, `{`, `page 0`, `}`,
+    `if(bootTick.val>=2&&bootStep.val<14)`, `{`, `bootStep.val++`, `}`,
+    `if(bootStep.val>=14&&bootDone.val==0)`, `{`, `bootDone.val=1`, `bootTick.val=0`, AUDIO_READY, `}`,
+    `if(bootDone.val==1&&userScroll.val==0)`, `{`,
+    `if(bootTick.val>=6)`, `{`, `page 0`, `}`,
+    `}`,
     `}`,
     ...renderStartupLines()
   ]),
-  timer('tmUart', 50, buildUartParserLines(renderStartupLines()))
+  timer('tmUart', 50, buildUartParserLines([]))
 ];
 event(startupComps[0], 'codesloadend', [
   'recmod=1',
   'bootStep.val=0', 'bootTick.val=0', 'bootPctV.val=0', 'bootDone.val=0',
+  'scrollTop.val=0', 'userScroll.val=0',
   ...renderStartupLines()
 ]);
 
-// ==================== SERIALIZE & SEAL (17 PAGES + 40 ICON SPRITES) ====================
+// ==================== SERIALIZE & SEAL (18 PAGES + 40 ICON SPRITES) ====================
 const pageDefs = [
   ['home', homeComps],
   ['menu', menuComps],
@@ -2388,6 +2501,7 @@ const pageDefs = [
   ['svc_out', svcOutComps],
   ['svc_sens', svcSensComps],
   ['svc_bus', svcBusComps],
+  ['welcome', welcomeComps],
   ['startup', startupComps]
 ];
 
@@ -2467,7 +2581,7 @@ crc.sealManifest(main);
 
 // NEVER write rtc0..rtc6 inside Program.s
 const program = Buffer.from(
-  `// May Ra Dong v2 - 17 Pages (Radiometer Style + Service Mode + Startup)\r\nint sys0=0,sys1=0,sys2=0\r\nbaud=115200\r\ndim=100\r\nvolume=${DEFAULT_VOLUME}\r\nrecmod=1\r\npage 16\r\n`,
+  `// May Ra Dong v2 - 18 Pages (Radiometer Style + Service Mode + Welcome & Startup)\r\nint sys0=0,sys1=0,sys2=0\r\nbaud=115200\r\ndim=100\r\nvolume=${DEFAULT_VOLUME}\r\nrecmod=1\r\npage 16\r\n`,
   'ascii'
 );
 

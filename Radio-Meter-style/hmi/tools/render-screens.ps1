@@ -1474,10 +1474,13 @@ function Render-CheckSprites {
     }
 }
 
-function Render-Startup([bool]$withSampleText, [string]$outFile) {
-    $bmp, $g = New-BaseCanvas
+function Draw-SplashChrome($g, [string]$titleLeft, [string]$titleRight) {
+    $wsBrush = [Drawing.Drawing2D.LinearGradientBrush]::new(
+        [Drawing.PointF]::new(0, 40), [Drawing.PointF]::new(0, 480),
+        [Drawing.ColorTranslator]::FromHtml('#EFF5FC'), [Drawing.ColorTranslator]::FromHtml('#DCE7F4')
+    )
+    $g.FillRectangle($wsBrush, 0, 40, 800, 440); $wsBrush.Dispose()
 
-    # Top Radiometer Chrome Header (y: 0..40)
     $hdrBrush = [Drawing.Drawing2D.LinearGradientBrush]::new(
         [Drawing.PointF]::new(0, 0), [Drawing.PointF]::new(0, 40),
         [Drawing.ColorTranslator]::FromHtml('#1D4274'), [Drawing.ColorTranslator]::FromHtml('#10284B')
@@ -1491,127 +1494,195 @@ function Render-Startup([bool]$withSampleText, [string]$outFile) {
     $bW    = [Drawing.SolidBrush]::new([Drawing.Color]::White)
     $bIce  = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#B7D2F0'))
     $sfR   = [Drawing.StringFormat]::new(); $sfR.Alignment = [Drawing.StringAlignment]::Far; $sfR.LineAlignment = [Drawing.StringAlignment]::Center
-    $sfC   = [Drawing.StringFormat]::new(); $sfC.Alignment = [Drawing.StringAlignment]::Center; $sfC.LineAlignment = [Drawing.StringAlignment]::Center
-    $g.DrawString('SYSTEM STARTUP', $fHdrL, $bW, 22, 10)
-    $g.DrawString('HARDWARE POST · EXCL. DRAIN', $fHdrR, $bIce, [Drawing.RectangleF]::new(520, 0, 258, 40), $sfR)
-    $fHdrL.Dispose(); $fHdrR.Dispose(); $bW.Dispose(); $bIce.Dispose()
+    $g.DrawString($titleLeft, $fHdrL, $bW, 22, 10)
+    $g.DrawString($titleRight, $fHdrR, $bIce, [Drawing.RectangleF]::new(460, 0, 318, 40), $sfR)
+    $fHdrL.Dispose(); $fHdrR.Dispose(); $bW.Dispose(); $bIce.Dispose(); $sfR.Dispose()
+}
 
-    # Left Prominent Radiometer Glass Emblem Panel (x: 22, y: 52, w: 468, h: 342)
-    $shPath = New-RoundedRect 23 54 468 342 10
-    $shB = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(40, 16, 36, 66))
+function Render-Welcome([bool]$withSampleText, [string]$outFile) {
+    $bmp, $g = New-BaseCanvas
+    Draw-SplashChrome $g '+D MEDICAL' 'SYSTEM INITIALIZING'
+
+    # Centered Radiometer Frosted-Glass Brand Hero Card (x: 56, y: 58, w: 688, h: 356)
+    $shPath = New-RoundedRect 58 61 688 356 14
+    $shB = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(42, 16, 36, 66))
     $g.FillPath($shB, $shPath); $shB.Dispose(); $shPath.Dispose()
 
-    $heroPath = New-RoundedRect 22 52 468 342 10
+    $heroPath = New-RoundedRect 56 58 688 356 14
     $heroBrush = [Drawing.Drawing2D.LinearGradientBrush]::new(
-        [Drawing.PointF]::new(22, 52), [Drawing.PointF]::new(22, 394),
-        [Drawing.ColorTranslator]::FromHtml('#F6FAFF'), [Drawing.ColorTranslator]::FromHtml('#D8E5F4')
+        [Drawing.PointF]::new(56, 58), [Drawing.PointF]::new(56, 414),
+        [Drawing.ColorTranslator]::FromHtml('#F7FAFE'), [Drawing.ColorTranslator]::FromHtml('#DCE8F6')
     )
     $g.FillPath($heroBrush, $heroPath); $heroBrush.Dispose()
 
-    # Subtle Radiometer clinical glass sheen across upper third
     $clipSave = $g.Save()
     $g.SetClip($heroPath)
     $sheenBrush = [Drawing.Drawing2D.LinearGradientBrush]::new(
-        [Drawing.PointF]::new(22, 52), [Drawing.PointF]::new(22, 195),
-        [Drawing.Color]::FromArgb(125, 255, 255, 255), [Drawing.Color]::FromArgb(0, 255, 255, 255)
+        [Drawing.PointF]::new(56, 58), [Drawing.PointF]::new(56, 210),
+        [Drawing.Color]::FromArgb(135, 255, 255, 255), [Drawing.Color]::FromArgb(0, 255, 255, 255)
     )
-    $g.FillEllipse($sheenBrush, -40, 20, 590, 175); $sheenBrush.Dispose()
+    $g.FillEllipse($sheenBrush, -40, 12, 880, 195); $sheenBrush.Dispose()
     $g.Restore($clipSave)
 
-    $heroInP = [Drawing.Pen]::new([Drawing.Color]::FromArgb(200, 255, 255, 255), 1.4)
-    $heroInPath = New-RoundedRect 23.5 53.5 465 339 9
+    $heroInP = [Drawing.Pen]::new([Drawing.Color]::FromArgb(205, 255, 255, 255), 1.5)
+    $heroInPath = New-RoundedRect 57.5 59.5 685 353 13
     $g.DrawPath($heroInP, $heroInPath); $heroInP.Dispose(); $heroInPath.Dispose()
-
-    $heroP = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#48658C'), 1.6)
+    $heroP = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#48658C'), 1.8)
     $g.DrawPath($heroP, $heroPath); $heroP.Dispose(); $heroPath.Dispose()
 
-    # Transparent Radiometer-styled +D MEDICAL emblem
     $logoPath = Join-Path $assetsDir 'brand_logo.png'
     if (Test-Path $logoPath) {
         $logoImg = [Drawing.Image]::FromFile($logoPath)
         $g.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-        $g.DrawImage($logoImg, 146, 68, 220, 220)
+        $g.DrawImage($logoImg, 290, 74, 220, 220)
         $logoImg.Dispose()
     }
 
-    # Etched metallic divider
-    $divDark = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#B7CBE0'), 1.2)
-    $divHi   = [Drawing.Pen]::new([Drawing.Color]::FromArgb(200, 255, 255, 255), 1.2)
-    $g.DrawLine($divDark, 68, 304, 444, 304)
-    $g.DrawLine($divHi,   68, 305.5, 444, 305.5)
+    $divDark = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#B7CBE0'), 1.3)
+    $divHi   = [Drawing.Pen]::new([Drawing.Color]::FromArgb(210, 255, 255, 255), 1.3)
+    $g.DrawLine($divDark, 140, 306, 660, 306)
+    $g.DrawLine($divHi,   140, 307.5, 660, 307.5)
     $divDark.Dispose(); $divHi.Dispose()
 
-    $fBrand = [Drawing.Font]::new('Segoe UI', 18, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-    $fSub   = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $sfC = [Drawing.StringFormat]::new(); $sfC.Alignment = [Drawing.StringAlignment]::Center; $sfC.LineAlignment = [Drawing.StringAlignment]::Center
+    $fBrand = [Drawing.Font]::new('Segoe UI', 24, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $fSub   = [Drawing.Font]::new('Segoe UI', 13, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $fMeta  = [Drawing.Font]::new('Segoe UI', 11, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
     $bNavy  = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#102B52'))
     $bMuted = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#47648A'))
-    $g.DrawString('PLASMA THAWING BATH', $fBrand, $bNavy, [Drawing.RectangleF]::new(34, 316, 444, 26), $sfC)
-    $g.DrawString('Model v2 · LPC1768 Clinical Controller', $fSub, $bMuted, [Drawing.RectangleF]::new(34, 344, 444, 20), $sfC)
-    $fBrand.Dispose(); $fSub.Dispose()
+    $bSoft  = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#5D799E'))
 
-    # Right Ultra-Compact Checklist Card (x: 504, y: 52, w: 274, h: 342; uniform #EBF2FA fill)
-    $chkPath = New-RoundedRect 504 52 274 342 10
+    $dot = [char]0x00B7
+    $g.DrawString('PLASMA THAWING BATH', $fBrand, $bNavy, [Drawing.RectangleF]::new(80, 318, 640, 32), $sfC)
+    $g.DrawString("Model v2 $dot LPC1768 Clinical Controller $dot Dual Zone Bath", $fSub, $bMuted, [Drawing.RectangleF]::new(80, 353, 640, 22), $sfC)
+    $g.DrawString("Firmware v3.1 $dot 37.0 C Precision Thermal Control", $fMeta, $bSoft, [Drawing.RectangleF]::new(80, 378, 640, 20), $sfC)
+
+    $fBrand.Dispose(); $fSub.Dispose(); $fMeta.Dispose(); $bNavy.Dispose(); $bMuted.Dispose(); $bSoft.Dispose(); $sfC.Dispose()
+
+    $fSubCap = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $bCap    = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#47648A'))
+    $g.DrawString('Starting hardware diagnostics...', $fSubCap, $bCap, 60, 438)
+    $fSubCap.Dispose(); $bCap.Dispose()
+    Draw-MedButton $g 636 426 108 38 'Skip >' 'center' $true
+
+    Save-Canvas $bmp $outFile
+    $g.Dispose(); $bmp.Dispose()
+}
+
+function Render-Startup([bool]$withSampleText, [string]$outFile) {
+    $bmp, $g = New-BaseCanvas
+    $dot = [char]0x00B7
+    Draw-SplashChrome $g 'HARDWARE SELF-TEST' "POST DIAGNOSTICS $dot EXCL. DRAIN"
+
+    $sfC = [Drawing.StringFormat]::new(); $sfC.Alignment = [Drawing.StringAlignment]::Center; $sfC.LineAlignment = [Drawing.StringAlignment]::Center
+    $sfR = [Drawing.StringFormat]::new(); $sfR.Alignment = [Drawing.StringAlignment]::Far; $sfR.LineAlignment = [Drawing.StringAlignment]::Center
+    $sfL = [Drawing.StringFormat]::new(); $sfL.Alignment = [Drawing.StringAlignment]::Near; $sfL.LineAlignment = [Drawing.StringAlignment]::Center
+
+    # Main PC-Installer Checklist Card (x: 32, y: 52, w: 736, h: 340)
+    $chkPath = New-RoundedRect 32 52 736 340 10
     $chkB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#EBF2FA'))
     $chkP = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#48658C'), 1.6)
     $g.FillPath($chkB, $chkPath); $g.DrawPath($chkP, $chkPath)
     $chkB.Dispose(); $chkP.Dispose(); $chkPath.Dispose()
 
-    $fK = [Drawing.Font]::new('Segoe UI', 11, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-    $fTiny = [Drawing.Font]::new('Segoe UI', 10, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-    $bK = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#1C5B8C'))
-    $g.DrawString('SELF-CHECK', $fK, $bK, 518, 63)
-    $g.DrawString('NO DRAIN', $fTiny, $bMuted, [Drawing.RectangleF]::new(664, 61, 100, 18), $sfR)
+    $fK    = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $fTiny = [Drawing.Font]::new('Segoe UI', 10.5, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $bK     = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#1C5B8C'))
+    $bMuted = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#47648A'))
+    $bNavy  = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#102B52'))
+
+    $g.DrawString('SYSTEM CHECKLIST (14 CHECKS)', $fK, $bK, 48, 62)
+    $g.DrawString("FAN > PUMP (5x20%) > HEATER $dot NO DRAIN", $fTiny, $bMuted, [Drawing.RectangleF]::new(400, 60, 352, 20), $sfR)
     $fK.Dispose(); $bK.Dispose()
 
-    $sepP = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#C5D5E8'), 1.2)
-    $g.DrawLine($sepP, 516, 84, 766, 84)
+    $sepP = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#C5D5E8'), 1.3)
+    $g.DrawLine($sepP, 46, 86, 754, 86)
 
-    $fLbl = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-    $bDark = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0F2440'))
+    # Scrollable Viewport Box (x: 46, y: 92, w: 672, h: 262) holding 7 visible slots
+    $vpPath = New-RoundedRect 46 92 672 262 6
+    $vpB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#EBF2FA'))
+    $vpP = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#8AA3C1'), 1.2)
+    $g.FillPath($vpB, $vpPath); $g.DrawPath($vpP, $vpPath)
+    $vpB.Dispose(); $vpP.Dispose(); $vpPath.Dispose()
+
     $rowSep = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#D7E3F1'), 1)
-
-    $rows = @(
-        @{ t='PT1000 4-CH & SPI';    s='chk_ok.png'  },
-        @{ t='DS18B20 (P0.22)';      s='chk_ok.png'  },
-        @{ t='Water Level Floats';   s='chk_ok.png'  },
-        @{ t='Analog ADC0 (P1.30)';  s='chk_ok.png'  },
-        @{ t='EEPROM 24C256';        s='chk_ok.png'  },
-        @{ t='Safety IRQ (P2.5)';    s='chk_ok.png'  },
-        @{ t='Actuators (No Drain)'; s='chk_ok.png'  },
-        @{ t='UART1 & UART2 Bus';    s='chk_run.png' }
-    )
-
-    for ($i = 0; $i -lt 8; $i++) {
-        $ry = 94 + $i * 32
-        if ($i -gt 0) { $g.DrawLine($rowSep, 518, $ry - 4, 764, $ry - 4) }
-        $g.DrawString($rows[$i].t, $fLbl, $bDark, 546, $ry + 4)
-        if ($withSampleText) {
-            $icImg = [Drawing.Image]::FromFile((Join-Path $assetsDir ('icons\' + $rows[$i].s)))
-            $g.DrawImage($icImg, 520, $ry + 3, 18, 18)
-            $icImg.Dispose()
-        }
+    for ($s = 1; $s -lt 7; $s++) {
+        $divY = 97 + $s * 36 - 1
+        $g.DrawLine($rowSep, 54, $divY, 710, $divY)
     }
 
-    $g.DrawLine($sepP, 516, 354, 766, 354)
-    $g.DrawString('8 Hardware Checks · Top to Bottom', $fTiny, $bMuted, [Drawing.RectangleF]::new(514, 360, 254, 22), $sfC)
-    $sepP.Dispose(); $rowSep.Dispose(); $fTiny.Dispose()
+    # Vertical Scrollbar (x: 726, y: 92, w: 28, h: 262): Up btn (26px) + Track (206px) + Down btn (26px)
+    $sbTrackPath = New-RoundedRect 726 120 28 206 4
+    $sbTrackB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#D2DFEE'))
+    $sbTrackP = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#6D89AC'), 1.2)
+    $g.FillPath($sbTrackB, $sbTrackPath); $g.DrawPath($sbTrackP, $sbTrackPath)
+    $sbTrackB.Dispose(); $sbTrackP.Dispose(); $sbTrackPath.Dispose()
 
-    # Bottom Loading Bar Card (x: 22, y: 404, w: 634, h: 60)
-    Draw-Card $g 22 404 634 60 ''
-    Draw-Well $g 34 435 610 18 '#C8D6E8' '#48648B' 4
+    foreach ($btnY in @(92, 328)) {
+        $sbBtn = New-RoundedRect 726 $btnY 28 26 4
+        $sbGrad = [Drawing.Drawing2D.LinearGradientBrush]::new(
+            [Drawing.PointF]::new(726, $btnY), [Drawing.PointF]::new(726, $btnY + 26),
+            [Drawing.ColorTranslator]::FromHtml('#F4F8FD'), [Drawing.ColorTranslator]::FromHtml('#C2D3E7')
+        )
+        $sbP = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#48658C'), 1.3)
+        $g.FillPath($sbGrad, $sbBtn); $g.DrawPath($sbP, $sbBtn)
+        $sbGrad.Dispose(); $sbP.Dispose(); $sbBtn.Dispose()
+    }
+    $g.FillPolygon($bNavy, @([Drawing.PointF]::new(740, 100), [Drawing.PointF]::new(733, 109), [Drawing.PointF]::new(747, 109)))
+    $g.FillPolygon($bNavy, @([Drawing.PointF]::new(733, 337), [Drawing.PointF]::new(747, 337), [Drawing.PointF]::new(740, 346)))
+
+    $fLbl  = [Drawing.Font]::new('Segoe UI', 13, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $fSpec = [Drawing.Font]::new('Consolas', 12, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $bDark = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0F2440'))
+    $bPass = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#198754'))
+    $bFail = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#C92A2A'))
+    $bBlue = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0B5ED7'))
+
+    if ($withSampleText) {
+        # Scrollbar thumb in lower position matching scrolled viewport (Items 8-14 / 14)
+        $thB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#2F496C'))
+        $g.FillRectangle($thB, 729, 223, 22, 100); $thB.Dispose()
+
+        $sampleRows = @(
+            @{ t='Actuator: Pump 1 (20%)';  spec='PASS (20%)';     s='chk_ok.png';  b=$bPass },
+            @{ t='Actuator: Pump 2 (40%)';  spec='PASS (40%)';     s='chk_ok.png';  b=$bPass },
+            @{ t='Actuator: Pump 3 (60%)';  spec='FAULT (<=0.34V)'; s='chk_err.png'; b=$bFail },
+            @{ t='Actuator: Pump 4 (80%)';  spec='PASS (80%)';     s='chk_ok.png';  b=$bPass },
+            @{ t='Actuator: Pump 5 (100%)'; spec='PASS (100%)';    s='chk_ok.png';  b=$bPass },
+            @{ t='Actuator: Heater';        spec='AUTO-PASS';      s='chk_ok.png';  b=$bPass },
+            @{ t='Comm Bus (HMI & ESP32)';  spec='UART1 & UART2';  s='chk_run.png'; b=$bBlue }
+        )
+        for ($s = 0; $s -lt 7; $s++) {
+            $ry = 97 + $s * 36
+            $icImg = [Drawing.Image]::FromFile((Join-Path $assetsDir ('icons\' + $sampleRows[$s].s)))
+            $g.DrawImage($icImg, 56, $ry + 9, 18, 18)
+            $icImg.Dispose()
+            $g.DrawString($sampleRows[$s].t, $fLbl, $bDark, [Drawing.RectangleF]::new(84, $ry + 6, 340, 24), $sfL)
+            $g.DrawString($sampleRows[$s].spec, $fSpec, $sampleRows[$s].b, [Drawing.RectangleF]::new(430, $ry + 6, 280, 24), $sfR)
+        }
+        $g.DrawString('Items 8-14 / 14', $fTiny, $bMuted, [Drawing.RectangleF]::new(540, 363, 210, 22), $sfR)
+    }
+
+    $g.DrawString("Installer view $dot Auto-scrolls during POST", $fTiny, $bMuted, 48, 366)
+    $sepP.Dispose(); $rowSep.Dispose(); $fTiny.Dispose(); $fSpec.Dispose()
+    $bPass.Dispose(); $bFail.Dispose(); $bBlue.Dispose()
+
+    # Bottom Loading Bar Card (x: 32, y: 402, w: 610, h: 62)
+    Draw-Card $g 32 402 610 62 ''
+    Draw-Well $g 46 435 582 18 '#C8D6E8' '#48648B' 4
     if ($withSampleText) {
         $fM = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-        $g.DrawString('Checking UART1 & UART2 Bus...', $fM, $bDark, 36, 411)
-        $g.DrawString('88%', $fM, $bNavy, [Drawing.RectangleF]::new(560, 408, 82, 22), $sfR)
+        $g.DrawString('Checking Comm Bus (UART1/2)...', $fM, $bDark, 46, 409)
+        $g.DrawString('93%', $fM, $bNavy, [Drawing.RectangleF]::new(552, 408, 78, 22), $sfR)
         $fM.Dispose()
         $barB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0B5ED7'))
-        $g.FillRectangle($barB, 37, 438, 532, 12); $barB.Dispose()
+        $g.FillRectangle($barB, 49, 438, 536, 12); $barB.Dispose()
     }
 
-    # Bottom-right Enter > button (x: 668, y: 406, w: 110, h: 56)
-    Draw-MedButton $g 668 406 110 56 'Enter >' 'center' $true
+    # Bottom-right Enter > button (x: 656, y: 404, w: 112, h: 58)
+    Draw-MedButton $g 656 404 112 58 'Enter >' 'center' $true
 
-    $fLbl.Dispose(); $bDark.Dispose(); $bNavy.Dispose(); $bMuted.Dispose(); $sfC.Dispose(); $sfR.Dispose()
+    $fLbl.Dispose(); $bDark.Dispose(); $bNavy.Dispose(); $bMuted.Dispose(); $sfC.Dispose(); $sfR.Dispose(); $sfL.Dispose()
     Save-Canvas $bmp $outFile
     $g.Dispose(); $bmp.Dispose()
 }
@@ -1749,5 +1820,6 @@ Render-History $false 'history.png';   Render-History $true 'history-preview.png
 Render-SvcOut $false 'svc_out.png';    Render-SvcOut $true 'svc_out-preview.png'
 Render-SvcSens $false 'svc_sens.png';  Render-SvcSens $true 'svc_sens-preview.png'
 Render-SvcBus $false 'svc_bus.png';    Render-SvcBus $true 'svc_bus-preview.png'
+Render-Welcome $false 'welcome.png';   Render-Welcome $true 'welcome-preview.png'
 Render-Startup $false 'startup.png';   Render-Startup $true 'startup-preview.png'
-Write-Output 'Rendered 17 production PNGs + 17 previews + 40 sprites.'
+Write-Output 'Rendered 18 production PNGs + 18 previews + 40 sprites.'

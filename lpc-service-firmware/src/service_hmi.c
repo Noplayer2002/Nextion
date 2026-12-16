@@ -14,7 +14,13 @@
 #include <stdio.h>
 #include <string.h>
 
-#define SERVICE_TX_INTERVAL_MS 50U
+#define SERVICE_TX_INTERVAL_MS  50U
+
+#define POST_TOTAL_STEPS        14U
+#define POST_FAN_ADC_DELTA_RAW  12U
+#define POST_FAN_ADC_DELTA_MV   10U
+#define POST_FAN_ADC_SPREAD_RAW 16U
+#define POST_PUMP_ADC_THRESH_MV 340U
 
 /* Flat volatile telemetry globals for SWD Live Watch (Embedded Live Studio v2.0.0).
  * Naming follows SymbolResolver.InferType(): names with "temp"/"volt" auto-decode as float. */
@@ -43,16 +49,24 @@ __attribute__((used)) volatile uint32_t g_fsm_state        = (uint32_t)STATE_INI
 __attribute__((used)) volatile float    g_pid_up_float     = 0.0f;
 __attribute__((used)) volatile uint32_t g_ssr_tick         = 0U;
 __attribute__((used)) volatile uint32_t g_error_code       = 0U;
+__attribute__((used)) volatile uint32_t g_post_fan_base_mv  = 0U;
+__attribute__((used)) volatile uint32_t g_post_fan_delta_mv = 0U;
+__attribute__((used)) volatile uint32_t g_post_pump_mv[5]   = {0U, 0U, 0U, 0U, 0U};
+__attribute__((used)) volatile uint32_t g_post_pass_mask    = 0U;
+__attribute__((used)) volatile uint32_t g_post_fail_mask    = 0U;
 
 static PID_Controller_t s_warm_pid;
 static SSR_PwmGen_t     s_warm_pwm;
-static bool             s_heater_manual_override = false;
-static bool             s_boot_post_actuators_ok = true;
-static uint32_t         s_pid_last_ms            = 0U;
-static uint32_t         s_pwm_last_ms            = 0U;
-static uint32_t         s_ready_since_ms         = 0U;
-static bool             s_ready_timing           = false;
-static uint8_t          s_pid_duty_pct           = 0U;
+static bool             s_heater_manual_override   = false;
+static bool             s_boot_post_fan_ok         = false;
+static uint8_t          s_boot_post_pump_pass_mask = 0U;
+static uint8_t          s_boot_post_pump_fail_mask = 0U;
+static bool             s_boot_post_heater_ok      = false;
+static uint32_t         s_pid_last_ms              = 0U;
+static uint32_t         s_pwm_last_ms              = 0U;
+static uint32_t         s_ready_since_ms           = 0U;
+static bool             s_ready_timing             = false;
+static uint8_t          s_pid_duty_pct             = 0U;
 
 static uint8_t  s_heater_mode = 0U; /* 0=OFF, 1=Direct PWM, 2=Dual-Stage Window */
 static uint8_t  s_heater_duty = 0U;
@@ -64,8 +78,8 @@ static uint32_t s_last_log_ms = 0U;
 static bool     s_eep_tested  = false;
 static bool     s_w5d_ack_pending = false;
 static uint32_t s_w5d_last_cmd_ms = 0U;
-static uint8_t  s_boot_pass_mask  = 0U;
-static uint8_t  s_boot_fail_mask  = 0U;
+static uint16_t s_boot_pass_mask  = 0U;
+static uint16_t s_boot_fail_mask  = 0U;
 
 static bool parse_u32_fixed(const char *p, uint8_t n, uint32_t *out) {
     if (!p || !out || n == 0U) return false;
@@ -450,41 +464,54 @@ static void publish_uart2(void) {
     send_u1_str(0x5CU, b2);
 }
 
-static void publish_boot_status(uint8_t step, uint8_t pass_mask, uint8_t fail_mask) {
-    uint8_t pct = (step >= 8U) ? 100U : (uint8_t)((step * 125U) / 10U);
-    char out[24];
+static void post_delay_ms(uint32_t ms) {
+    uint32_t start = ms_ticks;
+    while ((uint32_t)(ms_ticks - start) < ms) {
+        __NOP();
+    }
+}
+
+static void publish_boot_status(uint8_t step, uint16_t pass_mask, uint16_t fail_mask) {
+    uint8_t pct = (step >= POST_TOTAL_STEPS) ? 100U : (uint8_t)((step * 100U) / POST_TOTAL_STEPS);
+    char out[28];
     snprintf(out, sizeof(out), "%u,%u,%u,%u",
              (unsigned int)step, (unsigned int)pct,
              (unsigned int)pass_mask, (unsigned int)fail_mask);
     send_u1_str(0x5EU, out);
 }
 
-static void compute_boot_masks(uint8_t *pass_out, uint8_t *fail_out) {
-    uint8_t p = 0U, f = 0U;
+static void compute_boot_masks(uint16_t *pass_out, uint16_t *fail_out) {
+    uint16_t p = 0U, f = 0U;
     /* 0: PT1000 & SPI */
-    if (g_swd_diag.max31865.spi_ok != 0U && g_swd_diag.max31865.ch[0].valid != 0U) p |= (1U << 0);
-    else f |= (1U << 0);
+    if (g_swd_diag.max31865.spi_ok != 0U && g_swd_diag.max31865.ch[0].valid != 0U) p |= (uint16_t)(1U << 0);
+    else f |= (uint16_t)(1U << 0);
     /* 1: DS18B20 P0.22 */
-    if (g_swd_diag.ds18b20.scratchpad_ok != 0U) p |= (1U << 1);
-    else f |= (1U << 1);
+    if (g_swd_diag.ds18b20.scratchpad_ok != 0U) p |= (uint16_t)(1U << 1);
+    else f |= (uint16_t)(1U << 1);
     /* 2: Water Level Floats (passive switches) */
-    if (g_swd_diag.active_mask & SWD_DIAG_MASK_IO) p |= (1U << 2);
-    else f |= (1U << 2);
+    if (g_swd_diag.active_mask & SWD_DIAG_MASK_IO) p |= (uint16_t)(1U << 2);
+    else f |= (uint16_t)(1U << 2);
     /* 3: P1.30 ADC0 */
-    if (g_swd_diag.p130.adc_valid != 0U) p |= (1U << 3);
-    else f |= (1U << 3);
+    if (g_swd_diag.p130.adc_valid != 0U) p |= (uint16_t)(1U << 3);
+    else f |= (uint16_t)(1U << 3);
     /* 4: EEPROM 24C256 */
-    if (g_swd_diag.eeprom.detected != 0U) p |= (1U << 4);
-    else f |= (1U << 4);
+    if (g_swd_diag.eeprom.detected != 0U) p |= (uint16_t)(1U << 4);
+    else f |= (uint16_t)(1U << 4);
     /* 5: P2.5 Safety IRQ Guard */
-    if (g_swd_diag.p25.armed != 0U && g_swd_diag.p25.fault_latched == 0U) p |= (1U << 5);
-    else f |= (1U << 5);
-    /* 6: Actuators (Boot POST snapshot excl. Drain, preserved across WARMING) */
-    if (s_boot_post_actuators_ok) p |= (1U << 6);
-    else f |= (1U << 6);
-    /* 7: Comm Bus UART1 & UART2 */
-    if (g_swd_diag.uart.uart1.init_ok != 0U && g_swd_diag.uart.uart2.init_ok != 0U) p |= (1U << 7);
-    else f |= (1U << 7);
+    if (g_swd_diag.p25.armed != 0U && g_swd_diag.p25.fault_latched == 0U) p |= (uint16_t)(1U << 5);
+    else f |= (uint16_t)(1U << 5);
+    /* 6: Cooling Fan POST snapshot */
+    if (s_boot_post_fan_ok) p |= (uint16_t)(1U << 6);
+    else f |= (uint16_t)(1U << 6);
+    /* 7..11: Pumps 1..5 POST snapshot */
+    p |= (uint16_t)(((uint16_t)s_boot_post_pump_pass_mask & 0x1FU) << 7);
+    f |= (uint16_t)(((uint16_t)s_boot_post_pump_fail_mask & 0x1FU) << 7);
+    /* 12: Heater Soft Check snapshot */
+    if (s_boot_post_heater_ok) p |= (uint16_t)(1U << 12);
+    else f |= (uint16_t)(1U << 12);
+    /* 13: Comm Bus UART1 & UART2 */
+    if (g_swd_diag.uart.uart1.init_ok != 0U && g_swd_diag.uart.uart2.init_ok != 0U) p |= (uint16_t)(1U << 13);
+    else f |= (uint16_t)(1U << 13);
     if (pass_out) *pass_out = p;
     if (fail_out) *fail_out = f;
 }
@@ -760,72 +787,173 @@ void Service_Init(void) {
     /* Wire Service callback after HWTest_InitAllPeripherals so we own UART1 RX */
     Protocol_SetRxCallback(Service_OnUartRx);
 
-    /* Step-by-step top-to-bottom hardware POST checklist (excluding Drain Valve) */
-    uint8_t bpass = 0U, bfail = 0U;
+    /* Step-by-step top-to-bottom 14-item hardware POST checklist (Fan > Pumps 1..5 > Heater, excl. Drain) */
+    uint16_t bpass = 0U, bfail = 0U;
     publish_boot_status(0U, 0U, 0U);
 
-    /* 01: PT1000 4-CH & SPI */
+    /* 01 (bit 0): PT1000 4-CH & SPI */
     SWD_Diag_RefreshMax31865All(MAX31865_DRDY_TIMEOUT_MS, g_hw_test_cfg.pt_offset_ohm);
-    if (g_swd_diag.max31865.spi_ok != 0U && g_swd_diag.max31865.ch[0].valid != 0U) bpass |= (1U << 0);
-    else bfail |= (1U << 0);
+    if (g_swd_diag.max31865.spi_ok != 0U && g_swd_diag.max31865.ch[0].valid != 0U) bpass |= (uint16_t)(1U << 0);
+    else bfail |= (uint16_t)(1U << 0);
     publish_spi();
     publish_pt_ch(0U);
     publish_boot_status(1U, bpass, bfail);
 
-    /* 02: DS18B20 Board Sensor (P0.22) */
+    /* 02 (bit 1): DS18B20 Board Sensor (P0.22) */
     SWD_Diag_RefreshDs18b20(true);
-    if (g_swd_diag.ds18b20.scratchpad_ok != 0U) bpass |= (1U << 1);
-    else bfail |= (1U << 1);
+    if (g_swd_diag.ds18b20.scratchpad_ok != 0U) bpass |= (uint16_t)(1U << 1);
+    else bfail |= (uint16_t)(1U << 1);
     publish_ds18();
     publish_boot_status(2U, bpass, bfail);
 
-    /* 03: Water Level Floats (P2.7-P2.9) */
+    /* 03 (bit 2): Water Level Floats (P2.7-P2.9) */
     SWD_Diag_RefreshIo();
-    bpass |= (1U << 2);
+    bpass |= (uint16_t)(1U << 2);
     publish_water_floats();
     publish_boot_status(3U, bpass, bfail);
 
-    /* 04: Analog Input ADC0 (P1.30) */
+    /* 04 (bit 3): Analog Input ADC0 (P1.30) */
     SWD_Diag_RefreshP130(P130_MODE_ADC, false);
-    if (g_swd_diag.p130.adc_valid != 0U) bpass |= (1U << 3);
-    else bfail |= (1U << 3);
+    if (g_swd_diag.p130.adc_valid != 0U) bpass |= (uint16_t)(1U << 3);
+    else bfail |= (uint16_t)(1U << 3);
     publish_p130();
     publish_boot_status(4U, bpass, bfail);
 
-    /* 05: EEPROM 24C256 (I2C1, non-destructive passive probe) */
+    /* 05 (bit 4): EEPROM 24C256 (I2C1, non-destructive passive probe) */
     SWD_Diag_RefreshEeprom(false);
-    if (g_swd_diag.eeprom.detected != 0U) bpass |= (1U << 4);
-    else bfail |= (1U << 4);
+    if (g_swd_diag.eeprom.detected != 0U) bpass |= (uint16_t)(1U << 4);
+    else bfail |= (uint16_t)(1U << 4);
     publish_eeprom();
     publish_boot_status(5U, bpass, bfail);
 
-    /* 06: Safety IRQ Guard (P2.5 EINT3) */
+    /* 06 (bit 5): Safety IRQ Guard (P2.5 EINT3) */
     SWD_Diag_RefreshP25();
-    if (g_swd_diag.p25.armed != 0U && g_swd_diag.p25.fault_latched == 0U) bpass |= (1U << 5);
-    else bfail |= (1U << 5);
+    if (g_swd_diag.p25.armed != 0U && g_swd_diag.p25.fault_latched == 0U) bpass |= (uint16_t)(1U << 5);
+    else bfail |= (uint16_t)(1U << 5);
     publish_p25();
     publish_boot_status(6U, bpass, bfail);
 
-    /* 07: Actuators Safe OFF (Pumps, Fan, Heater, LEDs — excl. Drain) */
+    /* 07 (bit 6): Cooling Fan (P1.29) — PASS if ADC0 (P1.30) fluctuates when Fan turns ON */
+    LPC_GPIO1->FIOCLR = (1U << FAN_PIN);
+    LPC_GPIO2->FIOCLR = PUMP_PINS_MASK;
+    Heater_Stop();
+    post_delay_ms(50U);
+
+    uint16_t base_raw = 0U, base_min = 0U, base_max = 0U;
+    uint32_t base_mv  = 0U;
+    bool base_ok = P130_Adc_ReadAvg(16U, &base_raw, &base_min, &base_max, &base_mv, NULL);
+    uint16_t base_spread = (base_max >= base_min) ? (uint16_t)(base_max - base_min) : 0U;
+
+    LPC_GPIO1->FIOSET = (1U << FAN_PIN);
     SWD_Diag_RefreshIo();
-    s_boot_post_actuators_ok = (g_swd_diag.io.pumps_mask == 0U && g_swd_diag.io.fan_on == 0U &&
-                                g_swd_diag.io.heater_duty == 0U && g_swd_diag.io.led_run_on == 0U &&
-                                g_swd_diag.io.led_fault_on == 0U);
-    if (s_boot_post_actuators_ok) bpass |= (1U << 6);
-    else bfail |= (1U << 6);
-    publish_w50_state();
+
+    uint16_t overall_min = 4095U, overall_max = 0U;
+    uint32_t max_delta_raw = 0U, max_delta_mv = 0U;
+    uint8_t  fan_samples = 0U;
+    for (uint8_t w = 0U; w < 5U; w++) {
+        post_delay_ms(50U);
+        uint16_t r_avg = 0U, r_min = 0U, r_max = 0U;
+        uint32_t r_mv  = 0U;
+        if (P130_Adc_ReadAvg(16U, &r_avg, &r_min, &r_max, &r_mv, NULL)) {
+            fan_samples++;
+            if (r_min < overall_min) overall_min = r_min;
+            if (r_max > overall_max) overall_max = r_max;
+            uint32_t d_raw = (r_avg >= base_raw) ? (uint32_t)(r_avg - base_raw) : (uint32_t)(base_raw - r_avg);
+            uint32_t d_mv  = (r_mv >= base_mv) ? (r_mv - base_mv) : (base_mv - r_mv);
+            if (d_raw > max_delta_raw) max_delta_raw = d_raw;
+            if (d_mv  > max_delta_mv)  max_delta_mv  = d_mv;
+        }
+    }
+
+    LPC_GPIO1->FIOCLR = (1U << FAN_PIN);
+    SWD_Diag_RefreshIo();
+    post_delay_ms(60U);
+
+    uint16_t on_spread = (overall_max >= overall_min) ? (uint16_t)(overall_max - overall_min) : 0U;
+    bool fan_fluct = base_ok && (fan_samples > 0U) &&
+                     (max_delta_mv >= POST_FAN_ADC_DELTA_MV ||
+                      max_delta_raw >= POST_FAN_ADC_DELTA_RAW ||
+                      on_spread >= (uint16_t)(base_spread + POST_FAN_ADC_SPREAD_RAW));
+    s_boot_post_fan_ok  = fan_fluct;
+    g_post_fan_base_mv  = base_mv;
+    g_post_fan_delta_mv = max_delta_mv;
+    if (fan_fluct) bpass |= (uint16_t)(1U << 6);
+    else bfail |= (uint16_t)(1U << 6);
+    UART3_Printf("[BOOT] Fan POST: base=%lumV d_mv=%lu d_raw=%lu spread=%u->%u -> %s\n",
+                 (unsigned long)base_mv, (unsigned long)max_delta_mv, (unsigned long)max_delta_raw,
+                 (unsigned int)base_spread, (unsigned int)on_spread, fan_fluct ? "PASS" : "FAIL");
     publish_boot_status(7U, bpass, bfail);
 
-    /* 08: Comm Bus UART1 & UART2 */
+    /* 08..12 (bits 7..11): Pumps 1..5 sequentially (20% each) — PASS if ADC0 > 0.34V (340mV) */
+    s_boot_post_pump_pass_mask = 0U;
+    s_boot_post_pump_fail_mask = 0U;
+    for (uint8_t idx = 0U; idx < 5U; idx++) {
+        LPC_GPIO2->FIOCLR = PUMP_PINS_MASK;
+        LPC_GPIO2->FIOSET = (1U << g_hw_pump_pins[idx]);
+        SWD_Diag_RefreshIo();
+
+        post_delay_ms(80U);
+        uint32_t mv_sum = 0U;
+        uint8_t  good_samples = 0U;
+        for (uint8_t k = 0U; k < 3U; k++) {
+            uint16_t r_avg = 0U, r_min = 0U, r_max = 0U;
+            uint32_t r_mv  = 0U;
+            if (P130_Adc_ReadAvg(16U, &r_avg, &r_min, &r_max, &r_mv, NULL)) {
+                mv_sum += r_mv;
+                good_samples++;
+            }
+            if (k < 2U) post_delay_ms(40U);
+        }
+
+        LPC_GPIO2->FIOCLR = (1U << g_hw_pump_pins[idx]);
+        SWD_Diag_RefreshIo();
+        post_delay_ms(60U);
+
+        uint32_t avg_mv = (good_samples > 0U) ? (mv_sum / good_samples) : 0U;
+        g_post_pump_mv[idx] = avg_mv;
+        bool pump_ok = (good_samples > 0U && avg_mv > POST_PUMP_ADC_THRESH_MV);
+        if (pump_ok) {
+            bpass |= (uint16_t)(1U << (7U + idx));
+            s_boot_post_pump_pass_mask |= (uint8_t)(1U << idx);
+        } else {
+            bfail |= (uint16_t)(1U << (7U + idx));
+            s_boot_post_pump_fail_mask |= (uint8_t)(1U << idx);
+        }
+        UART3_Printf("[BOOT] Pump %u (%u%%): ADC0=%lumV (>340mV) -> %s\n",
+                     (unsigned int)(idx + 1U), (unsigned int)((idx + 1U) * 20U),
+                     (unsigned long)avg_mv, pump_ok ? "PASS" : "FAULT");
+        publish_boot_status((uint8_t)(8U + idx), bpass, bfail);
+    }
+
+    /* 13 (bit 12): Heater Soft Check (auto-pass if PWM peripheral/pin/safety checks pass) */
+    Heater_Stop();
+    SWD_Diag_RefreshIo();
+    bool pwm_ready = ((LPC_SC->PCONP & (1U << 6)) != 0U) && (g_swd_diag.io.pwm_mr0 > 0U);
+    bool safe_off  = (Heater_GetDuty() == 0U) && (g_swd_diag.io.pwm_mr1 == 0U) &&
+                     ((LPC_GPIO2->FIOPIN & (1U << HEATER_PWM_PIN)) == 0U);
+    bool safety_ok = (g_swd_diag.p25.fault_latched == 0U) &&
+                     (g_swd_diag.max31865.ch[0].valid == 0U || g_swd_diag.max31865.ch[0].temp_c < g_machine.t_max);
+    s_boot_post_heater_ok = (pwm_ready && safe_off && safety_ok);
+    if (s_boot_post_heater_ok) bpass |= (uint16_t)(1U << 12);
+    else bfail |= (uint16_t)(1U << 12);
+    UART3_Printf("[BOOT] Heater soft check: pwm=%u safeOff=%u safety=%u -> %s\n",
+                 pwm_ready ? 1U : 0U, safe_off ? 1U : 0U, safety_ok ? 1U : 0U,
+                 s_boot_post_heater_ok ? "AUTO-PASS" : "FAIL");
+    publish_w50_state();
+    publish_boot_status(13U, bpass, bfail);
+
+    /* 14 (bit 13): Comm Bus UART1 & UART2 */
     SWD_Diag_RefreshUart();
-    if (g_swd_diag.uart.uart1.init_ok != 0U && g_swd_diag.uart.uart2.init_ok != 0U) bpass |= (1U << 7);
-    else bfail |= (1U << 7);
+    if (g_swd_diag.uart.uart1.init_ok != 0U && g_swd_diag.uart.uart2.init_ok != 0U) bpass |= (uint16_t)(1U << 13);
+    else bfail |= (uint16_t)(1U << 13);
     s_boot_pass_mask = bpass;
     s_boot_fail_mask = bfail;
+    g_post_pass_mask = (uint32_t)bpass;
+    g_post_fail_mask = (uint32_t)bfail;
     publish_uart1();
-    publish_boot_status(8U, bpass, bfail);
-    UART3_Printf("[BOOT] POST complete (excl. Drain): pass=0x%02X fail=0x%02X\n",
-                 (unsigned int)bpass, (unsigned int)bfail);
+    publish_boot_status(POST_TOTAL_STEPS, bpass, bfail);
+    UART3_Printf("[BOOT] POST complete (excl. Drain): pass=0x%04X fail=0x%04X pumpFail=0x%02X\n",
+                 (unsigned int)bpass, (unsigned int)bfail, (unsigned int)s_boot_post_pump_fail_mask);
 
     sync_machine_from_diag();
 
@@ -968,7 +1096,9 @@ void Service_Process(uint32_t now_ms) {
         }
         case 23:
             compute_boot_masks(&s_boot_pass_mask, &s_boot_fail_mask);
-            publish_boot_status(8U, s_boot_pass_mask, s_boot_fail_mask);
+            g_post_pass_mask = (uint32_t)s_boot_pass_mask;
+            g_post_fail_mask = (uint32_t)s_boot_fail_mask;
+            publish_boot_status(POST_TOTAL_STEPS, s_boot_pass_mask, s_boot_fail_mask);
             break;
         case 24:
             sent = HMI_BridgeEmitNextCached();

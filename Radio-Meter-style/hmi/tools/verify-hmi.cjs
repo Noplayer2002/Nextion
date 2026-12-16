@@ -10,14 +10,14 @@ const { readHmi } = require(path.join(toolsRef, 'read-hmi.cjs'));
 const proto = require(path.join(toolsRef, 'protocol.js'));
 const { createMachine, register } = require(path.join(toolsRef, 'nextion-script-vm.cjs'));
 
-const WIFI_BASE = 21;
-const USB_BASE = 25;
-const WL_BASE = 29;
-const START_UP_PIC = 50;
-const START_DOWN_PIC = 51;
-const LED_BASE = 52;
-const CHK_BASE = 56;
-const PLAY_BASE = 61;
+const WIFI_BASE = 22;
+const USB_BASE = 26;
+const WL_BASE = 30;
+const START_UP_PIC = 51;
+const START_DOWN_PIC = 52;
+const LED_BASE = 53;
+const CHK_BASE = 57;
+const PLAY_BASE = 62;
 
 const defaultPrimary = path.join(v2Root, 'hmi/build/may_ra_dong_v2.HMI');
 const defaultFallback = path.join(v2Root, 'hmi/build/may_ra_dong_v2_updated.HMI');
@@ -32,10 +32,10 @@ const crcRes = crc.validate(raw);
 assert.equal(crcRes.valid, true, 'HMI CRC validation failed: ' + JSON.stringify(crcRes));
 
 const hmi = readHmi(hmiPath);
-assert.equal(hmi.pages.length, 17, 'Expected 17 pages');
+assert.equal(hmi.pages.length, 18, 'Expected 18 pages');
 assert.deepEqual(
   hmi.pages.map(p => p.name),
-  ['home', 'menu', 'network', 'datetime', 'cal_oper', 'cal_sens', 'cal_pid', 'cal_edit', 'rtc_time', 'rtc_date', 'rtc_key', 'info', 'history', 'svc_out', 'svc_sens', 'svc_bus', 'startup']
+  ['home', 'menu', 'network', 'datetime', 'cal_oper', 'cal_sens', 'cal_pid', 'cal_edit', 'rtc_time', 'rtc_date', 'rtc_key', 'info', 'history', 'svc_out', 'svc_sens', 'svc_bus', 'welcome', 'startup']
 );
 for (let pg = 0; pg <= 6; pg++) {
   assert.equal(
@@ -570,35 +570,74 @@ clickHotspot(15, 'uPing');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x66, '1'));
 
 // Robustness checks: codesloadend recmod=1, garbage + bad-LRC + split-frame recovery, CSV edge cases, W33 mask
-for (const pgIdx of [0, 13, 14, 15, 16]) {
+for (const pgIdx of [0, 13, 14, 15, 16, 17]) {
   vm.context.recmod = 0;
   bindPage(pgIdx);
   assert.equal(vm.context.recmod, 1, `codesloadend on page ${pgIdx} must set recmod=1`);
 }
 
-// Page 16: Startup Hardware Self-Check (W5E compact checkmark sprites + loading bar + auto-enter Home)
-assert.ok(/\bpage\s+16\b/.test(programTxt), 'Program.s must boot into startup page 16');
+// Page 16: Welcome Splash (W5E pre-buffer + auto-advance to startup page 17 + manual Skip)
+assert.ok(/\bpage\s+16\b/.test(programTxt), 'Program.s must boot into welcome page 16');
 bindPage(16);
-assert.equal(vm.context.bootPct.txt, '0%');
-assert.equal(vm.context.chkI0.pic, CHK_BASE + 1, 'Row 0 must start in CHECK sprite');
-assert.equal(vm.context.chkI7.pic, CHK_BASE, 'Row 7 must start in WAIT sprite');
-// Feed W5E with step=8, pct=100, pass=0xDF (bit5=0), fail=0x20 (P2.5 IRQ fault)
-vm.push(proto.encode(0x5E, '8,100,223,32'));
+vm.push(proto.encode(0x5E, '14,100,14079,2304'));
 runTimer(16, 'tmUart');
-assert.equal(vm.home.bootLive.val, 1, 'W5E must mark bootLive=1');
-assert.equal(vm.home.bootTarget.val, 8, 'W5E must set bootTarget=8');
-for (let step = 0; step < 8; step++) runTimer(16, 'tmBoot');
-assert.equal(vm.context.bootPct.txt, '100%', 'Startup progress must reach 100% after 8 steps');
-assert.equal(vm.context.chkI0.pic, CHK_BASE + 2, 'Row 0 (PT1000 & SPI) must show green checkmark sprite');
-assert.equal(vm.context.chkI5.pic, CHK_BASE + 3, 'Row 5 (P2.5 IRQ bit5) must show red cross sprite');
-assert.equal(vm.context.chkI6.pic, CHK_BASE + 2, 'Row 6 (Actuators excl. Drain) must show green checkmark sprite');
-assert.equal(vm.context.chkI7.pic, CHK_BASE + 2, 'Row 7 (UART1 & UART2) must show green checkmark sprite');
-// 6 ticks hold at 100% -> auto-enter page 0 (Home)
-for (let t = 0; t < 6; t++) runTimer(16, 'tmBoot');
-assert.equal(vm.context.page, 0, 'Startup must auto-enter Home (page 0) after completion');
-// Manual btnSkip must immediately jump to Home
+assert.equal(vm.home.bootLive.val, 1, 'Welcome W5E must mark bootLive=1');
+assert.equal(vm.home.bootTarget.val, 14, 'Welcome W5E must set bootTarget=14');
+assert.equal(vm.home.bootPass.val, 14079, 'Welcome W5E must store 14-bit pass mask');
+assert.equal(vm.home.bootFail.val, 2304, 'Welcome W5E must store Pump 2+5 fail mask');
+for (let t = 0; t < 10; t++) runTimer(16, 'tmWel');
+assert.equal(vm.context.page, 17, 'Welcome splash must advance to startup page 17 after 2.5s');
 bindPage(16);
-clickHotspot(16, 'btnSkip');
+clickHotspot(16, 'btnNext');
+assert.equal(vm.context.page, 17, 'btnNext on welcome must jump to startup page 17');
+
+// Page 17: Startup Hardware Self-Check (PC-installer 7-row scrollable viewport + 14 checks)
+bindPage(17);
+assert.equal(vm.context.bootPct.txt, '0%');
+assert.equal(vm.context.scrollTop.val, 0, 'Startup must initialize scrollTop=0');
+assert.equal(vm.context.rowT0.txt, 'PT1000 4-CH RTD & SPI');
+assert.equal(vm.context.scrollInfo.txt, 'Items 1-7 / 14');
+assert.equal(vm.context.chkI0.pic, CHK_BASE + 1, 'Slot 0 must start in CHECK sprite');
+assert.equal(vm.context.chkI6.pic, CHK_BASE, 'Slot 6 must start in WAIT sprite');
+for (let step = 0; step < 14; step++) runTimer(17, 'tmBoot');
+assert.equal(vm.context.bootPct.txt, '100%', 'Startup progress must reach 100% after 14 steps');
+assert.equal(vm.context.scrollTop.val, 7, 'Viewport must auto-scroll down to items 7..13 (8-14)');
+assert.equal(vm.context.scrollInfo.txt, 'Items 8-14 / 14');
+assert.equal(vm.context.rowT0.txt, 'Actuator: Pump 1 (20%)');
+assert.equal(vm.context.chkI0.pic, CHK_BASE + 2, 'Pump 1 must show green checkmark');
+assert.equal(vm.context.rowS0.txt, 'PASS (20%)');
+assert.equal(vm.context.chkI1.pic, CHK_BASE + 3, 'Pump 2 (bit 8) must show red cross');
+assert.equal(vm.context.rowS1.txt, 'FAULT (<=0.34V)');
+assert.equal(vm.context.chkI4.pic, CHK_BASE + 3, 'Pump 5 (bit 11) must show red cross');
+assert.equal(vm.context.rowS4.txt, 'FAULT (<=0.34V)');
+assert.equal(vm.context.chkI5.pic, CHK_BASE + 2, 'Heater soft check must auto-pass');
+assert.equal(vm.context.chkI6.pic, CHK_BASE + 2, 'Comm Bus (UART1/2) must pass');
+assert.equal(vm.context.bootMsg.txt, 'Pump FAULT: P2 P5', 'Failed pumps must be reported explicitly');
+
+// Manual PC-installer scrollbar Up/Down must pause auto-exit and shift viewport
+clickHotspot(17, 'btnUp');
+assert.equal(vm.context.userScroll.val, 1);
+assert.equal(vm.context.scrollTop.val, 6);
+assert.equal(vm.context.rowT0.txt, 'Actuator: Cooling Fan');
+assert.equal(vm.context.scrollInfo.txt, 'Items 7-13 / 14');
+for (let t = 0; t < 20; t++) runTimer(17, 'tmBoot');
+assert.equal(vm.context.page, 17, 'Manual scroll must hold on Startup until Enter >');
+clickHotspot(17, 'btnDn');
+assert.equal(vm.context.scrollTop.val, 7);
+assert.equal(vm.context.rowT0.txt, 'Actuator: Pump 1 (20%)');
+
+// Clean 14/14 pass must auto-enter Home after hold
+vm.push(proto.encode(0x5E, '14,100,16383,0'));
+bindPage(17);
+runTimer(17, 'tmUart');
+for (let step = 0; step < 14; step++) runTimer(17, 'tmBoot');
+assert.equal(vm.context.bootMsg.txt, 'All 14 hardware checks PASSED');
+for (let t = 0; t < 6; t++) runTimer(17, 'tmBoot');
+assert.equal(vm.context.page, 0, 'Startup must auto-enter Home (page 0) after clean pass');
+
+// Manual btnSkip must immediately jump to Home
+bindPage(17);
+clickHotspot(17, 'btnSkip');
 assert.equal(vm.context.page, 0, 'btnSkip must jump directly to Home');
 bindPage(0);
 
@@ -673,20 +712,20 @@ vm.sounds.length = 0;
 runTimer(0, 'tmClk');
 assert.deepEqual(vm.sounds, [{ ch: 1, id: 1, loop: 0 }], 'Timer reaching 00:00 must emit ch1 done chime');
 
-bindPage(16);
+bindPage(17);
 vm.home.bootLive.val = 1;
 vm.home.bootFail.val = 0;
-vm.home.bootTarget.val = 8;
-vm.context.bootStep.val = 8;
+vm.home.bootTarget.val = 14;
+vm.context.bootStep.val = 14;
 vm.context.bootDone.val = 0;
 vm.sounds.length = 0;
-runTimer(16, 'tmBoot');
+runTimer(17, 'tmBoot');
 assert.deepEqual(vm.sounds, [{ ch: 1, id: 1, loop: 0 }], 'Startup POST pass must emit ch1 ready chime');
 
 vm.home.bootFail.val = 1;
 vm.context.bootDone.val = 0;
 vm.sounds.length = 0;
-runTimer(16, 'tmBoot');
+runTimer(17, 'tmBoot');
 assert.deepEqual(vm.sounds, [{ ch: 1, id: 2, loop: 0 }], 'Startup POST fault must emit ch1 alarm');
 
 // Verify all HTML presets pass protocol.decode

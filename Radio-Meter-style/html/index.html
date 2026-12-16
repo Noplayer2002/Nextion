@@ -14,11 +14,12 @@
         <span class="brand-dot"></span>
         <div>
           <strong>MÁY RÃ ĐÔNG v2 — RADIOMETER STYLE</strong>
-          <small>NX8048P050_011 · 800×480 · 18 PAGES · STARTUP + SERVICE MODE</small>
+          <small>NX8048P050_011 · 800×480 · 18 PAGES · WELCOME + SELF-TEST + SERVICE</small>
         </div>
       </div>
       <nav class="studio-nav" aria-label="Chuyển trang nhanh">
-        <button type="button" class="studio-tab" data-goto="startup">Startup</button>
+        <button type="button" class="studio-tab" data-goto="welcome">Welcome</button>
+        <button type="button" class="studio-tab" data-goto="startup">Self-Test</button>
         <button type="button" class="studio-tab is-active" data-goto="home">Home</button>
         <button type="button" class="studio-tab" data-goto="menu">Menu</button>
         <button type="button" class="studio-tab" data-goto="network">Network</button>
@@ -35,37 +36,58 @@
       <div class="display-scale-wrap">
         <div class="nextion-screen" id="nextion-screen">
 
+          <!-- ==================== PAGE 16: WELCOME SPLASH ==================== -->
+          <section class="startup-screen page-view" id="page-welcome" hidden>
+            <div class="startup-topbar">
+              <strong>SYSTEM INITIALIZATION</strong>
+              <span>RADIOMETER CLINICAL SERIES</span>
+            </div>
+            <div class="welcome-wrap">
+              <div class="welcome-hero">
+                <img src="brand_logo.png" alt="Medical Logo" class="welcome-logo">
+                <div class="startup-hero-div"></div>
+                <div class="startup-hero-title">PLASMA THAWING BATH</div>
+                <div class="startup-hero-sub">Model v2 · LPC1768 Clinical Controller · Dual Zone Bath</div>
+                <div class="welcome-meta">Firmware v3.1 · 37.0 °C Precision Thermal Control</div>
+              </div>
+              <div class="welcome-foot">
+                <span class="welcome-status">Starting hardware diagnostics...</span>
+                <button type="button" class="med-btn is-primary welcome-skip-btn" id="btn-welcome-skip">Skip &gt;</button>
+              </div>
+            </div>
+          </section>
+
           <!-- ==================== PAGE 17: STARTUP HARDWARE SELF-CHECK ==================== -->
           <section class="startup-screen page-view" id="page-startup" hidden>
             <div class="startup-topbar">
-              <strong>SYSTEM STARTUP</strong>
-              <span>HARDWARE POST · EXCL. DRAIN</span>
+              <strong>HARDWARE SELF-TEST</strong>
+              <span>POST DIAGNOSTICS · EXCL. DRAIN</span>
             </div>
             <div class="startup-wrap">
-              <div class="startup-main">
-                <div class="startup-hero">
-                  <img src="brand_logo.png" alt="Medical Logo" class="startup-logo">
-                  <div class="startup-hero-div"></div>
-                  <div class="startup-hero-title">PLASMA THAWING BATH</div>
-                  <div class="startup-hero-sub">Model v2 · LPC1768 Clinical Controller</div>
+              <div class="startup-chk-card startup-full-card">
+                <div class="startup-chk-head">
+                  <span class="card-kicker">SYSTEM CHECKLIST (14 CHECKS)</span>
+                  <span class="startup-chk-note">FAN &gt; PUMP (5×20%) &gt; HEATER · NO DRAIN</span>
                 </div>
-
-                <div class="startup-chk-card">
-                  <div class="startup-chk-head">
-                    <span class="card-kicker">SELF-CHECK</span>
-                    <span class="startup-chk-note">NO DRAIN</span>
-                  </div>
-                  <div class="startup-list" id="startup-list">
-                    <div class="startup-row"><span class="st-ico is-wait" id="boot-st-0"></span><span class="st-name">PT1000 4-CH &amp; SPI</span></div>
-                    <div class="startup-row"><span class="st-ico is-wait" id="boot-st-1"></span><span class="st-name">DS18B20 (P0.22)</span></div>
-                    <div class="startup-row"><span class="st-ico is-wait" id="boot-st-2"></span><span class="st-name">Water Level Floats</span></div>
-                    <div class="startup-row"><span class="st-ico is-wait" id="boot-st-3"></span><span class="st-name">Analog ADC0 (P1.30)</span></div>
-                    <div class="startup-row"><span class="st-ico is-wait" id="boot-st-4"></span><span class="st-name">EEPROM 24C256</span></div>
-                    <div class="startup-row"><span class="st-ico is-wait" id="boot-st-5"></span><span class="st-name">Safety IRQ (P2.5)</span></div>
-                    <div class="startup-row"><span class="st-ico is-wait" id="boot-st-6"></span><span class="st-name">Actuators (No Drain)</span></div>
-                    <div class="startup-row"><span class="st-ico is-wait" id="boot-st-7"></span><span class="st-name">UART1 &amp; UART2 Bus</span></div>
-                  </div>
-                  <div class="startup-chk-foot">8 Hardware Checks · Top to Bottom</div>
+                <div class="startup-list" id="startup-list">
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-0"></span><span class="st-name">PT1000 4-CH RTD &amp; SPI</span><span class="st-spec" id="boot-sp-0">MAX31865 · TMUX1108</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-1"></span><span class="st-name">DS18B20 Board Temp</span><span class="st-spec" id="boot-sp-1">1-Wire · P0.22</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-2"></span><span class="st-name">Water Level Floats</span><span class="st-spec" id="boot-sp-2">P2.7 / P2.8 / P2.9</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-3"></span><span class="st-name">Analog Input ADC0</span><span class="st-spec" id="boot-sp-3">AD0.4 · P1.30</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-4"></span><span class="st-name">EEPROM 24C256</span><span class="st-spec" id="boot-sp-4">I2C1 · 0x50</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-5"></span><span class="st-name">Safety Guard IRQ</span><span class="st-spec" id="boot-sp-5">EINT3 · P2.5</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-6"></span><span class="st-name">Actuator: Cooling Fan</span><span class="st-spec" id="boot-sp-6">P1.29 · ADC0 delta</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-7"></span><span class="st-name">Actuator: Pump 1 (20%)</span><span class="st-spec" id="boot-sp-7">P2.1 · ADC0 &gt; 0.34V</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-8"></span><span class="st-name">Actuator: Pump 2 (40%)</span><span class="st-spec" id="boot-sp-8">P2.2 · ADC0 &gt; 0.34V</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-9"></span><span class="st-name">Actuator: Pump 3 (60%)</span><span class="st-spec" id="boot-sp-9">P2.3 · ADC0 &gt; 0.34V</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-10"></span><span class="st-name">Actuator: Pump 4 (80%)</span><span class="st-spec" id="boot-sp-10">P2.4 · ADC0 &gt; 0.34V</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-11"></span><span class="st-name">Actuator: Pump 5 (100%)</span><span class="st-spec" id="boot-sp-11">P2.6 · ADC0 &gt; 0.34V</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-12"></span><span class="st-name">Actuator: Heater</span><span class="st-spec" id="boot-sp-12">P2.0 · Soft Check</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-13"></span><span class="st-name">Comm Bus (HMI &amp; ESP32)</span><span class="st-spec" id="boot-sp-13">UART1 &amp; UART2</span></div>
+                </div>
+                <div class="startup-chk-foot">
+                  <span>Installer view · Auto-scrolls during POST</span>
+                  <span id="boot-range">Items 1-7 / 14</span>
                 </div>
               </div>
 
@@ -776,8 +798,8 @@
               <button type="button" class="preset-btn" data-rx=":W5D0A020000080058">W5D Dual 2000/800ms</button>
               <button type="button" class="preset-btn" data-rx=":W510D1,368,11429,0C4">W51 PT1000 Ch0</button>
               <button type="button" class="preset-btn" data-rx=":W590D1,80,1,1,1,24D5">W59 EEPROM</button>
-              <button type="button" class="preset-btn" data-rx=":W5E0B8,100,255,027">W5E Boot PASS</button>
-              <button type="button" class="preset-btn" data-rx=":W5E0C8,100,223,32F6">W5E Boot Fault</button>
+              <button type="button" class="preset-btn" data-rx=":W5E0E14,100,16383,08E">W5E Boot PASS</button>
+              <button type="button" class="preset-btn" data-rx=":W5E1114,100,14079,2304F2">W5E Pump 2&amp;5 Fault</button>
             </div>
           </div>
           <div class="deck-row">
