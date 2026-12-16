@@ -360,6 +360,14 @@ bool HWTest_RunPumps(bool abort_on_uart) {
                  (unsigned int)g_hw_test_cfg.pump_ms);
 
     HWTest_InitPumps();
+    uint8_t wl = HWTest_ReadWaterLevel(NULL, NULL, NULL);
+    if (!PUMP_WATER_OK(wl)) {
+        LPC_GPIO2->FIOCLR = PUMP_PINS_MASK;
+        UART3_Printf("  [ERR] water_level=%u <= 1 -> Pumps FAIL (khong bat bom khi thieu nuoc)\n",
+                     (unsigned int)wl);
+        UART3_Printf("[RESULT pumps] FAIL\n");
+        return false;
+    }
     if ((LPC_GPIO2->FIODIR & PUMP_PINS_MASK) != PUMP_PINS_MASK) {
         pass = false;
         UART3_Printf("  [ERR] FIODIR mismatch: 0x%03lX != 0x%03lX\n",
@@ -863,10 +871,12 @@ void HWTest_PollPumps(uint32_t now_ms, bool drive_outputs) {
     if (drive_outputs && (now_ms - s_last_step) >= g_hw_test_cfg.pump_ms) {
         s_last_step = now_ms;
         LPC_GPIO2->FIOCLR = PUMP_PINS_MASK;
-        if (s_step < 5U) {
-            LPC_GPIO2->FIOSET = (1U << g_hw_pump_pins[s_step]);
-        } else if (s_step == 5U) {
-            LPC_GPIO2->FIOSET = PUMP_PINS_MASK;
+        if (PUMP_WATER_OK(HWTest_ReadWaterLevel(NULL, NULL, NULL))) {
+            if (s_step < 5U) {
+                LPC_GPIO2->FIOSET = (1U << g_hw_pump_pins[s_step]);
+            } else if (s_step == 5U) {
+                LPC_GPIO2->FIOSET = PUMP_PINS_MASK;
+            }
         }
         s_step = (uint8_t)((s_step + 1U) % 7U);
     }

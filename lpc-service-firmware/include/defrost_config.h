@@ -20,6 +20,7 @@
 #define PUMP_ZONE_A_MASK        ((1U << PUMP1_PIN) | (1U << PUMP2_PIN))
 #define PUMP_ZONE_B_MASK        ((1U << PUMP3_PIN) | (1U << PUMP4_PIN))
 #define PUMP5_CIRC_MASK         (1U << PUMP5_PIN)
+#define PUMP_WATER_OK(lvl)      ((lvl) > 1U) /* Moi dieu kien bat bom yeu cau water_level > 1 (>= 2) */
 
 // Chân giám sát GPIO P2.5 (Ngắt ngoài Port 2 qua EINT3 báo lỗi khi đổi trạng thái bất ngờ)
 #define P25_GUARD_PIN           5   // P2.5 (GPIO Input + EINT3 Rising/Falling IRQ)

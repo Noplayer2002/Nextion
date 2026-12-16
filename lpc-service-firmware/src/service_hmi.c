@@ -206,6 +206,8 @@ static void warming_step_outputs(uint32_t now_ms, bool run_pid, bool run_pwm) {
     }
 }
 
+static void publish_w50_state(void);
+
 static void publish_w31_state(void) {
     char st[5];
     snprintf(st, sizeof(st), "%04X", (unsigned int)g_machine.fsm_state);
@@ -222,12 +224,22 @@ static void exit_running_if_both_idle(void) {
     }
 }
 
+static bool pump_water_ok(void) {
+    SWD_Diag_RefreshIo();
+    g_machine.water_level = g_swd_diag.io.water_level;
+    return PUMP_WATER_OK(g_swd_diag.io.water_level);
+}
+
 static void warming_stop_to_safe(FSM_State_t next_state, uint16_t err_code) {
     s_zone_a_active = false;
     s_zone_b_active = false;
     Heater_Stop();
     LPC_GPIO2->FIOCLR = PUMP_ZONE_A_MASK | PUMP_ZONE_B_MASK;
-    LPC_GPIO2->FIOSET = PUMP5_CIRC_MASK;
+    if (pump_water_ok()) {
+        LPC_GPIO2->FIOSET = PUMP5_CIRC_MASK;
+    } else {
+        LPC_GPIO2->FIOCLR = PUMP_PINS_MASK;
+    }
     LPC_GPIO0->FIOCLR = (1U << LED_RUN_PIN);
     if (err_code != ERR_NONE) {
         LPC_GPIO0->FIOSET = (1U << LED_FAULT_PIN);
@@ -254,13 +266,19 @@ static void warming_enter(uint32_t now_ms) {
     g_machine.fsm_state  = STATE_WARMING;
     g_machine.error_code = ERR_NONE;
 
+    bool water_ok = pump_water_ok();
     LPC_GPIO2->FIOCLR = PUMP_ZONE_A_MASK | PUMP_ZONE_B_MASK;
-    LPC_GPIO2->FIOSET = PUMP5_CIRC_MASK;
+    if (water_ok) {
+        LPC_GPIO2->FIOSET = PUMP5_CIRC_MASK;
+    } else {
+        LPC_GPIO2->FIOCLR = PUMP_PINS_MASK;
+    }
     LPC_GPIO0->FIOSET = (1U << LED_RUN_PIN);
     LPC_GPIO0->FIOCLR = (1U << LED_FAULT_PIN);
 
     warming_step_outputs(now_ms, true, true);
-    UART3_Printf("[WARMING] Enter WARMING (Pump5 ON, Zone A/B OFF): T=%ld.%ldC | SP=%ld.%ldC | PID duty=%u%%\n",
+    UART3_Printf("[WARMING] Enter WARMING (Pump5=%s wl=%u, Zone A/B OFF): T=%ld.%ldC | SP=%ld.%ldC | PID duty=%u%%\n",
+                 water_ok ? "ON" : "OFF", (unsigned int)g_machine.water_level,
                  (long)(scale_x10(g_machine.temp_pt100) / 10),
                  (long)((scale_x10(g_machine.temp_pt100) < 0 ? -scale_x10(g_machine.temp_pt100) : scale_x10(g_machine.temp_pt100)) % 10),
                  (long)(scale_x10(g_machine.sp_t_operator) / 10),
@@ -269,6 +287,22 @@ static void warming_enter(uint32_t now_ms) {
 }
 
 static void warming_process(uint32_t now_ms) {
+    /* Dry-run interlock: never run any pump when water_level <= 1 */
+    if (!PUMP_WATER_OK(g_machine.water_level)) {
+        if ((g_swd_diag.io.pumps_mask != 0U) || s_zone_a_active || s_zone_b_active) {
+            LPC_GPIO2->FIOCLR = PUMP_PINS_MASK;
+            s_zone_a_active   = false;
+            s_zone_b_active   = false;
+            exit_running_if_both_idle();
+            SWD_Diag_RefreshIo();
+            g_machine.pumps_active = false;
+            publish_w31_state();
+            publish_w50_state();
+            UART3_Printf("[SAFE] water_level=%u <= 1 -> ALL pumps OFF\n",
+                         (unsigned int)g_machine.water_level);
+        }
+    }
+
     if (s_heater_manual_override) {
         /* Keep PID telemetry live during Service Heater manual override without driving P2.0 */
         if (g_machine.pt100_ok && (uint32_t)(now_ms - s_pid_last_ms) >= WARMING_PID_PERIOD_MS) {
@@ -326,7 +360,11 @@ static void warming_process(uint32_t now_ms) {
             LPC_GPIO0->FIOCLR    = (1U << LED_FAULT_PIN);
             LPC_GPIO0->FIOSET    = (1U << LED_RUN_PIN);
             LPC_GPIO2->FIOCLR    = PUMP_ZONE_A_MASK | PUMP_ZONE_B_MASK;
-            LPC_GPIO2->FIOSET    = PUMP5_CIRC_MASK;
+            if (pump_water_ok()) {
+                LPC_GPIO2->FIOSET = PUMP5_CIRC_MASK;
+            } else {
+                LPC_GPIO2->FIOCLR = PUMP_PINS_MASK;
+            }
             PID_Reset(&s_warm_pid);
             SSR_PwmReset(&s_warm_pwm);
             warming_step_outputs(now_ms, true, true);
@@ -350,6 +388,12 @@ static void warming_process(uint32_t now_ms) {
         if (!s_zone_a_active && !s_zone_b_active) {
             exit_running_if_both_idle();
         }
+    }
+
+    /* Keep Pump 5 running automatically whenever water_level > 1 */
+    if (PUMP_WATER_OK(g_machine.water_level) && (g_swd_diag.io.pumps_mask & (1U << 4)) == 0U) {
+        LPC_GPIO2->FIOSET = PUMP5_CIRC_MASK;
+        SWD_Diag_RefreshIo();
     }
 
     /* Run Tustin PI + 100ms SSR PWM across ALL active states (WARMING, STANDBY, RUNNING, END) */
@@ -567,11 +611,29 @@ static void handle_service_command(uint8_t fc, uint8_t len, const char *payload)
                 char id = payload[0];
                 if (id >= '1' && id <= '5') {
                     uint32_t mask = (1U << g_hw_pump_pins[id - '1']);
-                    if (on) LPC_GPIO2->FIOSET = mask;
-                    else    LPC_GPIO2->FIOCLR = mask;
+                    if (on) {
+                        if (pump_water_ok()) {
+                            LPC_GPIO2->FIOSET = mask;
+                        } else {
+                            LPC_GPIO2->FIOCLR = mask;
+                            UART3_Printf("[SVC] Pump %c blocked (water_level=%u <= 1)\n",
+                                         id, (unsigned int)g_machine.water_level);
+                        }
+                    } else {
+                        LPC_GPIO2->FIOCLR = mask;
+                    }
                 } else if (id == '6') {
-                    if (on) LPC_GPIO2->FIOSET = PUMP_PINS_MASK;
-                    else    LPC_GPIO2->FIOCLR = PUMP_PINS_MASK;
+                    if (on) {
+                        if (pump_water_ok()) {
+                            LPC_GPIO2->FIOSET = PUMP_PINS_MASK;
+                        } else {
+                            LPC_GPIO2->FIOCLR = PUMP_PINS_MASK;
+                            UART3_Printf("[SVC] All pumps blocked (water_level=%u <= 1)\n",
+                                         (unsigned int)g_machine.water_level);
+                        }
+                    } else {
+                        LPC_GPIO2->FIOCLR = PUMP_PINS_MASK;
+                    }
                 } else if (id == '7') {
                     if (on) LPC_GPIO1->FIOSET = (1U << FAN_PIN);
                     else    LPC_GPIO1->FIOCLR = (1U << FAN_PIN);
@@ -779,11 +841,20 @@ void Service_OnUartRx(uint8_t uart_port, char cmd, uint8_t fc,
             bool is_start = (payload[1] == '1');
             uint32_t zmask = is_a ? PUMP_ZONE_A_MASK : PUMP_ZONE_B_MASK;
             if (is_start) {
-                if (!s_heater_manual_override && g_machine.pt100_ok &&
-                    (g_machine.temp_pt100 > READY_TEMP_MIN_C) &&
-                    (g_machine.fsm_state == STATE_STANDBY ||
-                     g_machine.fsm_state == STATE_RUNNING ||
-                     g_machine.fsm_state == STATE_END)) {
+                bool water_ok = pump_water_ok();
+                if (!water_ok) {
+                    LPC_GPIO2->FIOCLR = PUMP_PINS_MASK;
+                    SWD_Diag_RefreshIo();
+                    publish_w31_state();
+                    publish_w50_state();
+                    s_last_tx_ms = ms_ticks;
+                    UART3_Printf("[ZONE] Zone %c START blocked (water_level=%u <= 1)\n",
+                                 payload[0], (unsigned int)g_machine.water_level);
+                } else if (!s_heater_manual_override && g_machine.pt100_ok &&
+                           (g_machine.temp_pt100 > READY_TEMP_MIN_C) &&
+                           (g_machine.fsm_state == STATE_STANDBY ||
+                            g_machine.fsm_state == STATE_RUNNING ||
+                            g_machine.fsm_state == STATE_END)) {
                     if (is_a) s_zone_a_active = true;
                     else      s_zone_b_active = true;
                     LPC_GPIO2->FIOSET    = zmask | PUMP5_CIRC_MASK;
@@ -802,7 +873,11 @@ void Service_OnUartRx(uint8_t uart_port, char cmd, uint8_t fc,
                 if (is_a) s_zone_a_active = false;
                 else      s_zone_b_active = false;
                 LPC_GPIO2->FIOCLR = zmask;
-                LPC_GPIO2->FIOSET = PUMP5_CIRC_MASK;
+                if (pump_water_ok()) {
+                    LPC_GPIO2->FIOSET = PUMP5_CIRC_MASK;
+                } else {
+                    LPC_GPIO2->FIOCLR = PUMP_PINS_MASK;
+                }
                 exit_running_if_both_idle();
                 SWD_Diag_RefreshIo();
                 publish_w31_state();
@@ -943,11 +1018,21 @@ void Service_Init(void) {
                  (unsigned int)base_spread, (unsigned int)on_spread, fan_fluct ? "PASS" : "FAIL");
     publish_boot_status(7U, bpass, bfail);
 
-    /* 08..12 (bits 7..11): Pumps 1..5 sequentially (20% each) — PASS if ADC0 > 0.34V (340mV) */
+    /* 08..12 (bits 7..11): Pumps 1..5 sequentially (20% each) — require water_level > 1, else default FAIL */
     s_boot_post_pump_pass_mask = 0U;
     s_boot_post_pump_fail_mask = 0U;
     for (uint8_t idx = 0U; idx < 5U; idx++) {
         LPC_GPIO2->FIOCLR = PUMP_PINS_MASK;
+        if (!pump_water_ok()) {
+            g_post_pump_mv[idx] = 0U;
+            bfail |= (uint16_t)(1U << (7U + idx));
+            s_boot_post_pump_fail_mask |= (uint8_t)(1U << idx);
+            UART3_Printf("[BOOT] Pump %u (%u%%): water_level=%u <= 1 -> FAULT (NO WATER)\n",
+                         (unsigned int)(idx + 1U), (unsigned int)((idx + 1U) * 20U),
+                         (unsigned int)g_machine.water_level);
+            publish_boot_status((uint8_t)(8U + idx), bpass, bfail);
+            continue;
+        }
         LPC_GPIO2->FIOSET = (1U << g_hw_pump_pins[idx]);
         SWD_Diag_RefreshIo();
 
@@ -1016,11 +1101,13 @@ void Service_Init(void) {
 
     sync_machine_from_diag();
 
-    /* Boot check: ONLY Pump 5 turns ON from startup; Ready once bath temp > 35.0C */
+    /* Boot check: ONLY Pump 5 turns ON when water_level > 1; Ready once bath temp > 35.0C */
     s_zone_a_active = false;
     s_zone_b_active = false;
-    LPC_GPIO2->FIOCLR = PUMP_ZONE_A_MASK | PUMP_ZONE_B_MASK;
-    LPC_GPIO2->FIOSET = PUMP5_CIRC_MASK;
+    LPC_GPIO2->FIOCLR = PUMP_PINS_MASK;
+    if (pump_water_ok()) {
+        LPC_GPIO2->FIOSET = PUMP5_CIRC_MASK;
+    }
 
     if (!g_machine.pt100_ok) {
         warming_stop_to_safe(STATE_ERROR, ERR_PT100_FAULT);
