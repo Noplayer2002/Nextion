@@ -51,9 +51,9 @@
     calibRaw: Array(5).fill(null),
     cfgSel: 0, cfgPending: false, cfgWant: null, cfgSentAt: 0, cfgResult: 0,
     cfgEntry: '0.0', cfgFresh: true, cfgDirty: false,
-    // Barcodes (16 slots)
+    // Barcodes (16 slots + 5s inline per-zone overlay countdown)
     barcodes: Array(16).fill(''),
-    selectedSlot: 0,
+    bcOverlaySec: [0, 0],
     // Run History (up to 20 records)
     // History / Session Run ('idle' | 'running' | 'done') per zone [A, B]
     runPhase: ['idle', 'idle'],
@@ -119,7 +119,7 @@
   }
 
   function showPage(name) {
-    const pages = ['startup', 'home', 'menu', 'network', 'datetime', 'calib', 'barcode', 'info', 'history', 'service'];
+    const pages = ['startup', 'home', 'menu', 'network', 'datetime', 'calib', 'info', 'history', 'service'];
     if (!pages.includes(name)) return;
     state.page = name;
     $('nextion-screen').classList.toggle('is-startup', name === 'startup');
@@ -142,13 +142,14 @@
     const secLabel = $('footer-secondary-label');
     if (name === 'home') {
       primBtn.dataset.goto = 'menu'; primIcon.textContent = '▶'; primLabel.textContent = 'Menu';
-      secBtn.dataset.goto = 'barcode'; secIcon.textContent = '║█║'; secLabel.textContent = 'Barcode';
-    } else if (name === 'info' || name === 'history' || name === 'barcode' || name === 'service') {
+      secBtn.hidden = true;
+    } else if (name === 'info' || name === 'history' || name === 'service') {
       primBtn.dataset.goto = 'home'; primIcon.textContent = '◀'; primLabel.textContent = 'Home';
+      secBtn.hidden = false;
       secBtn.dataset.goto = 'menu'; secIcon.textContent = '▶'; secLabel.textContent = 'Menu';
     } else {
       primBtn.dataset.goto = 'home'; primIcon.textContent = '◀'; primLabel.textContent = 'Home';
-      secBtn.dataset.goto = 'barcode'; secIcon.textContent = '║█║'; secLabel.textContent = 'Barcode';
+      secBtn.hidden = true;
     }
   }
 
@@ -240,8 +241,6 @@
     const cntB = state.barcodes.slice(8, 16).filter(Boolean).length;
     $('bags-a').textContent = `${cntA}/8`;
     $('bags-b').textContent = `${cntB}/8`;
-    $('bc-count-a').textContent = `${cntA} / 8`;
-    $('bc-count-b').textContent = `${cntB} / 8`;
 
     // 1. Bath Temp (W12 — strictly read-only)
     const shownBath = waterFresh ? state.waterTenths : null;
@@ -352,8 +351,8 @@
     $('pid-ti').textContent = state.calibText[14];
     $('pid-td').textContent = state.calibText[15];
 
-    // Barcodes, History & Service Mode
-    renderBarcodeLists();
+    // Inline Barcodes, History & Service Mode
+    renderZoneBarcodeOverlays();
     renderHistory();
     renderService();
   }
@@ -460,26 +459,26 @@
     });
   }
 
-  function renderBarcodeLists() {
-    const buildCol = (containerId, startIdx) => {
-      const wrap = $(containerId);
+  function renderZoneBarcodeOverlays() {
+    [0, 1].forEach(idx => {
+      const tag = idx === 0 ? 'a' : 'b';
+      const sec = state.bcOverlaySec[idx];
+      const ov = $(`bc-overlay-${tag}`);
+      if (!ov) return;
+      ov.hidden = sec <= 0;
+      if (sec <= 0) return;
+      $(`bc-hdr-${tag}`).textContent = `ZONE ${tag.toUpperCase()} · BAGS (${sec}s)`;
+      const wrap = $(`bc-rows-${tag}`);
       wrap.innerHTML = '';
       for (let i = 0; i < 8; i++) {
-        const slot = startIdx + i;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'bc-item' + (state.selectedSlot === slot ? ' is-selected' : '');
-        btn.dataset.slot = String(slot);
-        btn.innerHTML = `<span class="bc-idx">${String(slot + 1).padStart(2, '0')}</span><span class="bc-code">${state.barcodes[slot] || '--'}</span>`;
-        btn.addEventListener('click', () => {
-          state.selectedSlot = slot;
-          renderBarcodeLists();
-        });
-        wrap.appendChild(btn);
+        const slot = idx * 8 + i;
+        const val = state.barcodes[slot];
+        const row = document.createElement('div');
+        row.className = 'zone-bc-row' + (val ? '' : ' is-empty');
+        row.textContent = `${String(slot + 1).padStart(2, '0')}: ${val || '--'}`;
+        wrap.appendChild(row);
       }
-    };
-    buildCol('bc-list-a', 0);
-    buildCol('bc-list-b', 8);
+    });
   }
 
   function applyFsm(code) {
@@ -947,24 +946,12 @@
     $('uart-log').textContent = 'RTC updated via explicit Save (rtc0–rtc5).';
   });
 
-  // Barcodes Keyboard Wedge & Clear
-  function commitBarcodeScan(code) {
-    const clean = code.trim().slice(0, 32);
-    if (!clean) return;
-    state.barcodes[state.selectedSlot] = clean;
-    const nextEmpty = state.barcodes.findIndex(v => !v);
-    if (nextEmpty >= 0) state.selectedSlot = nextEmpty;
-    $('bc-scan-input').value = '';
-    $('uart-log').textContent = `Scanned into slot ${String(state.selectedSlot + 1).padStart(2, '0')}: "${clean}"`;
-    renderAll();
-  }
-  $('btn-bc-add').addEventListener('click', () => commitBarcodeScan($('bc-scan-input').value));
-  $('bc-scan-input').addEventListener('keydown', e => {
-    if (e.key === 'Enter') { e.preventDefault(); commitBarcodeScan($('bc-scan-input').value); }
-  });
-  $('btn-bc-clear').addEventListener('click', () => {
-    state.barcodes[state.selectedSlot] = '';
-    renderAll();
+  // Zone A & Zone B 5-second inline barcode overlay buttons
+  ['a', 'b'].forEach((tag, idx) => {
+    $(`bar-${tag}`).addEventListener('click', () => {
+      state.bcOverlaySec[idx] = 5;
+      renderZoneBarcodeOverlays();
+    });
   });
   $('btn-hist-clear').addEventListener('click', () => {
     state.history = [];
@@ -1036,6 +1023,9 @@
           state.hadTimer[idx] = false;
           $('uart-log').textContent = `Zone ${idx === 0 ? 'A' : 'B'} hoàn tất (00:00). Bấm Done để xác nhận.`;
         }
+      }
+      if (state.bcOverlaySec[idx] > 0) {
+        state.bcOverlaySec[idx]--;
       }
     }
     renderTimers();

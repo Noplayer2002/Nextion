@@ -605,7 +605,7 @@ function Draw-BarcodeTile($g, [single]$x, [single]$y, [single]$w, [single]$h) {
 
 function Render-Home([bool]$withSampleText, [string]$outFile) {
     $bmp, $g = New-BaseCanvas
-    Draw-Chrome $g 'Menu' 'play' 'Barcode' 'barcode' $withSampleText
+    Draw-Chrome $g 'Menu' 'play' '' '' $withSampleText
 
     # Far-left rail (Zone A): Barcode button + Chevron Up/Down
     Draw-BarcodeTile $g 12 62 56 58
@@ -704,7 +704,7 @@ function Render-Home([bool]$withSampleText, [string]$outFile) {
 
 function Render-Menu([bool]$withSampleText, [string]$outFile) {
     $bmp, $g = New-BaseCanvas
-    Draw-Chrome $g 'Home' 'back' 'Barcode' 'barcode' $withSampleText
+    Draw-Chrome $g 'Home' 'back' '' '' $withSampleText
     Draw-SubBanner $g 'DEVICE / NAVIGATION' 'System Menu' 'Network, RTC, Calibration & Service' ''
 
     Draw-MenuTile $g 22  114 'Network'     'Wi-Fi, IPv4 & TCP/Cloud status' 'network'
@@ -718,7 +718,7 @@ function Render-Menu([bool]$withSampleText, [string]$outFile) {
 
 function Render-Network([bool]$withSampleText, [string]$outFile) {
     $bmp, $g = New-BaseCanvas
-    Draw-Chrome $g 'Home' 'back' 'Barcode' 'barcode' $withSampleText
+    Draw-Chrome $g 'Home' 'back' '' '' $withSampleText
     Draw-SubBanner $g 'SYSTEM / NETWORK' 'Network' '' 'Back to Menu'
 
     Draw-Card $g 22 112 370 202 'WI-FI (W1A / W1B)'
@@ -767,7 +767,7 @@ function Render-Network([bool]$withSampleText, [string]$outFile) {
 
 function Render-Datetime([bool]$withSampleText, [string]$outFile) {
     $bmp, $g = New-BaseCanvas
-    Draw-Chrome $g 'Home' 'back' 'Barcode' 'barcode' $withSampleText
+    Draw-Chrome $g 'Home' 'back' '' '' $withSampleText
     Draw-SubBanner $g 'SYSTEM / CLOCK' 'Date & Time' '' 'Back to Menu'
 
     Draw-Card $g 120 120 560 282 'REAL-TIME CLOCK (RTC)'
@@ -809,7 +809,7 @@ function Draw-CalTabs($g, [int]$activeIdx) {
 
 function Render-CalOper([bool]$withSampleText, [string]$outFile) {
     $bmp, $g = New-BaseCanvas
-    Draw-Chrome $g 'Home' 'back' 'Barcode' 'barcode' $withSampleText
+    Draw-Chrome $g 'Home' 'back' '' '' $withSampleText
     Draw-SubBanner $g 'SYSTEM / CALIBRATION' 'Calibration' '' 'Back to Menu'
     Draw-CalTabs $g 0
 
@@ -854,7 +854,7 @@ function Render-CalOper([bool]$withSampleText, [string]$outFile) {
 
 function Render-CalSens([bool]$withSampleText, [string]$outFile) {
     $bmp, $g = New-BaseCanvas
-    Draw-Chrome $g 'Home' 'back' 'Barcode' 'barcode' $withSampleText
+    Draw-Chrome $g 'Home' 'back' '' '' $withSampleText
     Draw-SubBanner $g 'SYSTEM / CALIBRATION' 'Calibration' '' 'Back to Menu'
     Draw-CalTabs $g 1
 
@@ -893,7 +893,7 @@ function Render-CalSens([bool]$withSampleText, [string]$outFile) {
 
 function Render-CalPid([bool]$withSampleText, [string]$outFile) {
     $bmp, $g = New-BaseCanvas
-    Draw-Chrome $g 'Home' 'back' 'Barcode' 'barcode' $withSampleText
+    Draw-Chrome $g 'Home' 'back' '' '' $withSampleText
     Draw-SubBanner $g 'SYSTEM / CALIBRATION' 'Calibration' '' 'Back to Menu'
     Draw-CalTabs $g 2
 
@@ -920,51 +920,6 @@ function Render-CalPid([bool]$withSampleText, [string]$outFile) {
     }
 
     $fT.Dispose(); $fV.Dispose(); $fH.Dispose(); $bD.Dispose(); $bM.Dispose(); $sfC.Dispose()
-    Save-Canvas $bmp $outFile
-    $g.Dispose(); $bmp.Dispose()
-}
-
-function Render-Barcode([bool]$withSampleText, [string]$outFile) {
-    $bmp, $g = New-BaseCanvas
-    Draw-Chrome $g 'Home' 'back' 'Menu' 'play' $withSampleText
-    Draw-SubBanner $g 'SYSTEM / SAMPLE TRACKING' 'Barcodes (FC01 - FC10)' '' 'Back to Home'
-
-    Draw-Card $g 22 110 370 310 'ZONE A (01 - 08)'
-    Draw-Card $g 408 110 370 310 'ZONE B (09 - 16)'
-    Draw-Well $g 304 116 74 22 '#D2DFEE' '#48648B' 10
-    Draw-Well $g 690 116 74 22 '#D2DFEE' '#48648B' 10
-
-    $fIdx = [Drawing.Font]::new('Consolas', 13, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-    $fVal = [Drawing.Font]::new('Consolas', 14, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-    $bIdx = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#21416B'))
-    $bVal = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0C1B30'))
-    $sfC = [Drawing.StringFormat]::new(); $sfC.Alignment = [Drawing.StringAlignment]::Center; $sfC.LineAlignment = [Drawing.StringAlignment]::Center
-
-    for ($i = 0; $i -lt 8; $i++) {
-        $ry = 148 + $i * 33
-        $fill = if ($i % 2 -eq 0) { '#DCE6F2' } else { '#CBD8E8' }
-        Draw-Well $g 32 $ry 350 28 $fill '#9AB0C9' 4
-        Draw-Well $g 418 $ry 350 28 $fill '#9AB0C9' 4
-        $g.DrawString(('{0:D2}' -f ($i + 1)), $fIdx, $bIdx, [Drawing.RectangleF]::new(34, $ry, 28, 28), $sfC)
-        $g.DrawString(('{0:D2}' -f ($i + 9)), $fIdx, $bIdx, [Drawing.RectangleF]::new(420, $ry, 28, 28), $sfC)
-        if ($withSampleText) {
-            if ($i -eq 0) { $g.DrawString('BAG-A01-20261123', $fVal, $bVal, 68, $ry + 5) }
-            elseif ($i -eq 1) { $g.DrawString('BAG-A02-PLASMA', $fVal, $bVal, 68, $ry + 5) }
-            else { $g.DrawString('--', $fVal, $bIdx, 68, $ry + 5) }
-
-            if ($i -eq 0) { $g.DrawString('BAG-B09-PLASMA', $fVal, $bVal, 454, $ry + 5) }
-            else { $g.DrawString('--', $fVal, $bIdx, 454, $ry + 5) }
-        }
-    }
-
-    if ($withSampleText) {
-        $fC = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-        $g.DrawString('2 / 8', $fC, $bVal, [Drawing.RectangleF]::new(304, 116, 74, 22), $sfC)
-        $g.DrawString('1 / 8', $fC, $bVal, [Drawing.RectangleF]::new(690, 116, 74, 22), $sfC)
-        $fC.Dispose()
-    }
-
-    $fIdx.Dispose(); $fVal.Dispose(); $bIdx.Dispose(); $bVal.Dispose(); $sfC.Dispose()
     Save-Canvas $bmp $outFile
     $g.Dispose(); $bmp.Dispose()
 }
@@ -1783,7 +1738,6 @@ Render-Datetime $false 'datetime.png'; Render-Datetime $true 'datetime-preview.p
 Render-CalOper $false 'cal_oper.png';  Render-CalOper $true 'cal_oper-preview.png'
 Render-CalSens $false 'cal_sens.png';  Render-CalSens $true 'cal_sens-preview.png'
 Render-CalPid $false 'cal_pid.png';    Render-CalPid $true 'cal_pid-preview.png'
-Render-Barcode $false 'barcode.png';   Render-Barcode $true 'barcode-preview.png'
 Render-CalEdit $false 'cal_edit.png';  Render-CalEdit $true 'cal_edit-preview.png'
 Render-RtcEditor 'Edit Time' @('Hour', 'Minute', 'Second') @('16', '30', '45') $false 'rtc_time.png'
 Render-RtcEditor 'Edit Time' @('Hour', 'Minute', 'Second') @('16', '30', '45') $true  'rtc_time-preview.png'
@@ -1796,4 +1750,4 @@ Render-SvcOut $false 'svc_out.png';    Render-SvcOut $true 'svc_out-preview.png'
 Render-SvcSens $false 'svc_sens.png';  Render-SvcSens $true 'svc_sens-preview.png'
 Render-SvcBus $false 'svc_bus.png';    Render-SvcBus $true 'svc_bus-preview.png'
 Render-Startup $false 'startup.png';   Render-Startup $true 'startup-preview.png'
-Write-Output 'Rendered 18 production PNGs + 18 previews + 40 sprites.'
+Write-Output 'Rendered 17 production PNGs + 17 previews + 40 sprites.'

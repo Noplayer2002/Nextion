@@ -1,27 +1,26 @@
 'use strict';
 /**
- * Nextion HMI Builder for May Ra Dong v2 — 18 Pages (Radiometer Style + Service Mode + Startup)
+ * Nextion HMI Builder for May Ra Dong v2 — 17 Pages (Radiometer Style + Service Mode + Startup)
  * Target: NX8048P050_011 (800x480 Intelligent)
  *
  * Pages:
- *   0:  home      (2-Batch Top Zone A / Bottom Zone B + Center Bath/Setpoint Pillar)
+ *   0:  home      (Symmetrical Zone A / PV+SP / Zone B + 5s inline 8-barcode overlay)
  *   1:  menu      (System Menu 2x2: Network, Date & Time, Calibration, Service)
  *   2:  network   (Wi-Fi W1A/W1B, TCP Server W1C/W1D, Cloud W20)
  *   3:  datetime  (Live RTC display + tap to edit Time/Date)
  *   4:  cal_oper  (Calibration Tab 1: Operating W40..W44 two-way edit)
  *   5:  cal_sens  (Calibration Tab 2: Sensors 1-4 W45..W4C read-only)
  *   6:  cal_pid   (Calibration Tab 3: PID W4D..W4F read-only)
- *   7:  barcode   (16-Slot Barcode List: Zone A 01-08 / Zone B 09-16)
- *   8:  cal_edit  (Numeric keypad editor for W40..W44 + 3s readback confirm)
- *   9:  rtc_time  (RTC Time editor: Hour / Minute / Second -> explicit Save)
- *   10: rtc_date  (RTC Date editor: Year / Month / Day + leap year -> explicit Save)
- *   11: rtc_key   (Numeric keypad for RTC Time / Date fields)
- *   12: info      (System Information via Home 'i')
- *   13: history   (Data Logs / Run History via Header Data logs)
- *   14: svc_out   (Service Mode Tab 1: Outputs & Heater PWM W50/W60..W62)
- *   15: svc_sens  (Service Mode Tab 2: Sensors & Analog W51..W58)
- *   16: svc_bus   (Service Mode Tab 3: Bus, IRQ & UART W59..W5C/W64..W66)
- *   17: startup   (Boot POST Hardware Self-Check + Loading Bar, excl. Drain — W5E)
+ *   7:  cal_edit  (Numeric keypad editor for W40..W44 + 3s readback confirm)
+ *   8:  rtc_time  (RTC Time editor: Hour / Minute / Second -> explicit Save)
+ *   9:  rtc_date  (RTC Date editor: Year / Month / Day + leap year -> explicit Save)
+ *   10: rtc_key   (Numeric keypad for RTC Time / Date fields)
+ *   11: info      (System Information)
+ *   12: history   (Data Logs / Run History via Header Data logs)
+ *   13: svc_out   (Service Mode Tab 1: Outputs & Heater PWM W50/W60..W62)
+ *   14: svc_sens  (Service Mode Tab 2: Sensors & Analog W51..W58)
+ *   15: svc_bus   (Service Mode Tab 3: Bus, IRQ & UART W59..W5C/W64..W66)
+ *   16: startup   (Boot POST Hardware Self-Check + Loading Bar, excl. Drain — W5E)
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -56,6 +55,9 @@ const COL_PRESS_EDGE = 4359;    // #10233B sunken outer edge
 const COL_PRESS_CAVITY = 10829; // #2F496C sunken top/left inset shadow
 const COL_PRESS_RING = 19249;   // #48648B inner circle ring shadow
 const COL_PRESS_RIM = 59262;    // #E5EEF6 lower/right bevel catchlight
+const COL_CARD_BG = 61375;      // #EEF4FA Zone card interior
+const COL_ROW_A = 63455;        // #F6FAFF alternating barcode row A
+const COL_ROW_B = 59262;        // #E5EEF6 alternating barcode row B
 
 // Nextion Box Speaker audio (Channel 0 = touch click, Channel 1 = system chimes/alarms)
 const AUDIO_TOUCH = 'play 0,0,0';
@@ -115,15 +117,15 @@ function applyTempColorLines(globalValName, targetText) {
   ];
 }
 
-// Header icon sprite base picture IDs (placed right after 18 screen PNGs at picId 4..21)
-const WIFI_BASE = 22; // 22..25: wifi_0..3
-const USB_BASE = 26;  // 26..29: usb_unknown, usb_0, usb_1, usb_2
-const WL_BASE = 30;   // 30: unknown; 31..34 neutral; 35..38 blue; 39..42 green; 43..46 yellow; 47..50 red
-const START_UP_PIC = 51;
-const START_DOWN_PIC = 52;
-const LED_BASE = 53;  // 53: dim, 54: green, 55: yellow, 56: red
-const CHK_BASE = 57;  // 57: wait, 58: run, 59: ok (✓), 60: err (✕), 61: warn (!)
-const PLAY_BASE = 62; // 62: ready, 63: down, 64: locked, 65: stop, 66: done
+// Header icon sprite base picture IDs (placed right after 17 screen PNGs at picId 4..20)
+const WIFI_BASE = 21; // 21..24: wifi_0..3
+const USB_BASE = 25;  // 25..28: usb_unknown, usb_0, usb_1, usb_2
+const WL_BASE = 29;   // 29: unknown; 30..33 neutral; 34..37 blue; 38..41 green; 42..45 yellow; 46..49 red
+const START_UP_PIC = 50;
+const START_DOWN_PIC = 51;
+const LED_BASE = 52;  // 52: dim, 53: green, 54: yellow, 55: red
+const CHK_BASE = 56;  // 56: wait, 57: run, 58: ok (✓), 59: err (✕), 60: warn (!)
+const PLAY_BASE = 61; // 61: ready, 62: down, 63: locked, 64: stop, 65: done
 
 const txFixed = (fc, pay) => [
   `${HT('cfgTx')}="${proto.encode(fc, pay).slice(0, -2)}"`,
@@ -278,11 +280,52 @@ function renderZonePlayLines(btnName, stName, runVar) {
   ];
 }
 
+function setZoneBarcodeVisibleLines(zoneTag, show) {
+  const prefix = zoneTag === 'A' ? 'bcA' : 'bcB';
+  const hdr = `${prefix}Hdr`;
+  const zoneWidgets = [`btnPlay${zoneTag}`, `stZone${zoneTag}`, `tm${zoneTag}`];
+  const overlayWidgets = [hdr, ...Array.from({ length: 8 }, (_, i) => `${prefix}${i}`)];
+  if (show) {
+    return [
+      ...zoneWidgets.map(w => `vis ${w},0`),
+      ...overlayWidgets.map(w => `vis ${w},1`)
+    ];
+  }
+  return [
+    ...overlayWidgets.map(w => `vis ${w},0`),
+    ...zoneWidgets.map(w => `vis ${w},1`)
+  ];
+}
+
+function renderZoneBarcodeOverlayLines(zoneTag, startSlot, secVar, hdrName) {
+  const prefix = zoneTag === 'A' ? 'bcA' : 'bcB';
+  return [
+    `${hdrName}.txt="ZONE ${zoneTag} - BAGS ("`,
+    `cov ${secVar}.val,tmpTime.txt,0`,
+    `${hdrName}.txt+=tmpTime.txt`,
+    `${hdrName}.txt+="s)"`,
+    ...Array.from({ length: 8 }, (_, i) => {
+      const slot = startSlot + i;
+      const slotLabel = String(slot + 1).padStart(2, '0');
+      const rowName = `${prefix}${i}`;
+      return [
+        `${rowName}.txt=" ${slotLabel}: "`,
+        `strlen ${HT('bc' + slot)},nTmp.val`,
+        `if(nTmp.val>0)`, `{`,
+        `${rowName}.txt+=${HT('bc' + slot)}`,
+        `${rowName}.pco=${COL_DARK}`,
+        `}else`, `{`,
+        `${rowName}.txt+="--"`,
+        `${rowName}.pco=${COL_SUB}`,
+        `}`
+      ];
+    }).flat()
+  ];
+}
+
 function renderHomeDisplaysLines() {
   return [
     ...renderHeaderLines(),
-    ...formatTimerLines('gZoneA', 'tmA'),
-    ...formatTimerLines('gZoneB', 'tmB'),
     ...bagCountLines(0, 'bagsA', '/8'),
     ...bagCountLines(8, 'bagsB', '/8'),
     // 1. Center PV / Bath Temp (W12 — strictly read-only)
@@ -311,9 +354,19 @@ function renderHomeDisplaysLines() {
     `if(${H('cfgResult')}==2)`, `{`, `saveNotice.txt="No confirm"`, `}`,
     `if(${H('cfgResult')}==3)`, `{`, `saveNotice.txt="Out of range"`, `}`,
     `if(${H('cfgResult')}==4)`, `{`, `saveNotice.txt="Adjust SP first"`, `}`,
-    // 4. Independent Zone A / Zone B Play / Stop / Done medallions
+    // 4. Zone A & Zone B (render Play/TIME normally, or live 5s barcode list if open)
+    `if(bcSecA.val==0)`, `{`,
+    ...formatTimerLines('gZoneA', 'tmA'),
     ...renderZonePlayLines('btnPlayA', 'stZoneA', 'gRunA'),
-    ...renderZonePlayLines('btnPlayB', 'stZoneB', 'gRunB')
+    `}else`, `{`,
+    ...renderZoneBarcodeOverlayLines('A', 0, 'bcSecA', 'bcAHdr'),
+    `}`,
+    `if(bcSecB.val==0)`, `{`,
+    ...formatTimerLines('gZoneB', 'tmB'),
+    ...renderZonePlayLines('btnPlayB', 'stZoneB', 'gRunB'),
+    `}else`, `{`,
+    ...renderZoneBarcodeOverlayLines('B', 8, 'bcSecB', 'bcBHdr'),
+    `}`
   ];
 }
 
@@ -1068,7 +1121,7 @@ function sharedChromeComponents(picId, includeLogsBtn = true) {
   return [
     apply(picture(LED_BASE + 3), { objname: 'stLed', x: 10, y: 10, w: 24, h: 24, endx: 33, endy: 33, vscope: 0 }),
     apply(text('stDev', 38, 8, 180, 30, 'Error', picId, FONT_24), { xcen: 0, pco: COL_WHITE, vscope: 0 }),
-    ...(includeLogsBtn ? [pressHotspot(picId, 'btnLogs', 464, 6, 118, 32, ['page 13'])] : []),
+    ...(includeLogsBtn ? [pressHotspot(picId, 'btnLogs', 464, 6, 118, 32, ['page 12'])] : []),
     apply(picture(WL_BASE),   { objname: 'wl',   x: 598, y: 7, w: 36, h: 30, endx: 633, endy: 36, vscope: 0 }),
     apply(picture(USB_BASE),  { objname: 'usba', x: 652, y: 4, w: 34, h: 26, endx: 685, endy: 29, vscope: 0 }),
     apply(picture(USB_BASE),  { objname: 'usbb', x: 698, y: 4, w: 34, h: 26, endx: 731, endy: 29, vscope: 0 }),
@@ -1221,18 +1274,6 @@ function renderCalPidLines() {
   ];
 }
 
-function renderBarcodeLines() {
-  return [
-    ...renderHeaderLines(),
-    ...bagCountLines(0, 'cntA', ' / 8'),
-    ...bagCountLines(8, 'cntB', ' / 8'),
-    ...Array.from({ length: 16 }, (_, i) => [
-      `strlen ${HT('bc' + i)},nTmp.val`,
-      `if(nTmp.val>0)`, `{`, `bc${i}.txt=${HT('bc' + i)}`, `}else`, `{`, `bc${i}.txt="--"`, `}`
-    ]).flat()
-  ];
-}
-
 const calLabels = [
   'Operating temp (W40)',
   'Disinfection temp (W41)',
@@ -1283,7 +1324,7 @@ function openCalEditLines(cfgIdx) {
     `}`,
     `${H('cfgDot')}=1`, `${H('cfgFracSet')}=1`, `${H('cfgFresh')}=1`,
     `${H('cfgDirty')}=0`, `${H('cfgResult')}=0`,
-    `page 8`,
+    `page 7`,
     `}`
   ];
 }
@@ -1298,7 +1339,7 @@ const rtcFields = [
 ];
 
 function openRtcEditorLines(kind) {
-  const targetPage = kind === 1 ? 9 : 10;
+  const targetPage = kind === 1 ? 8 : 9;
   return [
     ...rtcFields.flatMap(f => [
       `${H(f.key)}=${f.rtc}`,
@@ -1388,6 +1429,7 @@ const homeComps = [
   pageRoot('home'),
   picture(4),
   ...sharedChromeComponents(4),
+  number('bcSecA', 0), number('bcSecB', 0),
   apply(text('bagsA', 10, 124, 60, 20, '0/8', 4, FONT_18), { pco: COL_DARK, vscope: 0 }),
   apply(text('bagsB', 730, 124, 60, 20, '0/8', 4, FONT_18), { pco: COL_DARK, vscope: 0 }),
   apply(text('stZoneA', 90, 274, 208, 20, 'Locked (Wait)', 4, FONT_18), { pco: COL_SUB, vscope: 0 }),
@@ -1399,6 +1441,27 @@ const homeComps = [
   apply(text('saveNotice', 326, 366, 148, 22, 'W40 Ready', 4, FONT_18), { pco: COL_SUB, vscope: 0 }),
   buildZonePlayWidget('btnPlayA', 126, 130, 'gRunA', 'gRunB', 'gZoneA', 'gHadTimerA'),
   buildZonePlayWidget('btnPlayB', 538, 130, 'gRunB', 'gRunA', 'gZoneB', 'gHadTimerB'),
+  // Inline 5-second barcode overlay widgets inside Zone A (86..302) and Zone B (498..714)
+  apply(text('bcAHdr', 86, 66, 216, 38, 'ZONE A - BAGS (5s)', 4, FONT_18), {
+    sta: 1, bco: COL_CARD_BG, pco: COL_BLUE, txt_maxl: 28, vscope: 0
+  }),
+  ...Array.from({ length: 8 }, (_, i) =>
+    apply(text(`bcA${i}`, 88, 114 + i * 36, 212, 36, ` 0${i + 1}: --`, 4, FONT_18), {
+      sta: 1, style: 1, borderw: 1, borderc: COL_WELL_OFF,
+      bco: i % 2 === 0 ? COL_ROW_A : COL_ROW_B,
+      pco: COL_SUB, xcen: 0, txt_maxl: 40, vscope: 0
+    })
+  ),
+  apply(text('bcBHdr', 498, 66, 216, 38, 'ZONE B - BAGS (5s)', 4, FONT_18), {
+    sta: 1, bco: COL_CARD_BG, pco: COL_BLUE, txt_maxl: 28, vscope: 0
+  }),
+  ...Array.from({ length: 8 }, (_, i) =>
+    apply(text(`bcB${i}`, 500, 114 + i * 36, 212, 36, ` ${String(i + 9).padStart(2, '0')}: --`, 4, FONT_18), {
+      sta: 1, style: 1, borderw: 1, borderc: COL_WELL_OFF,
+      bco: i % 2 === 0 ? COL_ROW_A : COL_ROW_B,
+      pco: COL_SUB, xcen: 0, txt_maxl: 40, vscope: 0
+    })
+  ),
   // Shared globals stored on home (vscope=1)
   number('gZoneA', 0, true), number('gZoneB', 0, true), number('gTarget', 370, true),
   number('gRun', 0, true), number('gHadTimer', 0, true),
@@ -1450,23 +1513,31 @@ const homeComps = [
       'rxI', 'rxCh', 'rxHi', 'rxLo', 'rxSum', 'rxKind', 'rxNum', 'rxNeg', 'rxStart',
       'rxDig', 'rxWork', 'rxPart', 'rxMore', 'rxIpNum', 'rxIpDig', 'rxIpPart'].map(n => number(n, 0, true)),
   // Home hotspots (tactile sunken press effects)
-  pressHotspot(4, 'barA', 12, 62, 56, 58, ['page 7']),
-  pressHotspot(4, 'barB', 732, 62, 56, 58, ['page 7']),
+  pressHotspot(4, 'barA', 12, 62, 56, 58, [
+    `bcSecA.val=5`,
+    ...setZoneBarcodeVisibleLines('A', true),
+    ...renderZoneBarcodeOverlayLines('A', 0, 'bcSecA', 'bcAHdr')
+  ]),
+  pressHotspot(4, 'barB', 732, 62, 56, 58, [
+    `bcSecB.val=5`,
+    ...setZoneBarcodeVisibleLines('B', true),
+    ...renderZoneBarcodeOverlayLines('B', 8, 'bcSecB', 'bcBHdr')
+  ]),
   pressHotspot(4, 'upA', 14, 250, 52, 52, [
     `if(${H('gZoneA')}<5940)`, `{`, `${H('gZoneA')}+=60`, `}`,
-    ...formatTimerLines('gZoneA', 'tmA')
+    `if(bcSecA.val==0)`, `{`, ...formatTimerLines('gZoneA', 'tmA'), `}`
   ], 'circle'),
   pressHotspot(4, 'dnA', 14, 318, 52, 52, [
     `if(${H('gZoneA')}>=60)`, `{`, `${H('gZoneA')}-=60`, `}else`, `{`, `${H('gZoneA')}=0`, `}`,
-    ...formatTimerLines('gZoneA', 'tmA')
+    `if(bcSecA.val==0)`, `{`, ...formatTimerLines('gZoneA', 'tmA'), `}`
   ], 'circle'),
   pressHotspot(4, 'upB', 734, 250, 52, 52, [
     `if(${H('gZoneB')}<5940)`, `{`, `${H('gZoneB')}+=60`, `}`,
-    ...formatTimerLines('gZoneB', 'tmB')
+    `if(bcSecB.val==0)`, `{`, ...formatTimerLines('gZoneB', 'tmB'), `}`
   ], 'circle'),
   pressHotspot(4, 'dnB', 734, 318, 52, 52, [
     `if(${H('gZoneB')}>=60)`, `{`, `${H('gZoneB')}-=60`, `}else`, `{`, `${H('gZoneB')}=0`, `}`,
-    ...formatTimerLines('gZoneB', 'tmB')
+    `if(bcSecB.val==0)`, `{`, ...formatTimerLines('gZoneB', 'tmB'), `}`
   ], 'circle'),
   pressHotspot(4, 'tmpDn', 330, 310, 40, 42, [
     `if(${H('cfgPending')}==0)`, `{`,
@@ -1488,17 +1559,41 @@ const homeComps = [
   ]),
   pressHotspot(4, 'btnSave', 418, 310, 52, 42, buildSaveCalibLines(true)),
   pressHotspot(4, 'btnMenu', 12, 438, 112, 34, ['page 1']),
-  pressHotspot(4, 'btnBarc', 134, 438, 112, 34, ['page 7']),
   buildLedTimer(),
-  timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderHomeDisplaysLines())]),
+  timer('tmClk', 1000, [
+    ...clockLines,
+    ...ageTickLines(renderHomeDisplaysLines()),
+    `if(bcSecA.val>0)`, `{`,
+    `bcSecA.val--`,
+    `if(bcSecA.val>0)`, `{`,
+    ...renderZoneBarcodeOverlayLines('A', 0, 'bcSecA', 'bcAHdr'),
+    `}else`, `{`,
+    ...setZoneBarcodeVisibleLines('A', false),
+    ...formatTimerLines('gZoneA', 'tmA'),
+    ...renderZonePlayLines('btnPlayA', 'stZoneA', 'gRunA'),
+    `}`,
+    `}`,
+    `if(bcSecB.val>0)`, `{`,
+    `bcSecB.val--`,
+    `if(bcSecB.val>0)`, `{`,
+    ...renderZoneBarcodeOverlayLines('B', 8, 'bcSecB', 'bcBHdr'),
+    `}else`, `{`,
+    ...setZoneBarcodeVisibleLines('B', false),
+    ...formatTimerLines('gZoneB', 'tmB'),
+    ...renderZonePlayLines('btnPlayB', 'stZoneB', 'gRunB'),
+    `}`,
+    `}`
+  ]),
   timer('tmUart', 50, buildUartParserLines(renderHomeDisplaysLines()))
 ];
 
 event(homeComps[0], 'codesloadend', [
   'recmod=1',
+  'bcSecA.val=0',
+  'bcSecB.val=0',
+  ...setZoneBarcodeVisibleLines('A', false),
+  ...setZoneBarcodeVisibleLines('B', false),
   ...clockLines,
-  ...formatTimerLines('gZoneA', 'tmA'),
-  ...formatTimerLines('gZoneB', 'tmB'),
   ...renderHomeDisplaysLines()
 ]);
 
@@ -1510,9 +1605,8 @@ const menuComps = [
   pressHotspot(5, 'navNet',  22,  114, 368, 142, ['page 2']),
   pressHotspot(5, 'navDate', 410, 114, 368, 142, ['page 3']),
   pressHotspot(5, 'navCal',  22,  272, 368, 142, ['page 4']),
-  pressHotspot(5, 'navSvc',  410, 272, 368, 142, ['page 14']),
+  pressHotspot(5, 'navSvc',  410, 272, 368, 142, ['page 13']),
   pressHotspot(5, 'btnHome', 12, 438, 112, 34, ['page 0']),
-  pressHotspot(5, 'btnBarc', 134, 438, 112, 34, ['page 7']),
   buildLedTimer(),
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderHeaderLines())]),
   timer('tmUart', 50, buildUartParserLines(renderHeaderLines()))
@@ -1534,7 +1628,6 @@ const netComps = [
   apply(text('cldDesc', 38, 372, 600, 26, 'Waiting for network data (W20).', 6, FONT_18), { xcen: 0, pco: COL_SUB, vscope: 0 }),
   pressHotspot(6, 'btnBack', 636, 64, 140, 30, ['page 1']),
   pressHotspot(6, 'btnHome', 12, 438, 112, 34, ['page 0']),
-  pressHotspot(6, 'btnBarc', 134, 438, 112, 34, ['page 7']),
   buildLedTimer(),
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderNetworkLines())]),
   timer('tmUart', 50, buildUartParserLines(renderNetworkLines()))
@@ -1552,7 +1645,6 @@ const dtComps = [
   pressHotspot(7, 'edDate', 146, 254, 508, 92, openRtcEditorLines(0), 'frame'),
   pressHotspot(7, 'btnBack', 636, 64, 140, 30, ['page 1']),
   pressHotspot(7, 'btnHome', 12, 438, 112, 34, ['page 0']),
-  pressHotspot(7, 'btnBarc', 134, 438, 112, 34, ['page 7']),
   buildLedTimer(),
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderDatetimeLines())]),
   timer('tmUart', 50, buildUartParserLines(renderDatetimeLines()))
@@ -1574,7 +1666,6 @@ const calOperComps = [
   ...operCoords.map(([x, y], i) => pressHotspot(8, `edit${i}`, x, y, 244, 124, [...openCalEditLines(operIndices[i]), ...renderCalOperLines()], 'frame')),
   pressHotspot(8, 'btnBack', 636, 64, 140, 30, ['page 1']),
   pressHotspot(8, 'btnHome', 12, 438, 112, 34, ['page 0']),
-  pressHotspot(8, 'btnBarc', 134, 438, 112, 34, ['page 7']),
   buildLedTimer(),
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderCalOperLines())]),
   timer('tmUart', 50, buildUartParserLines(renderCalOperLines()))
@@ -1594,7 +1685,6 @@ const calSensComps = [
   pressHotspot(9, 'tabPid',  402, 106, 180, 34, ['page 6']),
   pressHotspot(9, 'btnBack', 636, 64, 140, 30, ['page 1']),
   pressHotspot(9, 'btnHome', 12, 438, 112, 34, ['page 0']),
-  pressHotspot(9, 'btnBarc', 134, 438, 112, 34, ['page 7']),
   buildLedTimer(),
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderCalSensLines())]),
   timer('tmUart', 50, buildUartParserLines(renderCalSensLines()))
@@ -1613,37 +1703,13 @@ const calPidComps = [
   pressHotspot(10, 'tabSens', 212, 106, 180, 34, ['page 5']),
   pressHotspot(10, 'btnBack', 636, 64, 140, 30, ['page 1']),
   pressHotspot(10, 'btnHome', 12, 438, 112, 34, ['page 0']),
-  pressHotspot(10, 'btnBarc', 134, 438, 112, 34, ['page 7']),
   buildLedTimer(),
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderCalPidLines())]),
   timer('tmUart', 50, buildUartParserLines(renderCalPidLines()))
 ];
 event(calPidComps[0], 'codesloadend', ['recmod=1', ...clockLines, ...renderCalPidLines()]);
 
-// ==================== PAGE 7: BARCODES (pic = 11) ====================
-const barcodeComps = [
-  pageRoot('barcode'),
-  picture(11),
-  ...sharedChromeComponents(11),
-  apply(text('cntA', 304, 116, 74, 22, '0 / 8', 11, FONT_18), { pco: COL_DARK, vscope: 0 }),
-  apply(text('cntB', 690, 116, 74, 22, '0 / 8', 11, FONT_18), { pco: COL_DARK, vscope: 0 }),
-  ...Array.from({ length: 16 }, (_, i) => {
-    const colX = i < 8 ? 66 : 452;
-    const rowY = 150 + (i % 8) * 33;
-    return apply(text(`bc${i}`, colX, rowY, 314, 24, '--', 11, FONT_18), {
-      xcen: 0, txt_maxl: 32, pco: COL_DARK, vscope: 0
-    });
-  }),
-  pressHotspot(11, 'btnBack', 636, 64, 140, 30, ['page 0']),
-  pressHotspot(11, 'btnHome', 12, 438, 112, 34, ['page 0']),
-  pressHotspot(11, 'btnMenu', 134, 438, 112, 34, ['page 1']),
-  buildLedTimer(),
-  timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderBarcodeLines())]),
-  timer('tmUart', 50, buildUartParserLines(renderBarcodeLines()))
-];
-event(barcodeComps[0], 'codesloadend', ['recmod=1', ...clockLines, ...renderBarcodeLines()]);
-
-// ==================== PAGE 8: CAL EDIT KEYPAD (pic = 12) ====================
+// ==================== PAGE 7: CAL EDIT KEYPAD (pic = 11) ====================
 const resetFreshBlock = [
   `if(${H('cfgFresh')}==1)`, `{`,
   `${H('cfgWhole')}=0`, `${H('cfgFrac')}=0`, `${H('cfgNeg')}=0`,
@@ -1700,24 +1766,24 @@ const calBackLines = [
 
 const calEditComps = [
   pageRoot('cal_edit'),
-  picture(12),
-  ...sharedChromeComponents(12),
-  apply(text('fieldName', 22, 66, 590, 32, 'Operating temp (W40)', 12, FONT_24), { xcen: 0, pco: COL_DARK, vscope: 0 }),
-  apply(text('confirmed', 164, 140, 166, 26, '--', 12, FONT_18), { pco: COL_DARK, vscope: 0 }),
-  apply(text('entry', 38, 174, 292, 68, '0.0', 12, FONT_48), { pco: COL_DARK, vscope: 0 }),
-  apply(text('notice', 38, 286, 292, 48, 'Tap a key to enter value', 12, FONT_18), { xcen: 0, pco: COL_SUB, vscope: 0 }),
+  picture(11),
+  ...sharedChromeComponents(11),
+  apply(text('fieldName', 22, 66, 590, 32, 'Operating temp (W40)', 11, FONT_24), { xcen: 0, pco: COL_DARK, vscope: 0 }),
+  apply(text('confirmed', 164, 140, 166, 26, '--', 11, FONT_18), { pco: COL_DARK, vscope: 0 }),
+  apply(text('entry', 38, 174, 292, 68, '0.0', 11, FONT_48), { pco: COL_DARK, vscope: 0 }),
+  apply(text('notice', 38, 286, 292, 48, 'Tap a key to enter value', 11, FONT_18), { xcen: 0, pco: COL_SUB, vscope: 0 }),
   ...Array.from({ length: 12 }, (_, i) => {
     const kx = 364 + (i % 3) * 140;
     const ky = 114 + Math.floor(i / 3) * 58;
     const lines = i === 9 ? calSignLines : i === 11 ? calDotLines : calDigitLines(i === 10 ? 0 : i + 1);
-    return pressHotspot(12, `key${i}`, kx, ky, 132, 50, lines);
+    return pressHotspot(11, `key${i}`, kx, ky, 132, 50, lines);
   }),
-  pressHotspot(12, 'clear', 364, 346, 202, 50, calClearLines),
-  pressHotspot(12, 'back',  576, 346, 202, 50, calBackLines),
-  pressHotspot(12, 'send',  38,  354, 292, 46, [...buildSaveCalibLines(false), ...renderCalEditMetaLines()]),
-  pressHotspot(12, 'cancel', 636, 64, 140, 30, ['page 4']),
-  pressHotspot(12, 'btnHome', 12, 438, 112, 34, ['page 0']),
-  pressHotspot(12, 'btnCal',  134, 438, 112, 34, ['page 4']),
+  pressHotspot(11, 'clear', 364, 346, 202, 50, calClearLines),
+  pressHotspot(11, 'back',  576, 346, 202, 50, calBackLines),
+  pressHotspot(11, 'send',  38,  354, 292, 46, [...buildSaveCalibLines(false), ...renderCalEditMetaLines()]),
+  pressHotspot(11, 'cancel', 636, 64, 140, 30, ['page 4']),
+  pressHotspot(11, 'btnHome', 12, 438, 112, 34, ['page 0']),
+  pressHotspot(11, 'btnCal',  134, 438, 112, 34, ['page 4']),
   buildLedTimer(),
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderCalEditMetaLines())]),
   timer('tmUart', 50, buildUartParserLines(renderCalEditMetaLines()))
@@ -1726,7 +1792,7 @@ event(calEditComps[0], 'codesloadend', [
   'recmod=1', ...clockLines, ...renderCalEditEntryLines(), ...renderCalEditMetaLines()
 ]);
 
-// ==================== PAGES 9 & 10: RTC TIME / DATE (pic = 13, 14) ====================
+// ==================== PAGES 8 & 9: RTC TIME / DATE (pic = 12, 13) ====================
 function buildRtcEditorComps(name, picId, kind) {
   const slice = rtcFields.slice(kind ? 3 : 0, kind ? 6 : 3);
   const comps = [
@@ -1751,7 +1817,7 @@ function buildRtcEditorComps(name, picId, kind) {
         `${H('edSel')}=${kind ? i + 3 : i}`,
         `${H('edKey')}=${H(f.key)}`,
         `${H('edFresh')}=1`,
-        `page 11`
+        `page 10`
       ]);
       return [
         valComp,
@@ -1779,10 +1845,10 @@ function buildRtcEditorComps(name, picId, kind) {
   return comps;
 }
 
-const rtcTimeComps = buildRtcEditorComps('rtc_time', 13, 1);
-const rtcDateComps = buildRtcEditorComps('rtc_date', 14, 0);
+const rtcTimeComps = buildRtcEditorComps('rtc_time', 12, 1);
+const rtcDateComps = buildRtcEditorComps('rtc_date', 13, 0);
 
-// ==================== PAGE 11: RTC KEYPAD (pic = 15) ====================
+// ==================== PAGE 10: RTC KEYPAD (pic = 14) ====================
 const rtcKeyApplyLines = [
   `ok.val=0`,
   ...rtcFields.flatMap((f, i) => [
@@ -1794,7 +1860,7 @@ const rtcKeyApplyLines = [
     `}`
   ]),
   `if(ok.val==1)`, `{`,
-  `if(${H('edKind')}==1)`, `{`, `page 9`, `}else`, `{`, `page 10`, `}`,
+  `if(${H('edKind')}==1)`, `{`, `page 8`, `}else`, `{`, `page 9`, `}`,
   `}else`, `{`,
   `errTxt.txt="Value outside the allowed range"`,
   `}`
@@ -1802,11 +1868,11 @@ const rtcKeyApplyLines = [
 
 const rtcKeyComps = [
   pageRoot('rtc_key'),
-  picture(15),
-  ...sharedChromeComponents(15),
+  picture(14),
+  ...sharedChromeComponents(14),
   number('ok', 0),
-  apply(text('keyVal', 220, 112, 360, 54, '0', 15, FONT_32), { pco: COL_DARK, vscope: 0 }),
-  apply(text('errTxt', 220, 356, 360, 24, '', 15, FONT_18), { pco: COL_RED, vscope: 0 }),
+  apply(text('keyVal', 220, 112, 360, 54, '0', 14, FONT_32), { pco: COL_DARK, vscope: 0 }),
+  apply(text('errTxt', 220, 356, 360, 24, '', 14, FONT_18), { pco: COL_RED, vscope: 0 }),
   ...Array.from({ length: 12 }, (_, i) => {
     const kx = 220 + (i % 3) * 124;
     const ky = 178 + Math.floor(i / 3) * 46;
@@ -1824,13 +1890,13 @@ const rtcKeyComps = [
         `}`
       ];
     }
-    return pressHotspot(15, `dig${i}`, kx, ky, 114, 40, [...lines, `cov ${H('edKey')},keyVal.txt,0`, `errTxt.txt=""`]);
+    return pressHotspot(14, `dig${i}`, kx, ky, 114, 40, [...lines, `cov ${H('edKey')},keyVal.txt,0`, `errTxt.txt=""`]);
   }),
-  pressHotspot(15, 'cancelTop', 636, 64, 140, 30, [`if(${H('edKind')}==1)`, `{`, `page 9`, `}else`, `{`, `page 10`, `}`]),
-  pressHotspot(15, 'cancel', 220, 382, 172, 38, [`if(${H('edKind')}==1)`, `{`, `page 9`, `}else`, `{`, `page 10`, `}`]),
-  pressHotspot(15, 'applyK', 408, 382, 172, 38, rtcKeyApplyLines),
-  pressHotspot(15, 'btnHome', 12, 438, 112, 34, ['page 0']),
-  pressHotspot(15, 'btnBack', 134, 438, 112, 34, [`if(${H('edKind')}==1)`, `{`, `page 9`, `}else`, `{`, `page 10`, `}`]),
+  pressHotspot(14, 'cancelTop', 636, 64, 140, 30, [`if(${H('edKind')}==1)`, `{`, `page 8`, `}else`, `{`, `page 9`, `}`]),
+  pressHotspot(14, 'cancel', 220, 382, 172, 38, [`if(${H('edKind')}==1)`, `{`, `page 8`, `}else`, `{`, `page 9`, `}`]),
+  pressHotspot(14, 'applyK', 408, 382, 172, 38, rtcKeyApplyLines),
+  pressHotspot(14, 'btnHome', 12, 438, 112, 34, ['page 0']),
+  pressHotspot(14, 'btnBack', 134, 438, 112, 34, [`if(${H('edKind')}==1)`, `{`, `page 8`, `}else`, `{`, `page 9`, `}`]),
   buildLedTimer(),
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderHeaderLines())]),
   timer('tmUart', 50, buildUartParserLines(renderHeaderLines()))
@@ -1839,7 +1905,7 @@ event(rtcKeyComps[0], 'codesloadend', [
   'recmod=1', ...clockLines, ...renderHeaderLines(), `cov ${H('edKey')},keyVal.txt,0`
 ]);
 
-// ==================== PAGE 12: INFORMATION (pic = 16, opened via Home 'i') ====================
+// ==================== PAGE 11: INFORMATION (pic = 15) ====================
 function renderInfoDisplaysLines() {
   return [
     ...renderHeaderLines(),
@@ -1852,12 +1918,12 @@ function renderInfoDisplaysLines() {
 
 const infoComps = [
   pageRoot('info'),
-  picture(16),
-  ...sharedChromeComponents(16),
-  apply(text('infBoard', 590, 312, 170, 22, '--', 16, FONT_18), { xcen: 2, pco: COL_DARK, vscope: 0 }),
-  pressHotspot(16, 'btnBack', 636, 64, 140, 30, ['page 0']),
-  pressHotspot(16, 'btnHome', 12, 438, 112, 34, ['page 0']),
-  pressHotspot(16, 'btnMenu', 134, 438, 112, 34, ['page 1']),
+  picture(15),
+  ...sharedChromeComponents(15),
+  apply(text('infBoard', 590, 312, 170, 22, '--', 15, FONT_18), { xcen: 2, pco: COL_DARK, vscope: 0 }),
+  pressHotspot(15, 'btnBack', 636, 64, 140, 30, ['page 0']),
+  pressHotspot(15, 'btnHome', 12, 438, 112, 34, ['page 0']),
+  pressHotspot(15, 'btnMenu', 134, 438, 112, 34, ['page 1']),
   buildLedTimer(),
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderInfoDisplaysLines())]),
   timer('tmUart', 50, buildUartParserLines(renderInfoDisplaysLines()))
@@ -1866,7 +1932,7 @@ event(infoComps[0], 'codesloadend', [
   'recmod=1', ...clockLines, ...renderInfoDisplaysLines()
 ]);
 
-// ==================== PAGE 13: HISTORY / DATA LOGS (pic = 17, via Header Data logs) ====================
+// ==================== PAGE 12: HISTORY / DATA LOGS (pic = 16, via Header Data logs) ====================
 function renderHistoryLines() {
   return [
     ...renderHeaderLines(),
@@ -1888,20 +1954,20 @@ function renderHistoryLines() {
 
 const histComps = [
   pageRoot('history'),
-  picture(17),
-  ...sharedChromeComponents(17, false),
-  apply(text('hCount', 610, 110, 168, 22, '0 records', 17, FONT_18), { xcen: 2, pco: COL_DARK, vscope: 0 }),
-  ...Array.from({ length: 5 }, (_, i) => apply(text(`log${i}`, 42, 185 + i * 36, 718, 24, '', 17, FONT_18), {
+  picture(16),
+  ...sharedChromeComponents(16, false),
+  apply(text('hCount', 610, 110, 168, 22, '0 records', 16, FONT_18), { xcen: 2, pco: COL_DARK, vscope: 0 }),
+  ...Array.from({ length: 5 }, (_, i) => apply(text(`log${i}`, 42, 185 + i * 36, 718, 24, '', 16, FONT_18), {
     xcen: 0, txt_maxl: 64, pco: COL_DARK, vscope: 0
   })),
-  pressHotspot(17, 'btnClr', 664, 380, 114, 34, [
+  pressHotspot(16, 'btnClr', 664, 380, 114, 34, [
     `${H('histCnt')}=0`,
     `${HT('hist0')}=""`, `${HT('hist1')}=""`, `${HT('hist2')}=""`, `${HT('hist3')}=""`, `${HT('hist4')}=""`,
     ...renderHistoryLines()
   ]),
-  pressHotspot(17, 'btnBack', 636, 64, 140, 30, ['page 0']),
-  pressHotspot(17, 'btnHome', 12, 438, 112, 34, ['page 0']),
-  pressHotspot(17, 'btnMenu', 134, 438, 112, 34, ['page 1']),
+  pressHotspot(16, 'btnBack', 636, 64, 140, 30, ['page 0']),
+  pressHotspot(16, 'btnHome', 12, 438, 112, 34, ['page 0']),
+  pressHotspot(16, 'btnMenu', 134, 438, 112, 34, ['page 1']),
   buildLedTimer(),
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderHistoryLines())]),
   timer('tmUart', 50, buildUartParserLines(renderHistoryLines()))
@@ -1910,7 +1976,7 @@ event(histComps[0], 'codesloadend', [
   'recmod=1', ...clockLines, ...renderHistoryLines()
 ]);
 
-// ==================== PAGES 14..16: SERVICE MODE (pic = 18..20) ====================
+// ==================== PAGES 13..15: SERVICE MODE (pic = 17..19) ====================
 function buildStopAllLines(pageRenderLines) {
   return [
     ...txFixed(0x60, '0000'),
@@ -2020,7 +2086,7 @@ function renderSvcOutLines() {
 
 function buildSvcToggleBtn(row) {
   const [name, x, y, w, h, label, gVar, cmdId] = row;
-  const c = apply(text(name, x, y, w, h, `${label}: OFF`, 18, FONT_18), {
+  const c = apply(text(name, x, y, w, h, `${label}: OFF`, 17, FONT_18), {
     sta: 1, style: 1, borderw: 1, borderc: COL_PRESS_RING,
     bco: COL_WELL_OFF, pco: COL_DARK, txt_maxl: 24, vscope: 0
   });
@@ -2055,66 +2121,66 @@ const heaterPresets = [
 
 const svcOutComps = [
   pageRoot('svc_out'),
-  picture(18),
-  ...sharedChromeComponents(18),
-  apply(text('hStat', 424, 175, 334, 20, 'Mode: OFF | Duty: 0%', 18, FONT_18), {
+  picture(17),
+  ...sharedChromeComponents(17),
+  apply(text('hStat', 424, 175, 334, 20, 'Mode: OFF | Duty: 0%', 17, FONT_18), {
     xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0
   }),
-  apply(text('perVal', 453, 260, 98, 34, '1000ms', 18, FONT_18), { pco: COL_DARK, txt_maxl: 12, vscope: 0 }),
-  apply(text('tonVal', 631, 260, 98, 34, '500ms',  18, FONT_18), { pco: COL_DARK, txt_maxl: 12, vscope: 0 }),
+  apply(text('perVal', 453, 260, 98, 34, '1000ms', 17, FONT_18), { pco: COL_DARK, txt_maxl: 12, vscope: 0 }),
+  apply(text('tonVal', 631, 260, 98, 34, '500ms',  17, FONT_18), { pco: COL_DARK, txt_maxl: 12, vscope: 0 }),
   ...svcOutToggles.map(buildSvcToggleBtn),
-  pressHotspot(18, 'allOn',  38,  350, 160, 46, [
+  pressHotspot(17, 'allOn',  38,  350, 160, 46, [
     ...['svcP1', 'svcP2', 'svcP3', 'svcP4', 'svcP5'].map(g => `${H(g)}=1`),
     ...txFixed(0x61, '61'),
     ...svcOutToggles.slice(0, 5).flatMap(renderSvcToggleBtnLines)
   ]),
-  pressHotspot(18, 'allOff', 214, 350, 160, 46, [
+  pressHotspot(17, 'allOff', 214, 350, 160, 46, [
     ...['svcP1', 'svcP2', 'svcP3', 'svcP4', 'svcP5'].map(g => `${H(g)}=0`),
     ...txFixed(0x61, '60'),
     ...svcOutToggles.slice(0, 5).flatMap(renderSvcToggleBtnLines)
   ]),
   ...heaterPresets.map(([name, hx, hw, pay, hMode, hDuty]) =>
-    pressHotspot(18, name, hx, 204, hw, 36, [
+    pressHotspot(17, name, hx, 204, hw, 36, [
       `${H('svcHMode')}=${hMode}`,
       `${H('svcHDuty')}=${hDuty}`,
       ...txFixed(0x62, pay),
       ...renderSvcHeaterLines()
     ])
   ),
-  pressHotspot(18, 'hDual', 708, 204, 55, 36, [
+  pressHotspot(17, 'hDual', 708, 204, 55, 36, [
     `if(${H('svcHDuty')}==0)`, `{`, `${H('svcHDuty')}=50`, `}`,
     `${H('svcHMode')}=2`,
     ...buildDualHeaterTxLines(),
     ...renderSvcHeaterLines()
   ]),
-  pressHotspot(18, 'perDn', 418, 260, 32, 34, [
+  pressHotspot(17, 'perDn', 418, 260, 32, 34, [
     `if(${H('svcHPer')}>=200)`, `{`, `${H('svcHPer')}-=100`, `}else`, `{`, `${H('svcHPer')}=100`, `}`,
     `if(${H('svcHTon')}>${H('svcHPer')})`, `{`, `${H('svcHTon')}=${H('svcHPer')}`, `}`,
     `if(${H('svcHMode')}==2)`, `{`, ...buildDualHeaterTxLines(), `}`,
     ...renderSvcHeaterLines()
   ]),
-  pressHotspot(18, 'perUp', 554, 260, 32, 34, [
+  pressHotspot(17, 'perUp', 554, 260, 32, 34, [
     `if(${H('svcHPer')}<=59900)`, `{`, `${H('svcHPer')}+=100`, `}else`, `{`, `${H('svcHPer')}=60000`, `}`,
     `if(${H('svcHMode')}==2)`, `{`, ...buildDualHeaterTxLines(), `}`,
     ...renderSvcHeaterLines()
   ]),
-  pressHotspot(18, 'tonDn', 596, 260, 32, 34, [
+  pressHotspot(17, 'tonDn', 596, 260, 32, 34, [
     `if(${H('svcHTon')}>=100)`, `{`, `${H('svcHTon')}-=100`, `}else`, `{`, `${H('svcHTon')}=0`, `}`,
     `if(${H('svcHMode')}==2)`, `{`, ...buildDualHeaterTxLines(), `}`,
     ...renderSvcHeaterLines()
   ]),
-  pressHotspot(18, 'tonUp', 732, 260, 32, 34, [
+  pressHotspot(17, 'tonUp', 732, 260, 32, 34, [
     `${H('svcHTon')}+=100`,
     `if(${H('svcHTon')}>${H('svcHPer')})`, `{`, `${H('svcHTon')}=${H('svcHPer')}`, `}`,
     `if(${H('svcHMode')}==2)`, `{`, ...buildDualHeaterTxLines(), `}`,
     ...renderSvcHeaterLines()
   ]),
-  pressHotspot(18, 'tabSens', 214, 106, 184, 32, ['page 15']),
-  pressHotspot(18, 'tabBus',  406, 106, 184, 32, ['page 16']),
-  pressHotspot(18, 'btnStop', 636, 106, 142, 32, buildStopAllLines(renderSvcOutLines)),
-  pressHotspot(18, 'btnBack', 636, 64, 140, 30, ['page 1']),
-  pressHotspot(18, 'btnHome', 12, 438, 112, 34, ['page 0']),
-  pressHotspot(18, 'btnMenu', 134, 438, 112, 34, ['page 1']),
+  pressHotspot(17, 'tabSens', 214, 106, 184, 32, ['page 14']),
+  pressHotspot(17, 'tabBus',  406, 106, 184, 32, ['page 15']),
+  pressHotspot(17, 'btnStop', 636, 106, 142, 32, buildStopAllLines(renderSvcOutLines)),
+  pressHotspot(17, 'btnBack', 636, 64, 140, 30, ['page 1']),
+  pressHotspot(17, 'btnHome', 12, 438, 112, 34, ['page 0']),
+  pressHotspot(17, 'btnMenu', 134, 438, 112, 34, ['page 1']),
   buildLedTimer(),
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderSvcOutLines())]),
   timer('tmUart', 50, buildUartParserLines(renderSvcOutLines()))
@@ -2137,21 +2203,21 @@ function renderSvcSensLines() {
 
 const svcSensComps = [
   pageRoot('svc_sens'),
-  picture(19),
-  ...sharedChromeComponents(19),
-  ...[0, 1, 2, 3].map(i => apply(text(`pt${i}`, 132, 182 + i * 44, 256, 26, '--', 19, FONT_18), {
+  picture(18),
+  ...sharedChromeComponents(18),
+  ...[0, 1, 2, 3].map(i => apply(text(`pt${i}`, 132, 182 + i * 44, 256, 26, '--', 18, FONT_18), {
     xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0
   })),
-  apply(text('spiVal',  42,  368, 346, 26, '--', 19, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
-  apply(text('dsVal',   492, 179, 264, 26, '--', 19, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
-  apply(text('wlVal',   492, 225, 264, 26, '--', 19, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
-  apply(text('p130Val', 444, 332, 312, 28, '--', 19, FONT_18), { xcen: 1, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
-  pressHotspot(19, 'tabOut',  22,  106, 184, 32, ['page 14']),
-  pressHotspot(19, 'tabBus',  406, 106, 184, 32, ['page 16']),
-  pressHotspot(19, 'btnStop', 636, 106, 142, 32, buildStopAllLines(renderSvcSensLines)),
-  pressHotspot(19, 'btnBack', 636, 64, 140, 30, ['page 1']),
-  pressHotspot(19, 'btnHome', 12, 438, 112, 34, ['page 0']),
-  pressHotspot(19, 'btnMenu', 134, 438, 112, 34, ['page 1']),
+  apply(text('spiVal',  42,  368, 346, 26, '--', 18, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
+  apply(text('dsVal',   492, 179, 264, 26, '--', 18, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
+  apply(text('wlVal',   492, 225, 264, 26, '--', 18, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
+  apply(text('p130Val', 444, 332, 312, 28, '--', 18, FONT_18), { xcen: 1, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
+  pressHotspot(18, 'tabOut',  22,  106, 184, 32, ['page 13']),
+  pressHotspot(18, 'tabBus',  406, 106, 184, 32, ['page 15']),
+  pressHotspot(18, 'btnStop', 636, 106, 142, 32, buildStopAllLines(renderSvcSensLines)),
+  pressHotspot(18, 'btnBack', 636, 64, 140, 30, ['page 1']),
+  pressHotspot(18, 'btnHome', 12, 438, 112, 34, ['page 0']),
+  pressHotspot(18, 'btnMenu', 134, 438, 112, 34, ['page 1']),
   buildLedTimer(),
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderSvcSensLines())]),
   timer('tmUart', 50, buildUartParserLines(renderSvcSensLines()))
@@ -2170,32 +2236,32 @@ function renderSvcBusLines() {
 
 const svcBusComps = [
   pageRoot('svc_bus'),
-  picture(20),
-  ...sharedChromeComponents(20),
-  apply(text('eepVal', 44,  182, 342, 26, '--', 20, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
-  apply(text('p25Val', 44,  320, 342, 26, '--', 20, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
-  apply(text('u1Val',  444, 204, 312, 26, '--', 20, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
-  apply(text('u2Val',  444, 272, 312, 26, '--', 20, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
-  pressHotspot(20, 'eepRun', 38,  224, 354, 38, txFixed(0x64, '1')),
-  pressHotspot(20, 'p25Arm', 38,  364, 84,  38, [`${H('svcP25A')}=1`, ...txFixed(0x65, '1')]),
-  pressHotspot(20, 'p25Dis', 128, 364, 84,  38, [`${H('svcP25A')}=0`, ...txFixed(0x65, '0')]),
-  pressHotspot(20, 'p25Pul', 218, 364, 84,  38, txFixed(0x65, '3')),
-  pressHotspot(20, 'p25Clr', 308, 364, 84,  38, txFixed(0x65, '2')),
-  pressHotspot(20, 'uPing',  438, 364, 156, 38, txFixed(0x66, '1')),
-  pressHotspot(20, 'uRst',   606, 364, 156, 38, txFixed(0x66, '0')),
-  pressHotspot(20, 'tabOut',  22,  106, 184, 32, ['page 14']),
-  pressHotspot(20, 'tabSens', 214, 106, 184, 32, ['page 15']),
-  pressHotspot(20, 'btnStop', 636, 106, 142, 32, buildStopAllLines(renderSvcBusLines)),
-  pressHotspot(20, 'btnBack', 636, 64, 140, 30, ['page 1']),
-  pressHotspot(20, 'btnHome', 12, 438, 112, 34, ['page 0']),
-  pressHotspot(20, 'btnMenu', 134, 438, 112, 34, ['page 1']),
+  picture(19),
+  ...sharedChromeComponents(19),
+  apply(text('eepVal', 44,  182, 342, 26, '--', 19, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
+  apply(text('p25Val', 44,  320, 342, 26, '--', 19, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
+  apply(text('u1Val',  444, 204, 312, 26, '--', 19, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
+  apply(text('u2Val',  444, 272, 312, 26, '--', 19, FONT_18), { xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0 }),
+  pressHotspot(19, 'eepRun', 38,  224, 354, 38, txFixed(0x64, '1')),
+  pressHotspot(19, 'p25Arm', 38,  364, 84,  38, [`${H('svcP25A')}=1`, ...txFixed(0x65, '1')]),
+  pressHotspot(19, 'p25Dis', 128, 364, 84,  38, [`${H('svcP25A')}=0`, ...txFixed(0x65, '0')]),
+  pressHotspot(19, 'p25Pul', 218, 364, 84,  38, txFixed(0x65, '3')),
+  pressHotspot(19, 'p25Clr', 308, 364, 84,  38, txFixed(0x65, '2')),
+  pressHotspot(19, 'uPing',  438, 364, 156, 38, txFixed(0x66, '1')),
+  pressHotspot(19, 'uRst',   606, 364, 156, 38, txFixed(0x66, '0')),
+  pressHotspot(19, 'tabOut',  22,  106, 184, 32, ['page 13']),
+  pressHotspot(19, 'tabSens', 214, 106, 184, 32, ['page 14']),
+  pressHotspot(19, 'btnStop', 636, 106, 142, 32, buildStopAllLines(renderSvcBusLines)),
+  pressHotspot(19, 'btnBack', 636, 64, 140, 30, ['page 1']),
+  pressHotspot(19, 'btnHome', 12, 438, 112, 34, ['page 0']),
+  pressHotspot(19, 'btnMenu', 134, 438, 112, 34, ['page 1']),
   buildLedTimer(),
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderSvcBusLines())]),
   timer('tmUart', 50, buildUartParserLines(renderSvcBusLines()))
 ];
 event(svcBusComps[0], 'codesloadend', ['recmod=1', ...clockLines, ...renderSvcBusLines()]);
 
-// ==================== PAGE 17: STARTUP HARDWARE SELF-CHECK (pic = 21) ====================
+// ==================== PAGE 16: STARTUP HARDWARE SELF-CHECK (pic = 20) ====================
 const startupMsgs = [
   'Checking PT1000 4-CH & SPI...',
   'Checking DS18B20 Sensor (P0.22)...',
@@ -2264,20 +2330,20 @@ function renderStartupLines() {
 
 const startupComps = [
   pageRoot('startup'),
-  picture(21),
+  picture(20),
   ...Array.from({ length: 8 }, (_, i) => {
     const iy = 97 + i * 32;
     return apply(picture(CHK_BASE), {
       objname: `chkI${i}`, x: 520, y: iy, w: 18, h: 18, endx: 537, endy: iy + 17, vscope: 0
     });
   }),
-  apply(text('bootMsg', 34, 409, 520, 20, 'Initializing hardware self-check...', 21, FONT_18), {
+  apply(text('bootMsg', 34, 409, 520, 20, 'Initializing hardware self-check...', 20, FONT_18), {
     xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0
   }),
-  apply(text('bootPct', 560, 409, 82, 20, '0%', 21, FONT_18), {
+  apply(text('bootPct', 560, 409, 82, 20, '0%', 20, FONT_18), {
     xcen: 2, pco: COL_BLUE, txt_maxl: 8, vscope: 0
   }),
-  pressHotspot(21, 'btnSkip', 668, 406, 110, 56, ['page 0']),
+  pressHotspot(20, 'btnSkip', 668, 406, 110, 56, ['page 0']),
   number('bootStep', 0), number('bootTick', 0), number('bootPctV', 0), number('bootDone', 0),
   number('nTmp', 0), number('nMin', 0), number('nSec', 0),
   number('rxF0', 0), number('rxF1', 0), number('rxF2', 0), number('rxF3', 0), number('rxF4', 0), number('rxF5', 0),
@@ -2304,7 +2370,7 @@ event(startupComps[0], 'codesloadend', [
   ...renderStartupLines()
 ]);
 
-// ==================== SERIALIZE & SEAL (18 PAGES + 35 ICON SPRITES) ====================
+// ==================== SERIALIZE & SEAL (17 PAGES + 40 ICON SPRITES) ====================
 const pageDefs = [
   ['home', homeComps],
   ['menu', menuComps],
@@ -2313,7 +2379,6 @@ const pageDefs = [
   ['cal_oper', calOperComps],
   ['cal_sens', calSensComps],
   ['cal_pid', calPidComps],
-  ['barcode', barcodeComps],
   ['cal_edit', calEditComps],
   ['rtc_time', rtcTimeComps],
   ['rtc_date', rtcDateComps],
@@ -2402,7 +2467,7 @@ crc.sealManifest(main);
 
 // NEVER write rtc0..rtc6 inside Program.s
 const program = Buffer.from(
-  `// May Ra Dong v2 - 18 Pages (Radiometer Style + Service Mode + Startup)\r\nint sys0=0,sys1=0,sys2=0\r\nbaud=115200\r\ndim=100\r\nvolume=${DEFAULT_VOLUME}\r\nrecmod=1\r\npage 17\r\n`,
+  `// May Ra Dong v2 - 17 Pages (Radiometer Style + Service Mode + Startup)\r\nint sys0=0,sys1=0,sys2=0\r\nbaud=115200\r\ndim=100\r\nvolume=${DEFAULT_VOLUME}\r\nrecmod=1\r\npage 16\r\n`,
   'ascii'
 );
 

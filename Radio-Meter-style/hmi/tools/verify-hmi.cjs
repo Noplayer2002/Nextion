@@ -10,14 +10,14 @@ const { readHmi } = require(path.join(toolsRef, 'read-hmi.cjs'));
 const proto = require(path.join(toolsRef, 'protocol.js'));
 const { createMachine, register } = require(path.join(toolsRef, 'nextion-script-vm.cjs'));
 
-const WIFI_BASE = 22;
-const USB_BASE = 26;
-const WL_BASE = 30;
-const START_UP_PIC = 51;
-const START_DOWN_PIC = 52;
-const LED_BASE = 53;
-const CHK_BASE = 57;
-const PLAY_BASE = 62;
+const WIFI_BASE = 21;
+const USB_BASE = 25;
+const WL_BASE = 29;
+const START_UP_PIC = 50;
+const START_DOWN_PIC = 51;
+const LED_BASE = 52;
+const CHK_BASE = 56;
+const PLAY_BASE = 61;
 
 const defaultPrimary = path.join(v2Root, 'hmi/build/may_ra_dong_v2.HMI');
 const defaultFallback = path.join(v2Root, 'hmi/build/may_ra_dong_v2_updated.HMI');
@@ -32,11 +32,18 @@ const crcRes = crc.validate(raw);
 assert.equal(crcRes.valid, true, 'HMI CRC validation failed: ' + JSON.stringify(crcRes));
 
 const hmi = readHmi(hmiPath);
-assert.equal(hmi.pages.length, 18, 'Expected 18 pages');
+assert.equal(hmi.pages.length, 17, 'Expected 17 pages');
 assert.deepEqual(
   hmi.pages.map(p => p.name),
-  ['home', 'menu', 'network', 'datetime', 'cal_oper', 'cal_sens', 'cal_pid', 'barcode', 'cal_edit', 'rtc_time', 'rtc_date', 'rtc_key', 'info', 'history', 'svc_out', 'svc_sens', 'svc_bus', 'startup']
+  ['home', 'menu', 'network', 'datetime', 'cal_oper', 'cal_sens', 'cal_pid', 'cal_edit', 'rtc_time', 'rtc_date', 'rtc_key', 'info', 'history', 'svc_out', 'svc_sens', 'svc_bus', 'startup']
 );
+for (let pg = 0; pg <= 6; pg++) {
+  assert.equal(
+    hmi.pages[pg].components.find(c => c.attributes.objname === 'btnBarc'),
+    undefined,
+    `btnBarc footer button must be removed from page ${pg}`
+  );
+}
 
 // 1. Audit Program.s (volume=75, NEVER write rtc0..rtc6) and all events for unsafe RTC writes
 const programTxt = hmi.program.toString('latin1');
@@ -215,7 +222,7 @@ assert.equal(vm.context.btnPlayA.pic, PLAY_BASE, 'btnPlayA must rest at Play Rea
 assert.equal(vm.context.stZoneA.txt, 'Ready');
 pressDown(0, 'btnPlayA');
 assert.equal(vm.context.btnPlayA.pic, PLAY_BASE + 1, 'btnPlayA press-down must swap to sunken sprite');
-for (const [pg, name] of [[0, 'barA'], [0, 'barB'], [0, 'upA'], [0, 'upB'], [0, 'btnSave'], [0, 'btnLogs'], [1, 'navNet'], [4, 'edit0'], [13, 'btnClr']]) {
+for (const [pg, name] of [[0, 'barA'], [0, 'barB'], [0, 'upA'], [0, 'upB'], [0, 'btnSave'], [0, 'btnLogs'], [1, 'navNet'], [4, 'edit0'], [12, 'btnClr']]) {
   const evDown = findComp(pg, name).events.find(e => e.kind === 'codesdown');
   assert.ok(evDown && evDown.lines.length > 0, `Hotspot ${name} on page ${pg} must have sunken codesdown effect`);
 }
@@ -272,15 +279,52 @@ assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x18, '20261123
 assert.equal(vm.home.gRunB.val, 0);
 assert.equal(vm.home.gRun.val, 0);
 
-// Return LPC to Ready 0000 for remaining tests & check barA/barB shortcuts to Barcode page 7
+// Return LPC to Ready 0000 & verify 5-second inline barcode overlay per Zone on Home
 vm.push(proto.encode(0x31, '0000'));
 runTimer(0, 'tmUart');
+assert.equal(vm.context.bcSecA.val, 0);
+assert.equal(vm.context.bcAHdr.visible, false);
+assert.equal(vm.context.btnPlayA.visible, true);
+
 clickHotspot(0, 'barA');
-assert.equal(vm.context.page, 7, 'barA must open Barcode page 7');
-bindPage(0);
+assert.equal(vm.context.page, 0, 'barA must stay on Home page');
+assert.equal(vm.context.bcSecA.val, 5);
+assert.equal(vm.context.bcAHdr.visible, true);
+assert.equal(vm.context.bcAHdr.txt, 'ZONE A - BAGS (5s)');
+assert.equal(vm.context.bcA0.visible, true);
+assert.equal(vm.context.bcA0.txt, ' 01: BAG-A01');
+assert.equal(vm.context.bcA1.txt, ' 02: --');
+assert.equal(vm.context.btnPlayA.visible, false, 'PlayA must hide while Zone A barcode list is shown');
+assert.equal(vm.context.tmA.visible, false, 'tmA must hide while Zone A barcode list is shown');
+assert.equal(vm.context.btnPlayB.visible, true, 'Zone B must stay normal while Zone A shows barcodes');
+
+for (let t = 0; t < 4; t++) runTimer(0, 'tmClk');
+assert.equal(vm.context.bcSecA.val, 1);
+assert.equal(vm.context.bcAHdr.txt, 'ZONE A - BAGS (1s)');
+assert.equal(vm.context.bcA0.visible, true);
+
+runTimer(0, 'tmClk'); // 5th tick -> restores Zone A view
+assert.equal(vm.context.bcSecA.val, 0);
+assert.equal(vm.context.bcAHdr.visible, false);
+assert.equal(vm.context.bcA0.visible, false);
+assert.equal(vm.context.btnPlayA.visible, true);
+assert.equal(vm.context.tmA.visible, true);
+
+// Zone B 5s overlay check + 32-space FC01 clear
 clickHotspot(0, 'barB');
-assert.equal(vm.context.page, 7, 'barB must open Barcode page 7');
-bindPage(0);
+assert.equal(vm.context.bcSecB.val, 5);
+assert.equal(vm.context.bcBHdr.txt, 'ZONE B - BAGS (5s)');
+assert.equal(vm.context.bcB0.visible, true);
+assert.equal(vm.context.bcB0.txt, ' 09: BAG-B09');
+assert.equal(vm.context.btnPlayB.visible, false);
+for (let t = 0; t < 5; t++) runTimer(0, 'tmClk');
+assert.equal(vm.context.bcSecB.val, 0);
+assert.equal(vm.context.bcB0.visible, false);
+assert.equal(vm.context.btnPlayB.visible, true);
+
+vm.push(proto.encode(0x01, ' '.repeat(32)));
+runTimer(0, 'tmUart');
+assert.equal(vm.context.bagsA.txt, '0/8', 'Clearing FC01 with 32 spaces must update Zone A count');
 
 // Test Home Save W40 guard (must adjust SP first)
 vm.tx.length = 0;
@@ -297,17 +341,17 @@ runTimer(0, 'tmUart');
 assert.equal(vm.home.cfgPending.val, 0);
 assert.equal(vm.home.cfgResult.val, 1);
 
-// Info page (12) live diagnostics (Board temp only; no Error/Mask rows)
-bindPage(12);
+// Info page (11) live diagnostics (Board temp only; no Error/Mask rows)
+bindPage(11);
 assert.equal(vm.context.infBoard.txt, '42.5 C');
-assert.equal(findComp(12, 'infErr'), undefined, 'infErr must be removed from info page');
-assert.equal(findComp(12, 'infMask'), undefined, 'infMask must be removed from info page');
+assert.equal(findComp(11, 'infErr'), undefined, 'infErr must be removed from info page');
+assert.equal(findComp(11, 'infMask'), undefined, 'infMask must be removed from info page');
 assert.equal(vm.home.errHex.txt, 'E003');
 assert.equal(vm.home.rxMask.val, 3);
 
 // Test Water Level red >40C sprite (W12 = 415 -> 41.5C)
 vm.push(proto.encode(0x12, '415'));
-runTimer(12, 'tmUart');
+runTimer(11, 'tmUart');
 assert.equal(vm.context.wl.pic, WL_BASE + 17 + 3, 'Water level 3 @ 41.5C should use red lvl 3 sprite');
 
 // Test Menu -> Network + telemetry persistence across >8s without timeout reset
@@ -344,27 +388,27 @@ assert.equal(vm.home.tempZoneAVal.val, 380, 'Updating W14 must update Zone A cac
 assert.equal(vm.context.tempMain.txt, '41.5', 'Updating W14 must preserve Bath Temp W12');
 assert.equal(vm.home.tempZoneBVal.val, 372, 'Updating W14 must preserve Zone B W15');
 
-bindPage(12);
+bindPage(11);
 assert.equal(vm.context.infBoard.txt, '42.5 C', 'Info board temp W11 must persist without timeout');
 
-// Test Calibration pages (4, 5, 6, 8) including W43=Max / W44=Min and Save+readback on W41
+// Test Calibration pages (4, 5, 6, 7) including W43=Max / W44=Min and Save+readback on W41
 bindPage(4);
 assert.equal(vm.context.v3.txt, '35.0', 'Tile 3 must display W44 Minimum');
 assert.equal(vm.context.v4.txt, '42.0', 'Tile 4 must display W43 Maximum');
 
 clickHotspot(4, 'edit1');
-assert.equal(vm.context.page, 8);
-bindPage(8);
+assert.equal(vm.context.page, 7);
+bindPage(7);
 vm.tx.length = 0;
-clickHotspot(8, 'clear');
-clickHotspot(8, 'key5'); // 6
-clickHotspot(8, 'key7'); // 8
-clickHotspot(8, 'key11'); // .
-clickHotspot(8, 'key4'); // 5
-clickHotspot(8, 'send');
+clickHotspot(7, 'clear');
+clickHotspot(7, 'key5'); // 6
+clickHotspot(7, 'key7'); // 8
+clickHotspot(7, 'key11'); // .
+clickHotspot(7, 'key4'); // 5
+clickHotspot(7, 'send');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x41, '0685'));
 vm.push(proto.encode(0x41, '0685'));
-runTimer(8, 'tmUart');
+runTimer(7, 'tmUart');
 assert.equal(vm.home.cfgPending.val, 0);
 assert.equal(vm.home.cfgResult.val, 1);
 assert.equal(vm.context.confirmed.txt, '68.5');
@@ -375,32 +419,23 @@ assert.equal(vm.context.s1R.txt, '100.2');
 bindPage(6);
 assert.equal(vm.context.pidKp.txt, '12.5');
 
-// Test Barcode page (7) + 32-space clear
-bindPage(7);
-assert.equal(vm.context.cntA.txt, '1 / 8');
-assert.equal(vm.context.bc0.txt, 'BAG-A01');
-vm.push(proto.encode(0x01, ' '.repeat(32)));
-runTimer(7, 'tmUart');
-assert.equal(vm.context.cntA.txt, '0 / 8');
-assert.equal(vm.context.bc0.txt, '--');
-
 // Test RTC editor + val0 tap to keypad (no overlapping tap0..tap2) + leap-year validation
 bindPage(3);
 clickHotspot(3, 'edDate');
-assert.equal(vm.context.page, 10);
-bindPage(10);
-assert.equal(findComp(9, 'tap0'), undefined, 'tap0 must be removed from rtc_time to prevent overlap');
-assert.equal(findComp(10, 'tap0'), undefined, 'tap0 must be removed from rtc_date to prevent overlap');
-pressDown(10, 'val0');
-clickHotspot(10, 'val0');
-assert.equal(vm.context.page, 11, 'Tapping val0 directly must open rtc_key');
+assert.equal(vm.context.page, 9);
+bindPage(9);
+assert.equal(findComp(8, 'tap0'), undefined, 'tap0 must be removed from rtc_time to prevent overlap');
+assert.equal(findComp(9, 'tap0'), undefined, 'tap0 must be removed from rtc_date to prevent overlap');
+pressDown(9, 'val0');
+clickHotspot(9, 'val0');
+assert.equal(vm.context.page, 10, 'Tapping val0 directly must open rtc_key');
 assert.equal(vm.home.edSel.val, 0);
-bindPage(10);
+bindPage(9);
 vm.home.edYear.val = 2025; vm.home.edMonth.val = 2; vm.home.edDay.val = 29;
-clickHotspot(10, 'save');
-assert.equal(vm.context.page, 10);
+clickHotspot(9, 'save');
+assert.equal(vm.context.page, 9);
 vm.home.edYear.val = 2024;
-clickHotspot(10, 'save');
+clickHotspot(9, 'save');
 assert.equal(vm.context.page, 3);
 assert.equal(vm.context.rtc0, 2024);
 
@@ -418,23 +453,19 @@ assert.equal(vm.home.gRun.val, 0);
 assert.equal(vm.context.btnPlayA.pic, PLAY_BASE + 2);
 assert.equal(vm.context.btnPlayA.touchEnabled, false, 'After Done on W31==0004, Play locks until W31==0000');
 clickHotspot(0, 'btnLogs');
-assert.equal(vm.context.page, 13);
-bindPage(13);
+assert.equal(vm.context.page, 12);
+bindPage(12);
 assert.equal(vm.context.hCount.txt, '2 records');
 assert.match(vm.context.log0.txt, /Completed/);
-clickHotspot(13, 'btnClr');
+clickHotspot(12, 'btnClr');
 assert.equal(vm.context.hCount.txt, '0 records');
 assert.match(vm.context.log0.txt, /No runs recorded/);
 
-// Test Menu -> Service (14..16), Barcode btnBack -> 0, and Service Mode RX/TX
-bindPage(7);
-clickHotspot(7, 'btnBack');
-assert.equal(vm.context.page, 0, 'Barcode Back to Home must jump to page 0');
-
+// Test Menu -> Service (13..15) and Service Mode RX/TX
 bindPage(1);
 clickHotspot(1, 'navSvc');
-assert.equal(vm.context.page, 14, 'Menu Service tile must open svc_out (page 14)');
-bindPage(14);
+assert.equal(vm.context.page, 13, 'Menu Service tile must open svc_out (page 13)');
+bindPage(13);
 vm.push([
   proto.encode(0x50, '101001010105001'),
   proto.encode(0x51, '1,368,11429,0'),
@@ -450,7 +481,7 @@ vm.push([
   proto.encode(0x5B, '128,14,0,1'),
   proto.encode(0x5C, '4,0,0,1')
 ].join(''));
-for (let i = 0; i < 4; i++) runTimer(14, 'tmUart');
+for (let i = 0; i < 4; i++) runTimer(13, 'tmUart');
 assert.equal(vm.context.p1Btn.txt, 'P1: ON');
 assert.equal(vm.context.p3Btn.txt, 'P3: ON');
 assert.equal(vm.context.fanBtn.txt, 'Fan P1.29: ON');
@@ -458,18 +489,18 @@ assert.equal(vm.context.ledGBtn.txt, 'Run LED: ON');
 assert.equal(vm.context.hStat.txt, 'Mode: Direct PWM | Duty: 50%');
 
 vm.tx.length = 0;
-pressDown(14, 'p2Btn');
-clickHotspot(14, 'p2Btn');
+pressDown(13, 'p2Btn');
+clickHotspot(13, 'p2Btn');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x61, '21'));
 assert.equal(vm.context.p2Btn.txt, 'P2: ON');
 
 vm.tx.length = 0;
-clickHotspot(14, 'hDual');
+clickHotspot(13, 'hDual');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x62, '20500100000500'));
 assert.match(vm.context.hStat.txt, /Dual/);
 
 vm.tx.length = 0;
-clickHotspot(14, 'btnStop');
+clickHotspot(13, 'btnStop');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x60, '0000'));
 assert.equal(vm.context.p1Btn.txt, 'P1: OFF');
 assert.equal(vm.context.p2Btn.txt, 'P2: OFF');
@@ -478,96 +509,96 @@ assert.equal(vm.context.hStat.txt, 'Mode: OFF | Duty: 0%');
 
 // Test W5D Dual T / Ton RX + hDual + perUp / tonDn / perDn clamp TX
 vm.push(proto.encode(0x5D, '0200000800'));
-runTimer(14, 'tmUart');
+runTimer(13, 'tmUart');
 assert.equal(vm.context.perVal.txt, '2000ms');
 assert.equal(vm.context.tonVal.txt, '800ms');
 
 vm.tx.length = 0;
-clickHotspot(14, 'hDual');
+clickHotspot(13, 'hDual');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x62, '20500200000800'));
 assert.equal(vm.context.hStat.txt, 'Mode: Dual | 50% | 2000/800ms');
 
 vm.tx.length = 0;
-clickHotspot(14, 'perUp');
+clickHotspot(13, 'perUp');
 assert.equal(vm.context.perVal.txt, '2100ms');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x62, '20500210000800'));
 
 vm.tx.length = 0;
-clickHotspot(14, 'tonDn');
+clickHotspot(13, 'tonDn');
 assert.equal(vm.context.tonVal.txt, '700ms');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x62, '20500210000700'));
 
 vm.home.svcHPer.val = 500;
 vm.home.svcHTon.val = 500;
 vm.tx.length = 0;
-clickHotspot(14, 'perDn');
+clickHotspot(13, 'perDn');
 assert.equal(vm.home.svcHPer.val, 400);
 assert.equal(vm.home.svcHTon.val, 400);
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x62, '20500040000400'));
 
 vm.tx.length = 0;
-clickHotspot(14, 'btnStop');
+clickHotspot(13, 'btnStop');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x60, '0000'));
 assert.equal(vm.context.hStat.txt, 'Mode: OFF | Duty: 0%');
 
-clickHotspot(14, 'tabSens');
-assert.equal(vm.context.page, 15);
-bindPage(15);
+clickHotspot(13, 'tabSens');
+assert.equal(vm.context.page, 14);
+bindPage(14);
 assert.equal(vm.context.pt0.txt, '36.8 C | 1142.9 R | OK');
 assert.equal(vm.context.spiVal.txt, 'SPI:OK(55/AA) DRDY:OK 62ms');
 assert.equal(vm.context.dsVal.txt, '42.5 C | 12bit | CRC:OK');
 assert.equal(vm.context.wlVal.txt, 'Lv 3 [P2.7:0 P2.8:0 P2.9:0]');
 assert.equal(vm.context.p130Val.txt, 'ADC:2048 (1650mV / 1.65V)');
-assert.equal(findComp(15, 'mDs28'), undefined, 'DS28 mode button must be removed from svc_sens');
-assert.equal(findComp(15, 'mAdc'), undefined, 'P1.30 is ADC-only without mode toggle');
+assert.equal(findComp(14, 'mDs28'), undefined, 'DS28 mode button must be removed from svc_sens');
+assert.equal(findComp(14, 'mAdc'), undefined, 'P1.30 is ADC-only without mode toggle');
 
-clickHotspot(15, 'tabBus');
-assert.equal(vm.context.page, 16);
-bindPage(16);
+clickHotspot(14, 'tabBus');
+assert.equal(vm.context.page, 15);
+bindPage(15);
 assert.equal(vm.context.eepVal.txt, '0x50 ACK | Bus:1/1 | RW:PASS');
 assert.equal(vm.context.p25Val.txt, 'ARM Up L:1/1 IRQ:0 OK');
 assert.equal(vm.context.u1Val.txt, 'TX:128 RX:14 ERR:0 OK');
 assert.equal(vm.context.u2Val.txt, 'TX:4 RX:0 ERR:0 OK');
 vm.tx.length = 0;
-clickHotspot(16, 'eepRun');
+clickHotspot(15, 'eepRun');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x64, '1'));
 vm.tx.length = 0;
-clickHotspot(16, 'p25Clr');
+clickHotspot(15, 'p25Clr');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x65, '2'));
 vm.tx.length = 0;
-clickHotspot(16, 'uPing');
+clickHotspot(15, 'uPing');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x66, '1'));
 
 // Robustness checks: codesloadend recmod=1, garbage + bad-LRC + split-frame recovery, CSV edge cases, W33 mask
-for (const pgIdx of [0, 14, 15, 16, 17]) {
+for (const pgIdx of [0, 13, 14, 15, 16]) {
   vm.context.recmod = 0;
   bindPage(pgIdx);
   assert.equal(vm.context.recmod, 1, `codesloadend on page ${pgIdx} must set recmod=1`);
 }
 
-// Page 17: Startup Hardware Self-Check (W5E compact checkmark sprites + loading bar + auto-enter Home)
-assert.ok(/\bpage\s+17\b/.test(programTxt), 'Program.s must boot into startup page 17');
-bindPage(17);
+// Page 16: Startup Hardware Self-Check (W5E compact checkmark sprites + loading bar + auto-enter Home)
+assert.ok(/\bpage\s+16\b/.test(programTxt), 'Program.s must boot into startup page 16');
+bindPage(16);
 assert.equal(vm.context.bootPct.txt, '0%');
 assert.equal(vm.context.chkI0.pic, CHK_BASE + 1, 'Row 0 must start in CHECK sprite');
 assert.equal(vm.context.chkI7.pic, CHK_BASE, 'Row 7 must start in WAIT sprite');
 // Feed W5E with step=8, pct=100, pass=0xDF (bit5=0), fail=0x20 (P2.5 IRQ fault)
 vm.push(proto.encode(0x5E, '8,100,223,32'));
-runTimer(17, 'tmUart');
+runTimer(16, 'tmUart');
 assert.equal(vm.home.bootLive.val, 1, 'W5E must mark bootLive=1');
 assert.equal(vm.home.bootTarget.val, 8, 'W5E must set bootTarget=8');
-for (let step = 0; step < 8; step++) runTimer(17, 'tmBoot');
+for (let step = 0; step < 8; step++) runTimer(16, 'tmBoot');
 assert.equal(vm.context.bootPct.txt, '100%', 'Startup progress must reach 100% after 8 steps');
 assert.equal(vm.context.chkI0.pic, CHK_BASE + 2, 'Row 0 (PT1000 & SPI) must show green checkmark sprite');
 assert.equal(vm.context.chkI5.pic, CHK_BASE + 3, 'Row 5 (P2.5 IRQ bit5) must show red cross sprite');
 assert.equal(vm.context.chkI6.pic, CHK_BASE + 2, 'Row 6 (Actuators excl. Drain) must show green checkmark sprite');
 assert.equal(vm.context.chkI7.pic, CHK_BASE + 2, 'Row 7 (UART1 & UART2) must show green checkmark sprite');
 // 6 ticks hold at 100% -> auto-enter page 0 (Home)
-for (let t = 0; t < 6; t++) runTimer(17, 'tmBoot');
+for (let t = 0; t < 6; t++) runTimer(16, 'tmBoot');
 assert.equal(vm.context.page, 0, 'Startup must auto-enter Home (page 0) after completion');
 // Manual btnSkip must immediately jump to Home
-bindPage(17);
-clickHotspot(17, 'btnSkip');
+bindPage(16);
+clickHotspot(16, 'btnSkip');
 assert.equal(vm.context.page, 0, 'btnSkip must jump directly to Home');
 bindPage(0);
 
@@ -577,12 +608,12 @@ runTimer(0, 'tmUart');
 assert.equal(vm.home.netLocal.txt, '192.168.1.45', 'Invalid IPv4 must not overwrite netLocal');
 
 // Edge cases for W51..W5A CSV formatting (negative temp, 2-digit mV frac, NO ACK, RW:WAIT/FAIL, DIS Dn FLT)
-bindPage(15);
+bindPage(14);
 const badLrcFrame = ':W510D1,250,10973,000\r\n';
 const splitW59 = proto.encode(0x59, '0,80,1,1,0,32');
 const halfAt = Math.floor(splitW59.length / 2);
 vm.push('NOISE\r\n' + badLrcFrame + splitW59.slice(0, halfAt));
-runTimer(15, 'tmUart');
+runTimer(14, 'tmUart');
 vm.push([
   splitW59.slice(halfAt),
   proto.encode(0x51, '1,-5,9980,0'),
@@ -591,7 +622,7 @@ vm.push([
   proto.encode(0x5A, '0,2,0,1,1,7'),
   proto.encode(0x33, '2')
 ].join(''));
-runTimer(15, 'tmUart');
+runTimer(14, 'tmUart');
 assert.equal(vm.context.pt0.txt, '-0.5 C | 998.0 R | OK', 'Negative sub-zero W51 temp must format as -0.5');
 assert.equal(vm.context.dsVal.txt, '-12.5 C | 12bit | CRC:OK', 'Negative W56 temp must format cleanly');
 assert.equal(vm.context.p130Val.txt, 'ADC:1300 (1050mV / 1.05V)', 'W58 mV fraction < 10 must zero-pad to 1.05V');
@@ -605,10 +636,10 @@ bindPage(0);
 vm.sounds.length = 0;
 pressDown(0, 'btnPlayA');
 pressDown(0, 'upA');
-bindPage(14);
-pressDown(14, 'p1Btn');
-bindPage(9);
-pressDown(9, 'val0');
+bindPage(13);
+pressDown(13, 'p1Btn');
+bindPage(8);
+pressDown(8, 'val0');
 assert.deepEqual(
   vm.sounds,
   Array.from({ length: 4 }, () => ({ ch: 0, id: 0, loop: 0 })),
@@ -642,20 +673,20 @@ vm.sounds.length = 0;
 runTimer(0, 'tmClk');
 assert.deepEqual(vm.sounds, [{ ch: 1, id: 1, loop: 0 }], 'Timer reaching 00:00 must emit ch1 done chime');
 
-bindPage(17);
+bindPage(16);
 vm.home.bootLive.val = 1;
 vm.home.bootFail.val = 0;
 vm.home.bootTarget.val = 8;
 vm.context.bootStep.val = 8;
 vm.context.bootDone.val = 0;
 vm.sounds.length = 0;
-runTimer(17, 'tmBoot');
+runTimer(16, 'tmBoot');
 assert.deepEqual(vm.sounds, [{ ch: 1, id: 1, loop: 0 }], 'Startup POST pass must emit ch1 ready chime');
 
 vm.home.bootFail.val = 1;
 vm.context.bootDone.val = 0;
 vm.sounds.length = 0;
-runTimer(17, 'tmBoot');
+runTimer(16, 'tmBoot');
 assert.deepEqual(vm.sounds, [{ ch: 1, id: 2, loop: 0 }], 'Startup POST fault must emit ch1 alarm');
 
 // Verify all HTML presets pass protocol.decode

@@ -117,6 +117,7 @@ function createMachine(definitions=[],initial={}){
  context.__printh=hex=>tx.push(...Buffer.from(hex.replace(/\s/g,''),'hex'));
  context.__page=id=>{context.page=id;};
  context.__touch=(name,enabled)=>{assert.ok(context[name],'unknown touch target '+name);context[name].touchEnabled=enabled===1;};
+ context.__vis=(name,visible)=>{assert.ok(context[name],'unknown vis target '+name);context[name].visible=visible===1;};
  context.__play=(ch,id,loop)=>{sounds.push({ch,id,loop});};
  context.__circle=()=>{}; // Drawing is outside this event/data harness.
  return {
@@ -131,6 +132,7 @@ function createMachine(definitions=[],initial={}){
     if((match=/^printh\s+([\dA-Fa-f ]+)$/.exec(line)))return `__printh(${JSON.stringify(match[1])});`;
     if((match=/^page\s+(\d+)$/.exec(line)))return `__page(${Number(match[1])});`;
     if((match=/^tsw\s+(\w+),([01])$/.exec(line)))return `__touch(${JSON.stringify(match[1])},${match[2]});`;
+    if((match=/^vis\s+(\w+),([01])$/.exec(line)))return `__vis(${JSON.stringify(match[1])},${match[2]});`;
     if((match=/^play\s+(\d+)\s*,\s*(\d+)\s*,\s*(\d+)$/.exec(line)))return `__play(${Number(match[1])},${Number(match[2])},${Number(match[3])});`;
     if(/^cirs\s+/.test(line))return '__circle();';
     if((match=/^udelete\s+(.+)$/.exec(line)))return `__delete(${JSON.stringify(match[1])});`;

@@ -25,7 +25,6 @@
         <button type="button" class="studio-tab" data-goto="datetime">Date &amp; Time</button>
         <button type="button" class="studio-tab" data-goto="calib">Calibration</button>
         <button type="button" class="studio-tab" data-goto="service">Service</button>
-        <button type="button" class="studio-tab" data-goto="barcode">Barcodes</button>
         <button type="button" class="studio-tab" data-goto="info">Info</button>
         <button type="button" class="studio-tab" data-goto="history">Data Logs</button>
       </nav>
@@ -121,7 +120,7 @@
             <!-- FAR-LEFT RAIL: Zone A Barcode + Timer Chevrons -->
             <div class="zone-rail zone-rail-left">
               <div class="rail-barcode-wrap">
-                <button type="button" class="rail-barcode-btn" id="bar-a" data-goto="barcode" aria-label="Barcode Zone A" title="Mở danh sách Barcode (Zone A 01–08)">
+                <button type="button" class="rail-barcode-btn" id="bar-a" aria-label="Barcode Zone A" title="Hiển thị 8 barcode Zone A (01–08) trong 5 giây">
                   <svg viewBox="0 0 36 32" width="36" height="32">
                     <rect x="4" y="4" width="3.2" height="24" fill="#163864"/>
                     <rect x="10" y="4" width="1.8" height="24" fill="#163864"/>
@@ -157,6 +156,10 @@
                 <div class="timer-display" id="timer-0" role="button" tabindex="0">
                   <span class="t-min">00</span><span class="t-colon">:</span><span class="t-sec">00</span>
                 </div>
+              </div>
+              <div class="zone-bc-overlay" id="bc-overlay-a" hidden>
+                <div class="zone-bc-hdr" id="bc-hdr-a">ZONE A · BAGS (5s)</div>
+                <div class="zone-bc-rows" id="bc-rows-a"></div>
               </div>
             </div>
 
@@ -196,12 +199,16 @@
                   <span class="t-min is-part-active">00</span><span class="t-colon">:</span><span class="t-sec">00</span>
                 </div>
               </div>
+              <div class="zone-bc-overlay" id="bc-overlay-b" hidden>
+                <div class="zone-bc-hdr" id="bc-hdr-b">ZONE B · BAGS (5s)</div>
+                <div class="zone-bc-rows" id="bc-rows-b"></div>
+              </div>
             </div>
 
             <!-- FAR-RIGHT RAIL: Zone B Barcode + Timer Chevrons -->
             <div class="zone-rail zone-rail-right">
               <div class="rail-barcode-wrap">
-                <button type="button" class="rail-barcode-btn" id="bar-b" data-goto="barcode" aria-label="Barcode Zone B" title="Mở danh sách Barcode (Zone B 09–16)">
+                <button type="button" class="rail-barcode-btn" id="bar-b" aria-label="Barcode Zone B" title="Hiển thị 8 barcode Zone B (09–16) trong 5 giây">
                   <svg viewBox="0 0 36 32" width="36" height="32">
                     <rect x="4" y="4" width="3.2" height="24" fill="#163864"/>
                     <rect x="10" y="4" width="1.8" height="24" fill="#163864"/>
@@ -442,43 +449,7 @@
             </div>
           </section>
 
-          <!-- ==================== PAGE 7: BARCODES ==================== -->
-          <section class="hmi-workspace page-view subpage-layout" id="page-barcode" hidden>
-            <div class="subpage-banner">
-              <div class="banner-title-group">
-                <span class="banner-kicker">SYSTEM / SAMPLE TRACKING</span>
-                <h2>Barcodes (FC01 – FC10)</h2>
-              </div>
-              <button type="button" class="med-btn" data-goto="home">◀ Back to Home</button>
-            </div>
-
-            <div class="bc-columns">
-              <div class="panel-card bc-card">
-                <div class="card-head-row">
-                  <span class="card-kicker">ZONE A (01 – 08)</span>
-                  <span class="bc-cnt-pill" id="bc-count-a">0 / 8</span>
-                </div>
-                <div class="bc-list" id="bc-list-a"></div>
-              </div>
-
-              <div class="panel-card bc-card">
-                <div class="card-head-row">
-                  <span class="card-kicker">ZONE B (09 – 16)</span>
-                  <span class="bc-cnt-pill" id="bc-count-b">0 / 8</span>
-                </div>
-                <div class="bc-list" id="bc-list-b"></div>
-              </div>
-            </div>
-
-            <div class="bc-wedge-bar">
-              <label for="bc-scan-input">USB Scanner (Keyboard Wedge):</label>
-              <input type="text" id="bc-scan-input" maxlength="32" placeholder="Quét hoặc gõ mã túi rồi nhấn Enter...">
-              <button type="button" class="med-btn" id="btn-bc-add">Add</button>
-              <button type="button" class="med-btn" id="btn-bc-clear">Clear slot</button>
-            </div>
-          </section>
-
-          <!-- ==================== PAGE 12: INFORMATION (via Home 'i' only) ==================== -->
+          <!-- ==================== PAGE 11: INFORMATION ==================== -->
           <section class="hmi-workspace page-view subpage-layout" id="page-info" hidden>
             <div class="subpage-banner">
               <div class="banner-title-group">
@@ -746,9 +717,9 @@
                 <span class="play-tri" id="footer-primary-icon">▶</span>
                 <span id="footer-primary-label">Menu</span>
               </button>
-              <button type="button" class="med-btn footer-btn" id="btn-footer-secondary" data-goto="barcode">
-                <span id="footer-secondary-icon">║█║</span>
-                <span id="footer-secondary-label">Barcode</span>
+              <button type="button" class="med-btn footer-btn" id="btn-footer-secondary" data-goto="menu" hidden>
+                <span id="footer-secondary-icon">▶</span>
+                <span id="footer-secondary-label">Menu</span>
               </button>
             </div>
 
