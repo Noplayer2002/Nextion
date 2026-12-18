@@ -85,6 +85,21 @@ function Draw-MedButton($g, [single]$x, [single]$y, [single]$w, [single]$h, [str
         $g.FillRectangle($b, $x + 9, $y + 7, 7, 3)
         $b.Dispose()
         $textX = $x + 28
+    } elseif ($iconType -eq 'chev_left' -or $iconType -eq 'chev_right') {
+        $cx = $x + $w / 2.0
+        $cy = $y + $h / 2.0
+        $p = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#182230'), 2.3)
+        $p.LineJoin = [Drawing.Drawing2D.LineJoin]::Round
+        $p.StartCap = [Drawing.Drawing2D.LineCap]::Round
+        $p.EndCap = [Drawing.Drawing2D.LineCap]::Round
+        if ($iconType -eq 'chev_left') {
+            $g.DrawLines($p, @([Drawing.PointF]::new($cx - 0.5, $cy - 5.5), [Drawing.PointF]::new($cx - 6.5, $cy), [Drawing.PointF]::new($cx - 0.5, $cy + 5.5)))
+            $g.DrawLines($p, @([Drawing.PointF]::new($cx + 6.5, $cy - 5.5), [Drawing.PointF]::new($cx + 0.5, $cy), [Drawing.PointF]::new($cx + 6.5, $cy + 5.5)))
+        } else {
+            $g.DrawLines($p, @([Drawing.PointF]::new($cx - 6.5, $cy - 5.5), [Drawing.PointF]::new($cx - 0.5, $cy), [Drawing.PointF]::new($cx - 6.5, $cy + 5.5)))
+            $g.DrawLines($p, @([Drawing.PointF]::new($cx + 0.5, $cy - 5.5), [Drawing.PointF]::new($cx + 6.5, $cy), [Drawing.PointF]::new($cx + 0.5, $cy + 5.5)))
+        }
+        $p.Dispose()
     }
 
     $txtColor = if ($isActive) { '#FFFFFF' } else { '#182230' }
@@ -92,11 +107,13 @@ function Draw-MedButton($g, [single]$x, [single]$y, [single]$w, [single]$h, [str
     $txtBrush = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml($txtColor))
     $sf = [Drawing.StringFormat]::new()
     $sf.LineAlignment = [Drawing.StringAlignment]::Center
-    if ($iconType -eq 'center') {
-        $sf.Alignment = [Drawing.StringAlignment]::Center
-        $g.DrawString($label, $font, $txtBrush, [Drawing.RectangleF]::new($x, $y, $w, $h), $sf)
-    } else {
-        $g.DrawString($label, $font, $txtBrush, [Drawing.RectangleF]::new($textX, $y, $w - ($textX - $x) - 4, $h), $sf)
+    if ($label) {
+        if ($iconType -eq 'center') {
+            $sf.Alignment = [Drawing.StringAlignment]::Center
+            $g.DrawString($label, $font, $txtBrush, [Drawing.RectangleF]::new($x, $y, $w, $h), $sf)
+        } else {
+            $g.DrawString($label, $font, $txtBrush, [Drawing.RectangleF]::new($textX, $y, $w - ($textX - $x) - 4, $h), $sf)
+        }
     }
     $font.Dispose(); $txtBrush.Dispose(); $sf.Dispose()
 }
@@ -158,6 +175,40 @@ function Draw-WifiIcon($g, [single]$x, [single]$y, [single]$w, [single]$h, [int]
     }
 }
 
+function Draw-ScannerGunIcon($g, [single]$x, [single]$y, [single]$w, [single]$h, [string]$strokeHex, [single]$penW = 1.9) {
+    $st = $g.Save()
+    $g.TranslateTransform($x, $y)
+    $g.ScaleTransform($w / 24.0, $h / 24.0)
+    $p = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml($strokeHex), $penW)
+    $p.LineJoin = [Drawing.Drawing2D.LineJoin]::Round
+    $p.StartCap = [Drawing.Drawing2D.LineCap]::Round
+    $p.EndCap = [Drawing.Drawing2D.LineCap]::Round
+
+    # Handheld barcode scanner gun silhouette (Icon #1 style, no barcode bars)
+    $pts = @(
+        [Drawing.PointF]::new(3.2, 5.2),
+        [Drawing.PointF]::new(6.5, 4.0),
+        [Drawing.PointF]::new(19.8, 4.2),
+        [Drawing.PointF]::new(21.4, 5.6),
+        [Drawing.PointF]::new(19.6, 11.4),
+        [Drawing.PointF]::new(13.8, 11.4),
+        [Drawing.PointF]::new(12.2, 12.2),
+        [Drawing.PointF]::new(11.6, 14.2),
+        [Drawing.PointF]::new(10.0, 14.4),
+        [Drawing.PointF]::new(8.2, 20.6),
+        [Drawing.PointF]::new(5.8, 21.4),
+        [Drawing.PointF]::new(3.8, 20.2),
+        [Drawing.PointF]::new(5.8, 12.0),
+        [Drawing.PointF]::new(2.8, 9.6),
+        [Drawing.PointF]::new(2.4, 6.8)
+    )
+    $g.DrawPolygon($p, $pts)
+    $g.DrawLine($p, 4.4, 7.2, 18.6, 7.2)
+    $g.DrawArc($p, 10.6, 11.4, 3.0, 3.2, 95, 130)
+    $p.Dispose()
+    $g.Restore($st)
+}
+
 function Draw-UsbIcon($g, [single]$x, [single]$y, [single]$w, [single]$h, [string]$kind) {
     if ($kind -eq 'unknown' -or $kind -eq '0') {
         $strokeCol = if ($kind -eq 'unknown') { '#738EAD' } else { '#9AB7D8' }
@@ -174,39 +225,20 @@ function Draw-UsbIcon($g, [single]$x, [single]$y, [single]$w, [single]$h, [strin
             $bQ.Dispose(); $fQ.Dispose()
         }
     } elseif ($kind -eq '1') {
-        # USB Flash Drive (bright mint-green matching may-ra-dong-ui usb_0_2)
-        $col = [Drawing.ColorTranslator]::FromHtml('#45F0A8')
-        $p = [Drawing.Pen]::new($col, 2.0)
+        # USB Flash Drive (Icon #9 style, NO barcode bars, synced clinical blue)
+        $col = [Drawing.ColorTranslator]::FromHtml('#4CC3FF')
+        $p = [Drawing.Pen]::new($col, 1.8)
         $p.LineJoin = [Drawing.Drawing2D.LineJoin]::Round
-        $g.DrawRectangle($p, $x + 11, $y + 2, 12, 7)
-        $body = New-RoundedRect ($x + 8) ($y + 9) 18 15 3
+        $g.DrawRectangle($p, $x + 10, $y + 2, 14, 7.5)
+        $g.DrawRectangle($p, $x + 13, $y + 4.3, 2.5, 2.5)
+        $g.DrawRectangle($p, $x + 18.5, $y + 4.3, 2.5, 2.5)
+        $body = New-RoundedRect ($x + 7) ($y + 9.5) 20 14.5 5
         $g.DrawPath($p, $body); $body.Dispose()
-        $b = [Drawing.SolidBrush]::new($col)
-        $g.FillRectangle($b, $x + 14, $y + 4, 2, 3)
-        $g.FillRectangle($b, $x + 18, $y + 4, 2, 3)
-        $g.FillRectangle($b, $x + 13, $y + 19, 8, 2.2)
-        $p.Dispose(); $b.Dispose()
-    } elseif ($kind -eq '2') {
-        # Barcode Scanner (bright cyan tilted head + handle matching may-ra-dong-ui usb_0_3)
-        $p = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#44E5FF'), 2.1)
-        $p.LineJoin = [Drawing.Drawing2D.LineJoin]::Round
-        $p.StartCap = [Drawing.Drawing2D.LineCap]::Round; $p.EndCap = [Drawing.Drawing2D.LineCap]::Round
-        $pts = @(
-            [Drawing.PointF]::new($x + 5,  $y + 7),
-            [Drawing.PointF]::new($x + 21, $y + 2),
-            [Drawing.PointF]::new($x + 28, $y + 11),
-            [Drawing.PointF]::new($x + 16, $y + 15),
-            [Drawing.PointF]::new($x + 22, $y + 23),
-            [Drawing.PointF]::new($x + 16, $y + 24),
-            [Drawing.PointF]::new($x + 10, $y + 15),
-            [Drawing.PointF]::new($x + 5,  $y + 12)
-        )
-        $g.DrawPolygon($p, $pts)
-        # Scan beam ticks
-        $g.DrawLine($p, $x + 11, $y + 8,  $x + 13, $y + 12)
-        $g.DrawLine($p, $x + 15, $y + 7,  $x + 17, $y + 11)
-        $g.DrawLine($p, $x + 19, $y + 6,  $x + 21, $y + 10)
+        $g.DrawEllipse($p, $x + 11.5, $y + 12.5, 11, 8.5)
         $p.Dispose()
+    } elseif ($kind -eq '2') {
+        # Handheld Barcode Scanner Gun (Icon #1 style, NO barcode bars, synced clinical blue)
+        Draw-ScannerGunIcon $g ($x + 3) ($y + 1) 28 24 '#4CC3FF' 1.65
     }
 }
 
@@ -374,7 +406,7 @@ function Draw-Chrome($g, [string]$footPrimLabel, [string]$footPrimIcon, [string]
     }
 }
 
-function Draw-ChevronCircle($g, [single]$cx, [single]$cy, [single]$d, [bool]$isUp) {
+function Draw-ChevronCircle($g, [single]$cx, [single]$cy, [single]$d, [string]$dir) {
     $x = $cx - $d / 2; $y = $cy - $d / 2
     $shBrush = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(85, 16, 33, 58))
     $g.FillEllipse($shBrush, $x + 1, $y + 2.5, $d, $d); $shBrush.Dispose()
@@ -396,12 +428,18 @@ function Draw-ChevronCircle($g, [single]$cx, [single]$cy, [single]$d, [bool]$isU
     $chevPen.EndCap = [Drawing.Drawing2D.LineCap]::Round
     $chevPen.LineJoin = [Drawing.Drawing2D.LineJoin]::Round
     $s = $d * 0.17
-    if ($isUp) {
+    if ($dir -eq 'up') {
         $g.DrawLines($chevPen, @([Drawing.PointF]::new($cx - $s, $cy - 1), [Drawing.PointF]::new($cx, $cy - $s - 1), [Drawing.PointF]::new($cx + $s, $cy - 1)))
         $g.DrawLines($chevPen, @([Drawing.PointF]::new($cx - $s, $cy + $s - 1), [Drawing.PointF]::new($cx, $cy - 1), [Drawing.PointF]::new($cx + $s, $cy + $s - 1)))
-    } else {
+    } elseif ($dir -eq 'down') {
         $g.DrawLines($chevPen, @([Drawing.PointF]::new($cx - $s, $cy - $s + 1), [Drawing.PointF]::new($cx, $cy + 1), [Drawing.PointF]::new($cx + $s, $cy - $s + 1)))
         $g.DrawLines($chevPen, @([Drawing.PointF]::new($cx - $s, $cy + 1), [Drawing.PointF]::new($cx, $cy + $s + 1), [Drawing.PointF]::new($cx + $s, $cy + 1)))
+    } elseif ($dir -eq 'left') {
+        $g.DrawLines($chevPen, @([Drawing.PointF]::new($cx - 1, $cy - $s), [Drawing.PointF]::new($cx - $s - 1, $cy), [Drawing.PointF]::new($cx - 1, $cy + $s)))
+        $g.DrawLines($chevPen, @([Drawing.PointF]::new($cx + $s - 1, $cy - $s), [Drawing.PointF]::new($cx - 1, $cy), [Drawing.PointF]::new($cx + $s - 1, $cy + $s)))
+    } else {
+        $g.DrawLines($chevPen, @([Drawing.PointF]::new($cx - $s + 1, $cy - $s), [Drawing.PointF]::new($cx + 1, $cy), [Drawing.PointF]::new($cx - $s + 1, $cy + $s)))
+        $g.DrawLines($chevPen, @([Drawing.PointF]::new($cx + 1, $cy - $s), [Drawing.PointF]::new($cx + $s + 1, $cy), [Drawing.PointF]::new($cx + 1, $cy + $s)))
     }
     $chevPen.Dispose()
 }
@@ -586,36 +624,15 @@ function Draw-BarcodeTile($g, [single]$x, [single]$y, [single]$w, [single]$h) {
     $borderPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#2E4B73'), 1.8)
     $g.DrawPath($borderPen, $path); $borderPen.Dispose(); $path.Dispose()
 
-    # Crisp barcode vertical bars inside tile
-    $barBrush = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#163864'))
-    $bars = @(
-        @{ dx = 11; bw = 3.2 },
-        @{ dx = 17; bw = 1.8 },
-        @{ dx = 22; bw = 4.0 },
-        @{ dx = 29; bw = 1.8 },
-        @{ dx = 34; bw = 3.0 },
-        @{ dx = 40; bw = 2.0 },
-        @{ dx = 44; bw = 2.6 }
-    )
-    foreach ($b in $bars) {
-        $g.FillRectangle($barBrush, $x + $b.dx, $y + 13, $b.bw, $h - 26)
-    }
-    $barBrush.Dispose()
+    # Handheld scanner gun icon (Icon #1 style, NO barcode bars) inside tile
+    $padX = ($w - 28) / 2.0
+    $padY = ($h - 26) / 2.0
+    Draw-ScannerGunIcon $g ($x + $padX) ($y + $padY) 28 26 '#163864' 1.65
 }
 
 function Render-Home([bool]$withSampleText, [string]$outFile) {
     $bmp, $g = New-BaseCanvas
     Draw-Chrome $g 'Menu' 'play' '' '' $withSampleText
-
-    # Far-left rail (Zone A): Barcode button + Chevron Up/Down
-    Draw-BarcodeTile $g 12 62 56 58
-    Draw-ChevronCircle $g 40 276 52 $true
-    Draw-ChevronCircle $g 40 344 52 $false
-
-    # Far-right rail (Zone B): Barcode button + Chevron Up/Down
-    Draw-BarcodeTile $g 732 62 56 58
-    Draw-ChevronCircle $g 760 276 52 $true
-    Draw-ChevronCircle $g 760 344 52 $false
 
     $cardBorder = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#466186'), 2)
     $divPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#B5C6DA'), 1.3)
@@ -626,24 +643,27 @@ function Render-Home([bool]$withSampleText, [string]$outFile) {
     $capBrush = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#1C5B8C'))
     $sfC = [Drawing.StringFormat]::new(); $sfC.Alignment = [Drawing.StringAlignment]::Center; $sfC.LineAlignment = [Drawing.StringAlignment]::Center
 
-    # Zone A & Zone B Cards (solid #EEF4FA fill matches 136x136 Play button sprite backdrop)
-    foreach ($z in @(@{ x = 78; title = 'ZONE A' }, @{ x = 490; title = 'ZONE B' })) {
+    # Wider Zone A (x=12..310, w=298) & Zone B (x=490..788, w=298) Cards
+    foreach ($z in @(@{ x = 12; title = 'ZONE A'; barX = 20 }, @{ x = 490; title = 'ZONE B'; barX = 734 })) {
         $zx = $z.x
-        $cPath = New-RoundedRect $zx 58 232 358 14
+        $cPath = New-RoundedRect $zx 58 298 358 14
         $cBrush = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#EEF4FA'))
         $g.FillPath($cBrush, $cPath); $cBrush.Dispose()
         $g.DrawPath($cardBorder, $cPath); $cPath.Dispose()
-        $g.DrawLine($hiCardPen, $zx + 14, 60, $zx + 218, 60)
+        $g.DrawLine($hiCardPen, $zx + 14, 60, $zx + 284, 60)
 
-        $g.DrawString($z.title, $zTitleFont, $zTitleBrush, [Drawing.RectangleF]::new($zx, 66, 232, 36), $sfC)
-        $g.DrawLine($divPen, $zx + 16, 108, $zx + 216, 108)
+        Draw-BarcodeTile $g $z.barX 64 46 42
+        $g.DrawString($z.title, $zTitleFont, $zTitleBrush, [Drawing.RectangleF]::new($zx + 62, 66, 174, 40), $sfC)
+        $g.DrawLine($divPen, $zx + 14, 112, $zx + 284, 112)
 
-        # Recessed TIME well
-        Draw-Well $g ($zx + 18) 304 196 92 '#F6FAFF' '#48648B' 10
-        $g.DrawString('TIME', $capFont, $capBrush, [Drawing.RectangleF]::new($zx + 18, 309, 196, 16), $sfC)
+        # Left (« -1m) & Right (» +1m) TIME buttons flanking wider TIME well
+        Draw-ChevronCircle $g ($zx + 36) 350 52 'left'
+        Draw-Well $g ($zx + 68) 302 162 94 '#F6FAFF' '#48648B' 10
+        $g.DrawString('TIME', $capFont, $capBrush, [Drawing.RectangleF]::new($zx + 68, 307, 162, 16), $sfC)
+        Draw-ChevronCircle $g ($zx + 262) 350 52 'right'
     }
 
-    # Center Vertical Pillar (x=320..480, w=160, h=358): PV | SP | (- / + / Save)
+    # Center Vertical Pillar (x=320..480, w=160, h=358): PV | (« Save ») | SP
     $pillarPath = New-RoundedRect 320 58 160 358 14
     $pillarBrush = [Drawing.Drawing2D.LinearGradientBrush]::new(
         [Drawing.PointF]::new(320, 58), [Drawing.PointF]::new(320, 416),
@@ -653,22 +673,28 @@ function Render-Home([bool]$withSampleText, [string]$outFile) {
     $g.DrawPath($cardBorder, $pillarPath); $pillarPath.Dispose()
 
     # 1) PV (Bath Temp W12 - Read-only)
-    $g.DrawString('PV (C)', $zTitleFont, $capBrush, [Drawing.RectangleF]::new(324, 66, 152, 30), $sfC)
-    Draw-Well $g 332 102 136 78 '#C5D4E6' '#48648B' 8
-    $g.DrawLine($divPen, 332, 196, 468, 196)
+    $g.DrawString('PV (C)', $zTitleFont, $capBrush, [Drawing.RectangleF]::new(324, 66, 152, 28), $sfC)
+    Draw-Well $g 332 98 136 76 '#C5D4E6' '#48648B' 8
+    $g.DrawLine($divPen, 332, 185, 468, 185)
 
-    # 2) SP (Setpoint W40 - Editable)
-    $g.DrawString('SP (C)', $zTitleFont, $capBrush, [Drawing.RectangleF]::new(324, 204, 152, 28), $sfC)
-    Draw-Well $g 332 238 136 60 '#F6FAFF' '#48648B' 7
-    Draw-MedButton $g 330 310 40 42 '-' 'center'
-    Draw-MedButton $g 374 310 40 42 '+' 'center'
-    Draw-MedButton $g 418 310 52 42 'Save' 'center' $true
+    # 2) Save Control Bar («  Save  ») between PV and SP
+    Draw-MedButton $g 328 195 36 44 '' 'chev_left'
+    Draw-MedButton $g 436 195 36 44 '' 'chev_right'
+    $g.DrawLine($divPen, 332, 249, 468, 249)
+
+    # 3) SP (Setpoint W40 - Editable)
+    $g.DrawString('SP (C)', $zTitleFont, $capBrush, [Drawing.RectangleF]::new(324, 258, 152, 28), $sfC)
+    Draw-Well $g 332 290 136 68 '#F6FAFF' '#48648B' 8
 
     if ($withSampleText) {
         $playImg = [Drawing.Image]::FromFile((Join-Path $assetsDir 'icons\zone_play_ready.png'))
-        $g.DrawImage($playImg, 126, 130, 136, 136)
-        $g.DrawImage($playImg, 538, 130, 136, 136)
+        $g.DrawImage($playImg, 93, 126, 136, 136)
+        $g.DrawImage($playImg, 571, 126, 136, 136)
         $playImg.Dispose()
+
+        $saveImg = [Drawing.Image]::FromFile((Join-Path $assetsDir 'icons\save_up.png'))
+        $g.DrawImage($saveImg, 368, 195, 64, 44)
+        $saveImg.Dispose()
 
         $tmFont = [Drawing.Font]::new('Segoe UI', 48, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
         $tmBrush = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0C192B'))
@@ -677,19 +703,19 @@ function Render-Home([bool]$withSampleText, [string]$outFile) {
         $subFont = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
         $subBrush = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#203A5C'))
 
-        $g.DrawString('2/8', $subFont, $subBrush, [Drawing.RectangleF]::new(10, 124, 60, 20), $sfC)
-        $g.DrawString('1/8', $subFont, $subBrush, [Drawing.RectangleF]::new(730, 124, 60, 20), $sfC)
-        $g.DrawString('Ready', $subFont, $ztGreen, [Drawing.RectangleF]::new(90, 274, 208, 20), $sfC)
-        $g.DrawString('Ready', $subFont, $ztGreen, [Drawing.RectangleF]::new(502, 274, 208, 20), $sfC)
+        $g.DrawString('2/8', $subFont, $subBrush, [Drawing.RectangleF]::new(256, 75, 44, 22), $sfC)
+        $g.DrawString('1/8', $subFont, $subBrush, [Drawing.RectangleF]::new(500, 75, 44, 22), $sfC)
+        $g.DrawString('Ready', $subFont, $ztGreen, [Drawing.RectangleF]::new(24, 272, 274, 22), $sfC)
+        $g.DrawString('Ready', $subFont, $ztGreen, [Drawing.RectangleF]::new(502, 272, 274, 22), $sfC)
 
-        $g.DrawString('00:00', $tmFont, $tmBrush, [Drawing.RectangleF]::new(102, 326, 184, 62), $sfC)
-        $g.DrawString('00:00', $tmFont, $tmBrush, [Drawing.RectangleF]::new(514, 326, 184, 62), $sfC)
+        $g.DrawString('00:00', $tmFont, $tmBrush, [Drawing.RectangleF]::new(84, 324, 154, 62), $sfC)
+        $g.DrawString('00:00', $tmFont, $tmBrush, [Drawing.RectangleF]::new(562, 324, 154, 62), $sfC)
 
         $pvFont = [Drawing.Font]::new('Segoe UI', 44, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-        $g.DrawString('37.1', $pvFont, $ztYellow, [Drawing.RectangleF]::new(336, 108, 128, 66), $sfC)
+        $g.DrawString('37.1', $pvFont, $ztYellow, [Drawing.RectangleF]::new(336, 104, 128, 64), $sfC)
         $spFont = [Drawing.Font]::new('Segoe UI', 30, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-        $g.DrawString('37.0', $spFont, $tmBrush, [Drawing.RectangleF]::new(336, 244, 128, 48), $sfC)
-        $g.DrawString('Confirmed', $subFont, $subBrush, [Drawing.RectangleF]::new(326, 366, 148, 22), $sfC)
+        $g.DrawString('37.0', $spFont, $tmBrush, [Drawing.RectangleF]::new(336, 296, 128, 56), $sfC)
+        $g.DrawString('Confirmed', $subFont, $subBrush, [Drawing.RectangleF]::new(326, 372, 148, 24), $sfC)
 
         $tmFont.Dispose(); $tmBrush.Dispose(); $ztGreen.Dispose(); $ztYellow.Dispose()
         $subFont.Dispose(); $subBrush.Dispose(); $pvFont.Dispose(); $spFont.Dispose()
@@ -1903,9 +1929,96 @@ function Render-ZonePlaySprites {
     }
 }
 
+function Render-SaveButtonSprites {
+    $iconsDir = Join-Path $assetsDir 'icons'
+    New-Item -ItemType Directory -Path $iconsDir -Force | Out-Null
+
+    $specs = @(
+        @{ file = 'save_up.png';      c1 = '#306BB8'; c2 = '#194480'; border = '#0E223D'; hi = '#6BA0DB'; shade = '#0F2542'; kind = 'text'; label = 'Save'; fg = '#FFFFFF'; sunken = $false },
+        @{ file = 'save_down.png';    c1 = '#15396B'; c2 = '#245594'; border = '#0B1D36'; hi = '#0F2542'; shade = '#5A8CC8'; kind = 'text'; label = 'Save'; fg = '#E6F0FA'; sunken = $true },
+        @{ file = 'save_wait.png';    c1 = '#4A6B94'; c2 = '#324E73'; border = '#1D3554'; hi = '#7B9CC4'; shade = '#213854'; kind = 'text'; label = '...';  fg = '#FFFFFF'; sunken = $false },
+        @{ file = 'save_ok.png';      c1 = '#24A159'; c2 = '#147A3E'; border = '#0E522A'; hi = '#7CE3A6'; shade = '#0D4D27'; kind = 'ok';   label = '';     fg = '#FFFFFF'; sunken = $false },
+        @{ file = 'save_ok_dim.png';  c1 = '#D7F5E3'; c2 = '#B9EACB'; border = '#198754'; hi = '#F2FCF6'; shade = '#66B586'; kind = 'ok';   label = '';     fg = '#146C43'; sunken = $false },
+        @{ file = 'save_err.png';     c1 = '#E03E4E'; c2 = '#A81D2B'; border = '#6E111B'; hi = '#FF9AA4'; shade = '#660F18'; kind = 'err';  label = '';     fg = '#FFFFFF'; sunken = $false },
+        @{ file = 'save_err_dim.png'; c1 = '#FADADD'; c2 = '#F3B8BF'; border = '#C92A2A'; hi = '#FFF5F6'; shade = '#D17B84'; kind = 'err';  label = '';     fg = '#A81D2B'; sunken = $false }
+    )
+
+    foreach ($sp in $specs) {
+        $bmp = [Drawing.Bitmap]::new(64, 44)
+        $g = [Drawing.Graphics]::FromImage($bmp)
+        $g.SmoothingMode = [Drawing.Drawing2D.SmoothingMode]::AntiAlias
+        $g.TextRenderingHint = [Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+
+        # Fill matching Center Pillar backdrop at y=195..239
+        $bg = [Drawing.Drawing2D.LinearGradientBrush]::new(
+            [Drawing.PointF]::new(0, 0), [Drawing.PointF]::new(0, 44),
+            [Drawing.ColorTranslator]::FromHtml('#E7EFF8'), [Drawing.ColorTranslator]::FromHtml('#E4ECF6')
+        )
+        $g.FillRectangle($bg, 0, 0, 64, 44); $bg.Dispose()
+
+        $bx = 1.0; $by = 1.0; $bw = 60.0; $bh = 39.0
+        if (-not $sp.sunken) {
+            $shPath = New-RoundedRect ($bx + 1.0) ($by + 2.0) $bw $bh 6.0
+            $shBrush = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(88, 16, 33, 58))
+            $g.FillPath($shBrush, $shPath)
+            $shBrush.Dispose(); $shPath.Dispose()
+        } else {
+            $by = 2.0
+        }
+
+        $face = [Drawing.Drawing2D.LinearGradientBrush]::new(
+            [Drawing.PointF]::new($bx, $by), [Drawing.PointF]::new($bx, $by + $bh),
+            [Drawing.ColorTranslator]::FromHtml($sp.c1), [Drawing.ColorTranslator]::FromHtml($sp.c2)
+        )
+        $path = New-RoundedRect $bx $by $bw $bh 5.5
+        $g.FillPath($face, $path); $face.Dispose()
+
+        $darkPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml($sp.border), 1.3)
+        $lightPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml($sp.hi), 1.2)
+        $shadePen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml($sp.shade), 1.2)
+        $g.DrawPath($darkPen, $path)
+        $g.DrawLine($lightPen, $bx + 2, $by + 1.5, $bx + $bw - 3, $by + 1.5)
+        $g.DrawLine($lightPen, $bx + 1.5, $by + 2, $bx + 1.5, $by + $bh - 3)
+        $g.DrawLine($shadePen, $bx + 3, $by + $bh - 1.5, $bx + $bw - 3, $by + $bh - 1.5)
+        $darkPen.Dispose(); $lightPen.Dispose(); $shadePen.Dispose(); $path.Dispose()
+
+        if ($sp.kind -eq 'text') {
+            $font = [Drawing.Font]::new('Segoe UI', 14, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+            $txtB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml($sp.fg))
+            $sf = [Drawing.StringFormat]::new()
+            $sf.Alignment = [Drawing.StringAlignment]::Center
+            $sf.LineAlignment = [Drawing.StringAlignment]::Center
+            $g.DrawString($sp.label, $font, $txtB, [Drawing.RectangleF]::new($bx, $by, $bw, $bh), $sf)
+            $font.Dispose(); $txtB.Dispose(); $sf.Dispose()
+        } elseif ($sp.kind -eq 'ok') {
+            $pen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml($sp.fg), 4.2)
+            $pen.StartCap = [Drawing.Drawing2D.LineCap]::Round
+            $pen.EndCap = [Drawing.Drawing2D.LineCap]::Round
+            $pen.LineJoin = [Drawing.Drawing2D.LineJoin]::Round
+            $g.DrawLines($pen, @(
+                [Drawing.PointF]::new(20, 22),
+                [Drawing.PointF]::new(28, 30),
+                [Drawing.PointF]::new(44, 13)
+            ))
+            $pen.Dispose()
+        } elseif ($sp.kind -eq 'err') {
+            $pen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml($sp.fg), 4.2)
+            $pen.StartCap = [Drawing.Drawing2D.LineCap]::Round
+            $pen.EndCap = [Drawing.Drawing2D.LineCap]::Round
+            $g.DrawLine($pen, 22, 12, 42, 30)
+            $g.DrawLine($pen, 42, 12, 22, 30)
+            $pen.Dispose()
+        }
+
+        $bmp.Save((Join-Path $iconsDir $sp.file), [Drawing.Imaging.ImageFormat]::Png)
+        $g.Dispose(); $bmp.Dispose()
+    }
+}
+
 Render-HeaderIcons
 Render-StartButtonSprites
 Render-ZonePlaySprites
+Render-SaveButtonSprites
 Render-CheckSprites
 Render-Home $false 'home.png';         Render-Home $true 'home-preview.png'
 Render-Menu $false 'menu.png';         Render-Menu $true 'menu-preview.png'
@@ -1927,4 +2040,4 @@ Render-SvcSens $false 'svc_sens.png';  Render-SvcSens $true 'svc_sens-preview.pn
 Render-SvcBus $false 'svc_bus.png';    Render-SvcBus $true 'svc_bus-preview.png'
 Render-Welcome $false 'welcome.png';   Render-Welcome $true 'welcome-preview.png'
 Render-Startup $false 'startup.png';   Render-Startup $true 'startup-preview.png'
-Write-Output 'Rendered 18 production PNGs + 18 previews + 45 sprites.'
+Write-Output 'Rendered 18 production PNGs + 18 previews + 52 sprites.'

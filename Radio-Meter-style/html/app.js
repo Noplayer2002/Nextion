@@ -52,9 +52,10 @@
     calibRaw: Array(5).fill(null),
     cfgSel: 0, cfgPending: false, cfgWant: null, cfgSentAt: 0, cfgResult: 0,
     cfgEntry: '0.0', cfgFresh: true, cfgDirty: false,
-    // Barcodes (16 slots + 5s inline per-zone overlay countdown)
+    saveFlashKind: null, saveFlashTimer: null,
+    // Barcodes (16 slots + toggleable per-zone overlay)
     barcodes: Array(16).fill(''),
-    bcOverlaySec: [0, 0],
+    bcOpen: [false, false],
     // Run History (up to 20 records)
     // History / Session Run ('idle' | 'running' | 'paused' | 'done') per zone [A, B]
     runPhase: ['idle', 'idle'],
@@ -208,9 +209,9 @@
       } else if (kind === 0) {
         $(id).innerHTML = `<rect x="4" y="7" width="26" height="14" rx="2.5" fill="none" stroke="#9AB7D8" stroke-width="1.8"/><rect x="9" y="11" width="16" height="6" fill="none" stroke="#9AB7D8" stroke-width="1.6"/>`;
       } else if (kind === 1) {
-        $(id).innerHTML = `<rect x="11" y="2" width="12" height="7" fill="none" stroke="#45F0A8" stroke-width="1.8"/><rect x="8" y="9" width="18" height="15" rx="3" fill="none" stroke="#45F0A8" stroke-width="1.9"/><rect x="14" y="4" width="2" height="3" fill="#45F0A8"/><rect x="18" y="4" width="2" height="3" fill="#45F0A8"/><rect x="13" y="19" width="8" height="2" fill="#45F0A8"/>`;
+        $(id).innerHTML = `<rect x="10" y="2" width="14" height="7.5" fill="none" stroke="#4CC3FF" stroke-width="1.8" stroke-linejoin="round"/><rect x="13" y="4.3" width="2.5" height="2.5" fill="none" stroke="#4CC3FF" stroke-width="1.5"/><rect x="18.5" y="4.3" width="2.5" height="2.5" fill="none" stroke="#4CC3FF" stroke-width="1.5"/><rect x="7" y="9.5" width="20" height="14.5" rx="5" fill="none" stroke="#4CC3FF" stroke-width="1.8"/><ellipse cx="17" cy="16.8" rx="5.5" ry="4.2" fill="none" stroke="#4CC3FF" stroke-width="1.6"/>`;
       } else {
-        $(id).innerHTML = `<polygon points="5,7 21,2 28,11 16,15 22,23 16,24 10,15 5,12" fill="none" stroke="#44E5FF" stroke-width="2" stroke-linejoin="round"/><path d="M11 8 L13 12 M15 7 L17 11 M19 6 L21 10" stroke="#44E5FF" stroke-width="1.8" stroke-linecap="round"/>`;
+        $(id).innerHTML = `<g transform="translate(3,1) scale(1.1667,1)" fill="none" stroke="#4CC3FF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="3.2,5.2 6.5,4 19.8,4.2 21.4,5.6 19.6,11.4 13.8,11.4 12.2,12.2 11.6,14.2 10,14.4 8.2,20.6 5.8,21.4 3.8,20.2 5.8,12 2.8,9.6 2.4,6.8"/><line x1="4.4" y1="7.2" x2="18.6" y2="7.2"/><path d="M10.6 11.5 A1.6 1.6 0 0 1 11.8 14.3"/></g>`;
       }
     };
     drawUsb('icon-usba', state.usbNat);
@@ -225,6 +226,29 @@
     $('icon-wifi').innerHTML = wSvg;
   }
 
+  function clearSaveFlash(skipRender = false) {
+    if (state.saveFlashTimer) {
+      clearTimeout(state.saveFlashTimer);
+      state.saveFlashTimer = null;
+    }
+    state.saveFlashKind = null;
+    if (!skipRender) renderAll();
+  }
+
+  function triggerSaveFlash(kind, skipRender = false) {
+    if (state.saveFlashTimer) {
+      clearTimeout(state.saveFlashTimer);
+      state.saveFlashTimer = null;
+    }
+    state.saveFlashKind = kind;
+    state.saveFlashTimer = setTimeout(() => {
+      state.saveFlashTimer = null;
+      state.saveFlashKind = null;
+      renderAll();
+    }, 2000);
+    if (!skipRender) renderAll();
+  }
+
   function renderAll() {
     const now = Date.now();
     const waterFresh = state.waterTenths !== null;
@@ -237,8 +261,10 @@
 
     // 3s LPC write confirmation timeout
     if (state.cfgPending && (now - state.cfgSentAt) >= 3000) {
+      const wasHomeW40 = state.cfgSel === 0;
       state.cfgPending = false;
       state.cfgResult = 2;
+      if (wasHomeW40) triggerSaveFlash('err', true);
     }
 
     const cntA = state.barcodes.slice(0, 8).filter(Boolean).length;
@@ -269,6 +295,14 @@
     else if (state.cfgResult === 3) { statusMsg = 'Out of range'; calMsg = 'Range: -99.9 to 999.9'; }
     else if (state.cfgResult === 4) { statusMsg = 'Adjust SP first'; calMsg = 'Enter a value first'; }
     $('save-notice').textContent = statusMsg;
+    const saveBtn = $('btn-save');
+    if (saveBtn) {
+      const isWait = state.cfgPending && state.cfgSel === 0;
+      saveBtn.classList.toggle('is-wait', isWait);
+      saveBtn.classList.toggle('is-flash-ok', !isWait && state.saveFlashKind === 'ok');
+      saveBtn.classList.toggle('is-flash-err', !isWait && state.saveFlashKind === 'err');
+      saveBtn.textContent = isWait ? '...' : state.saveFlashKind === 'ok' ? '✓' : state.saveFlashKind === 'err' ? '✕' : 'Save';
+    }
     $('cal-oper-status').textContent = calMsg;
     if (!$('cal-modal').hidden) {
       $('cal-modal-conf').textContent = state.calibText[state.cfgSel];
@@ -533,12 +567,14 @@
   function renderZoneBarcodeOverlays() {
     [0, 1].forEach(idx => {
       const tag = idx === 0 ? 'a' : 'b';
-      const sec = state.bcOverlaySec[idx];
+      const open = Boolean(state.bcOpen[idx]);
       const ov = $(`bc-overlay-${tag}`);
+      const btn = $(`bar-${tag}`);
+      if (btn) btn.classList.toggle('is-active', open);
       if (!ov) return;
-      ov.hidden = sec <= 0;
-      if (sec <= 0) return;
-      $(`bc-hdr-${tag}`).textContent = `ZONE ${tag.toUpperCase()} · BAGS (${sec}s)`;
+      ov.hidden = !open;
+      if (!open) return;
+      $(`bc-hdr-${tag}`).textContent = `ZONE ${tag.toUpperCase()} · BAGS`;
       const wrap = $(`bc-rows-${tag}`);
       wrap.innerHTML = '';
       for (let i = 0; i < 8; i++) {
@@ -645,6 +681,7 @@
         if (idx === 0 && !state.editingTarget) state.editTargetTenths = val;
         if (state.cfgPending && state.cfgSel === idx && state.cfgWant === val) {
           state.cfgPending = false; state.cfgResult = 1;
+          if (idx === 0) triggerSaveFlash('ok', true);
         }
       }
       $('uart-log').textContent = `RX W${fc.toString(16).toUpperCase()}: ${(val / 10).toFixed(1)}`;
@@ -758,6 +795,7 @@
     state.cfgWant = val;
     state.cfgSentAt = Date.now();
     state.cfgResult = 0;
+    if (idx === 0) clearSaveFlash(true);
     renderAll();
     $('uart-log').textContent = `TX -> LPC: ${frame}\\r\\n (chờ readback W${(0x40 + idx).toString(16).toUpperCase()} trong 3s)`;
   }
@@ -877,6 +915,7 @@
     if (!state.editingTarget && state.calibRaw[0] !== null) state.editTargetTenths = state.calibRaw[0];
     state.editingTarget = true;
     state.cfgResult = 0;
+    clearSaveFlash(true);
     state.editTargetTenths = Math.max(-999, Math.min(9999, state.editTargetTenths + delta));
     renderAll();
   }
@@ -886,7 +925,7 @@
     if (state.cfgPending) return;
     if (!state.editingTarget) {
       state.cfgResult = 4;
-      renderAll();
+      triggerSaveFlash('err');
       return;
     }
     state.editingTarget = false;
@@ -1065,10 +1104,10 @@
     $('uart-log').textContent = 'RTC updated via explicit Save (rtc0–rtc5).';
   });
 
-  // Zone A & Zone B 5-second inline barcode overlay buttons
+  // Zone A & Zone B toggleable inline barcode overlay buttons
   ['a', 'b'].forEach((tag, idx) => {
     $(`bar-${tag}`).addEventListener('click', () => {
-      state.bcOverlaySec[idx] = 5;
+      state.bcOpen[idx] = !state.bcOpen[idx];
       renderZoneBarcodeOverlays();
     });
   });
@@ -1143,9 +1182,6 @@
           syncZonePumpsAndFsm();
           sendServiceCmd(0x67, `${idx === 0 ? 'A' : 'B'}0`, `Zone ${idx === 0 ? 'A' : 'B'} 00:00 Stop`);
         }
-      }
-      if (state.bcOverlaySec[idx] > 0) {
-        state.bcOverlaySec[idx]--;
       }
     }
     renderTimers();

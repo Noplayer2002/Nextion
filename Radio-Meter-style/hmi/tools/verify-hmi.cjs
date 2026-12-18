@@ -18,6 +18,7 @@ const START_DOWN_PIC = 52;
 const LED_BASE = 53;
 const CHK_BASE = 57;
 const PLAY_BASE = 62;
+const SAVE_BASE = 72;
 
 const defaultPrimary = path.join(v2Root, 'hmi/build/may_ra_dong_v2.HMI');
 const defaultFallback = path.join(v2Root, 'hmi/build/may_ra_dong_v2_updated.HMI');
@@ -112,6 +113,8 @@ function bindPage(pageIdx) {
         vm.context[c.attributes.objname] = { txt: c.attributes.txt || '', pco: c.attributes.pco || 0, bco: c.attributes.bco || 0, pic: c.attributes.pic || 0 };
       } else if (c.attributes.pic !== undefined && c.index > 1) {
         vm.context[c.attributes.objname] = { pic: c.attributes.pic || 0 };
+      } else if (c.attributes.type === 109 && c.index > 1) {
+        vm.context[c.attributes.objname] = { touchEnabled: true };
       }
     }
   }
@@ -342,18 +345,18 @@ vm.push(proto.encode(0x31, '0002'));
 runTimer(0, 'tmUart');
 assert.equal(vm.home.gRunA.val, 0, 'Duplicate W31=0002 must not restart Zone A');
 
-// Return LPC to Ready 0000 & verify 5-second inline barcode overlay per Zone on Home
+// Return LPC to Ready 0000 & verify toggleable inline barcode overlay per Zone on Home (no timeout)
 vm.push(proto.encode(0x31, '0000'));
 runTimer(0, 'tmUart');
-assert.equal(vm.context.bcSecA.val, 0);
+assert.equal(vm.context.bcOpenA.val, 0);
 assert.equal(vm.context.bcAHdr.visible, false);
 assert.equal(vm.context.btnPlayA.visible, true);
 
-clickHotspot(0, 'barA');
+clickHotspot(0, 'barA'); // 1st tap -> opens Zone A barcode overlay
 assert.equal(vm.context.page, 0, 'barA must stay on Home page');
-assert.equal(vm.context.bcSecA.val, 5);
+assert.equal(vm.context.bcOpenA.val, 1);
 assert.equal(vm.context.bcAHdr.visible, true);
-assert.equal(vm.context.bcAHdr.txt, 'ZONE A - BAGS (5s)');
+assert.equal(vm.context.bcAHdr.txt, 'ZONE A - BAGS');
 assert.equal(vm.context.bcA0.visible, true);
 assert.equal(vm.context.bcA0.txt, ' 01: BAG-A01');
 assert.equal(vm.context.bcA1.txt, ' 02: --');
@@ -361,27 +364,29 @@ assert.equal(vm.context.btnPlayA.visible, false, 'PlayA must hide while Zone A b
 assert.equal(vm.context.tmA.visible, false, 'tmA must hide while Zone A barcode list is shown');
 assert.equal(vm.context.btnPlayB.visible, true, 'Zone B must stay normal while Zone A shows barcodes');
 
-for (let t = 0; t < 4; t++) runTimer(0, 'tmClk');
-assert.equal(vm.context.bcSecA.val, 1);
-assert.equal(vm.context.bcAHdr.txt, 'ZONE A - BAGS (1s)');
+for (let t = 0; t < 10; t++) runTimer(0, 'tmClk'); // Must NEVER auto-close on timer
+assert.equal(vm.context.bcOpenA.val, 1, 'Barcode overlay must stay open without timeout');
+assert.equal(vm.context.bcAHdr.visible, true);
 assert.equal(vm.context.bcA0.visible, true);
 
-runTimer(0, 'tmClk'); // 5th tick -> restores Zone A view
-assert.equal(vm.context.bcSecA.val, 0);
+clickHotspot(0, 'barA'); // 2nd tap -> closes Zone A barcode overlay
+assert.equal(vm.context.bcOpenA.val, 0);
 assert.equal(vm.context.bcAHdr.visible, false);
 assert.equal(vm.context.bcA0.visible, false);
 assert.equal(vm.context.btnPlayA.visible, true);
 assert.equal(vm.context.tmA.visible, true);
 
-// Zone B 5s overlay check + 32-space FC01 clear
+// Zone B toggle overlay check + 32-space FC01 clear
 clickHotspot(0, 'barB');
-assert.equal(vm.context.bcSecB.val, 5);
-assert.equal(vm.context.bcBHdr.txt, 'ZONE B - BAGS (5s)');
+assert.equal(vm.context.bcOpenB.val, 1);
+assert.equal(vm.context.bcBHdr.txt, 'ZONE B - BAGS');
 assert.equal(vm.context.bcB0.visible, true);
 assert.equal(vm.context.bcB0.txt, ' 09: BAG-B09');
 assert.equal(vm.context.btnPlayB.visible, false);
-for (let t = 0; t < 5; t++) runTimer(0, 'tmClk');
-assert.equal(vm.context.bcSecB.val, 0);
+for (let t = 0; t < 10; t++) runTimer(0, 'tmClk');
+assert.equal(vm.context.bcOpenB.val, 1, 'Zone B barcode overlay must remain open until tapped again');
+clickHotspot(0, 'barB');
+assert.equal(vm.context.bcOpenB.val, 0);
 assert.equal(vm.context.bcB0.visible, false);
 assert.equal(vm.context.btnPlayB.visible, true);
 
@@ -389,7 +394,7 @@ vm.push(proto.encode(0x01, ' '.repeat(32)));
 runTimer(0, 'tmUart');
 assert.equal(vm.context.bagsA.txt, '0/8', 'Clearing FC01 with 32 spaces must update Zone A count');
 
-// Single-zone Pause + W31=0000 (Standby) + 5s Barcode overlay while Paused -> Done W18 & timer reset
+// Single-zone Pause + W31=0000 (Standby) + Toggle Barcode overlay while Paused -> Done W18 & timer reset
 clickHotspot(0, 'upA'); // Zone A -> 01:00 (60s)
 vm.tx.length = 0;
 clickHotspot(0, 'btnPlayA'); // Start Zone A
@@ -405,12 +410,13 @@ assert.equal(vm.context.btnDoneA.visible, true);
 assert.equal(vm.context.btnContA.visible, true);
 assert.equal(vm.context.btnPlayA.visible, false);
 
-clickHotspot(0, 'barA'); // 5s barcode overlay while Paused must hide Done & Continue
+clickHotspot(0, 'barA'); // Toggle open barcode overlay while Paused must hide Done & Continue
+assert.equal(vm.context.bcOpenA.val, 1);
 assert.equal(vm.context.btnDoneA.visible, false);
 assert.equal(vm.context.btnContA.visible, false);
 assert.equal(vm.context.btnPlayA.visible, false);
-for (let t = 0; t < 5; t++) runTimer(0, 'tmClk');
-assert.equal(vm.context.bcSecA.val, 0);
+clickHotspot(0, 'barA'); // Toggle close barcode overlay while Paused must restore Done & Continue
+assert.equal(vm.context.bcOpenA.val, 0);
 assert.equal(vm.context.btnDoneA.visible, true, 'Closing barcode overlay while Paused must restore btnDoneA');
 assert.equal(vm.context.btnContA.visible, true, 'Closing barcode overlay while Paused must restore btnContA');
 assert.equal(vm.context.btnPlayA.visible, false, 'Closing barcode overlay while Paused must keep btnPlayA hidden');
@@ -426,20 +432,70 @@ assert.equal(vm.context.btnDoneA.visible, false);
 assert.equal(vm.context.btnContA.visible, false);
 assert.equal(vm.context.btnPlayA.visible, true);
 
-// Test Home Save W40 guard (must adjust SP first)
+// Test Home Save W40 guard (must adjust SP first) + 2s green tick / red X flash inside btnSave
+assert.equal(vm.context.btnSave.pic, SAVE_BASE, 'btnSave must rest at Save Up sprite');
+pressDown(0, 'btnSave');
+assert.equal(vm.context.btnSave.pic, SAVE_BASE + 1, 'btnSave press-down must swap to sunken sprite');
 vm.tx.length = 0;
 clickHotspot(0, 'btnSave');
 assert.equal(vm.tx.length, 0, 'btnSave must NOT transmit before SP is edited');
 assert.equal(vm.home.cfgResult.val, 4);
-clickHotspot(0, 'tmpUp'); // 37.0 -> 37.1
+assert.equal(vm.home.saveFlashKind.val, 2, 'Unconfirmed/error Save must trigger red X flash');
+assert.equal(vm.home.saveFlashSec.val, 2, 'Red X flash duration must be 2 seconds');
+assert.equal(vm.context.btnSave.pic, SAVE_BASE + 5, 'btnSave must show red X sprite on error');
+runTimer(0, 'tmLed');
+assert.equal(vm.context.btnSave.pic, SAVE_BASE + 6, 'tmLed must blink red X to dim sprite');
+runTimer(0, 'tmLed');
+assert.equal(vm.context.btnSave.pic, SAVE_BASE + 5, 'tmLed must blink red X back to bright sprite');
+
+clickHotspot(0, 'tmpUp'); // 37.0 -> 37.1 clears error flash
+assert.equal(vm.home.saveFlashSec.val, 0);
+assert.equal(vm.context.btnSave.pic, SAVE_BASE, 'Adjusting SP must restore btnSave to normal Save sprite');
 assert.equal(vm.context.spVal.txt, '37.1');
 assert.equal(vm.context.tempMain.txt, '36.8', 'Editing SP must NOT overwrite read-only Bath Temp W12');
 clickHotspot(0, 'btnSave');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x40, '0371'));
+assert.equal(vm.context.btnSave.pic, SAVE_BASE + 2, 'Pending W40 save must show waiting sprite');
 vm.push(proto.encode(0x40, '0371'));
 runTimer(0, 'tmUart');
 assert.equal(vm.home.cfgPending.val, 0);
 assert.equal(vm.home.cfgResult.val, 1);
+assert.equal(vm.home.saveFlashKind.val, 1, 'Confirmed W40 must trigger green tick flash');
+assert.equal(vm.home.saveFlashSec.val, 2, 'Green tick flash duration must be 2 seconds');
+assert.equal(vm.context.btnSave.pic, SAVE_BASE + 3, 'Confirmed W40 must show green tick sprite');
+runTimer(0, 'tmLed');
+assert.equal(vm.context.btnSave.pic, SAVE_BASE + 4, 'tmLed must blink green tick to dim sprite');
+for (let k = 0; k < 2; k++) {
+  vm.context.rtc5 = (vm.context.rtc5 + 1) % 60;
+  runTimer(0, 'tmClk');
+}
+assert.equal(vm.home.saveFlashSec.val, 0, 'Green tick flash must expire after 2s');
+assert.equal(vm.home.saveFlashKind.val, 0);
+assert.equal(vm.context.btnSave.pic, SAVE_BASE, 'btnSave must return to normal Save sprite after 2s');
+
+// Test unconfirmed W40 (3s timeout) -> 2s red X flash -> return to normal Save sprite
+clickHotspot(0, 'tmpUp'); // 37.1 -> 37.2
+vm.tx.length = 0;
+clickHotspot(0, 'btnSave');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x40, '0372'));
+assert.equal(vm.context.btnSave.pic, SAVE_BASE + 2);
+for (let k = 0; k < 3; k++) {
+  vm.context.rtc5 = (vm.context.rtc5 + 1) % 60;
+  runTimer(0, 'tmClk');
+}
+assert.equal(vm.home.cfgPending.val, 0);
+assert.equal(vm.home.cfgResult.val, 2, 'No readback for 3s must set cfgResult=2');
+assert.equal(vm.home.saveFlashKind.val, 2, 'W40 timeout must trigger red X flash');
+assert.equal(vm.home.saveFlashSec.val, 2);
+assert.equal(vm.context.btnSave.pic, SAVE_BASE + 5);
+runTimer(0, 'tmLed');
+assert.equal(vm.context.btnSave.pic, SAVE_BASE + 6);
+for (let k = 0; k < 2; k++) {
+  vm.context.rtc5 = (vm.context.rtc5 + 1) % 60;
+  runTimer(0, 'tmClk');
+}
+assert.equal(vm.home.saveFlashSec.val, 0);
+assert.equal(vm.context.btnSave.pic, SAVE_BASE, 'btnSave must return to normal Save sprite after 2s red X flash');
 
 // Info page (11) live diagnostics (Board temp only; no Error/Mask rows)
 bindPage(11);

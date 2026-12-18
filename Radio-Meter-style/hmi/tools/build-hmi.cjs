@@ -127,6 +127,7 @@ const START_DOWN_PIC = 52;
 const LED_BASE = 53;  // 53: dim, 54: green, 55: yellow, 56: red
 const CHK_BASE = 57;  // 57: wait, 58: run, 59: ok (✓), 60: err (✕), 61: warn (!)
 const PLAY_BASE = 62; // 62: ready, 63: down, 64: locked, 65: stop, 66: done, 67: done_sm_up, 68: done_sm_down, 69: cont_sm_up, 70: cont_sm_down, 71: cont_sm_locked
+const SAVE_BASE = 72; // 72: up, 73: down, 74: wait, 75: ok (tick), 76: ok_dim, 77: err (X), 78: err_dim
 
 const txFixed = (fc, pay) => [
   `${HT('cfgTx')}="${proto.encode(fc, pay).slice(0, -2)}"`,
@@ -316,6 +317,8 @@ function setZoneBarcodeVisibleLines(zoneTag, show) {
   const overlayWidgets = [hdr, ...Array.from({ length: 8 }, (_, i) => `${prefix}${i}`)];
   if (show) {
     return [
+      `tsw dn${zoneTag},0`,
+      `tsw up${zoneTag},0`,
       ...zoneWidgets.map(w => `vis ${w},0`),
       ...overlayWidgets.map(w => `vis ${w},1`)
     ];
@@ -324,18 +327,17 @@ function setZoneBarcodeVisibleLines(zoneTag, show) {
     ...overlayWidgets.map(w => `vis ${w},0`),
     `vis btnDone${zoneTag},0`,
     `vis btnCont${zoneTag},0`,
+    `tsw dn${zoneTag},1`,
+    `tsw up${zoneTag},1`,
     `vis stZone${zoneTag},1`,
     `vis tm${zoneTag},1`
   ];
 }
 
-function renderZoneBarcodeOverlayLines(zoneTag, startSlot, secVar, hdrName) {
+function renderZoneBarcodeOverlayLines(zoneTag, startSlot, hdrName) {
   const prefix = zoneTag === 'A' ? 'bcA' : 'bcB';
   return [
-    `${hdrName}.txt="ZONE ${zoneTag} - BAGS ("`,
-    `cov ${secVar}.val,tmpTime.txt,0`,
-    `${hdrName}.txt+=tmpTime.txt`,
-    `${hdrName}.txt+="s)"`,
+    `${hdrName}.txt="ZONE ${zoneTag} - BAGS"`,
     ...Array.from({ length: 8 }, (_, i) => {
       const slot = startSlot + i;
       const slotLabel = String(slot + 1).padStart(2, '0');
@@ -352,6 +354,21 @@ function renderZoneBarcodeOverlayLines(zoneTag, startSlot, secVar, hdrName) {
         `}`
       ];
     }).flat()
+  ];
+}
+
+function renderHomeSaveBtnLines() {
+  return [
+    `btnSave.pic=${SAVE_BASE}`,
+    `if(${H('cfgPending')}==1&&${H('cfgSel')}==0)`, `{`, `btnSave.pic=${SAVE_BASE + 2}`, `}`,
+    `if(${H('saveFlashSec')}>0&&${H('saveFlashKind')}==1)`, `{`,
+    `btnSave.pic=${SAVE_BASE + 3}`,
+    `if(${H('saveFlashBlk')}==1)`, `{`, `btnSave.pic=${SAVE_BASE + 4}`, `}`,
+    `}`,
+    `if(${H('saveFlashSec')}>0&&${H('saveFlashKind')}==2)`, `{`,
+    `btnSave.pic=${SAVE_BASE + 5}`,
+    `if(${H('saveFlashBlk')}==1)`, `{`, `btnSave.pic=${SAVE_BASE + 6}`, `}`,
+    `}`
   ];
 }
 
@@ -386,18 +403,19 @@ function renderHomeDisplaysLines() {
     `if(${H('cfgResult')}==2)`, `{`, `saveNotice.txt="No confirm"`, `}`,
     `if(${H('cfgResult')}==3)`, `{`, `saveNotice.txt="Out of range"`, `}`,
     `if(${H('cfgResult')}==4)`, `{`, `saveNotice.txt="Adjust SP first"`, `}`,
-    // 4. Zone A & Zone B (render Play/Pause/TIME normally, or live 5s barcode list if open)
-    `if(bcSecA.val==0)`, `{`,
+    ...renderHomeSaveBtnLines(),
+    // 4. Zone A & Zone B (render Play/Pause/TIME normally, or toggleable barcode list if open)
+    `if(bcOpenA.val==0)`, `{`,
     ...formatTimerLines('gZoneA', 'tmA'),
     ...renderZonePlayLines('btnPlayA', 'btnDoneA', 'btnContA', 'stZoneA', 'gRunA'),
     `}else`, `{`,
-    ...renderZoneBarcodeOverlayLines('A', 0, 'bcSecA', 'bcAHdr'),
+    ...renderZoneBarcodeOverlayLines('A', 0, 'bcAHdr'),
     `}`,
-    `if(bcSecB.val==0)`, `{`,
+    `if(bcOpenB.val==0)`, `{`,
     ...formatTimerLines('gZoneB', 'tmB'),
     ...renderZonePlayLines('btnPlayB', 'btnDoneB', 'btnContB', 'stZoneB', 'gRunB'),
     `}else`, `{`,
-    ...renderZoneBarcodeOverlayLines('B', 8, 'bcSecB', 'bcBHdr'),
+    ...renderZoneBarcodeOverlayLines('B', 8, 'bcBHdr'),
     `}`
   ];
 }
@@ -500,14 +518,19 @@ function buildSaveCalibLines(isHomeW40 = false) {
       `nTmp.val=${H('gTarget')}`,
       `if(nTmp.val>=-999&&nTmp.val<=9999)`, `{`,
       `${H('gEditing')}=0`,
+      `${H('saveFlashSec')}=0`, `${H('saveFlashKind')}=0`, `${H('saveFlashBlk')}=0`,
       ...encodeAndSend,
       `}else`, `{`,
       `${H('cfgResult')}=3`,
+      `${H('saveFlashKind')}=2`, `${H('saveFlashSec')}=2`, `${H('saveFlashBlk')}=0`,
       `}`,
       `}else`, `{`,
       `${H('cfgResult')}=4`,
+      `${H('saveFlashKind')}=2`, `${H('saveFlashSec')}=2`, `${H('saveFlashBlk')}=0`,
       `}`,
       ...renderHomeDisplaysLines(),
+      `}else`, `{`,
+      ...renderHomeSaveBtnLines(),
       `}`
     ];
   }
@@ -771,7 +794,10 @@ function buildUartParserLines(pageRenderLines) {
         `${H('cfgKnown' + i)}=1`,
         ...(i === 0 ? [`if(${H('gEditing')}==0)`, `{`, `${H('gTarget')}=${H('rxNum')}`, `}`] : []),
         `if(${H('cfgPending')}==1&&${H('cfgSel')}==${i})`, `{`,
-        `if(${H('cfgWant')}==${H('rxNum')})`, `{`, `${H('cfgPending')}=0`, `${H('cfgResult')}=1`, `}`,
+        `if(${H('cfgWant')}==${H('rxNum')})`, `{`,
+        `${H('cfgPending')}=0`, `${H('cfgResult')}=1`,
+        ...(i === 0 ? [`${H('saveFlashKind')}=1`, `${H('saveFlashSec')}=2`, `${H('saveFlashBlk')}=0`] : []),
+        `}`,
         `}`
       ] : []),
       `}`
@@ -1169,7 +1195,7 @@ function sharedChromeComponents(picId, includeLogsBtn = true) {
   ];
 }
 
-function buildLedTimer() {
+function buildLedTimer(extraLines = []) {
   return timer('tmLed', 600, [
     `if(vLed.val==0)`, `{`,
     ...ledColorPicLines(),
@@ -1177,7 +1203,8 @@ function buildLedTimer() {
     `}else`, `{`,
     `stLed.pic=${LED_BASE}`,
     `vLed.val=0`,
-    `}`
+    `}`,
+    ...extraLines
   ]);
 }
 
@@ -1185,9 +1212,16 @@ function ageTickLines(pageRenderLines) {
   return [
     `if(${H('rxSecond')}!=rtc5)`, `{`,
     `${H('rxSecond')}=rtc5`,
+    `if(${H('saveFlashSec')}>0)`, `{`,
+    `${H('saveFlashSec')}--`,
+    `if(${H('saveFlashSec')}==0)`, `{`, `${H('saveFlashKind')}=0`, `${H('saveFlashBlk')}=0`, `}`,
+    `}`,
     `if(${H('cfgPending')}==1)`, `{`,
     `${H('cfgAge')}++`,
-    `if(${H('cfgAge')}>=3)`, `{`, `${H('cfgPending')}=0`, `${H('cfgResult')}=2`, `}`,
+    `if(${H('cfgAge')}>=3)`, `{`,
+    `${H('cfgPending')}=0`, `${H('cfgResult')}=2`,
+    `if(${H('cfgSel')}==0)`, `{`, `${H('saveFlashKind')}=2`, `${H('saveFlashSec')}=2`, `${H('saveFlashBlk')}=0`, `}`,
+    `}`,
     `}`,
     `if(${H('gRunA')}==1)`, `{`,
     `if(${H('gZoneA')}>0)`, `{`, `${H('gHadTimerA')}=1`, `${H('gZoneA')}--`, `}`,
@@ -1517,42 +1551,51 @@ function buildZoneContinueWidget(btnName, x, y, zoneId, runVar, timerVar, hadTim
   return w;
 }
 
+function buildHomeSaveWidget() {
+  const w = apply(picture(SAVE_BASE), {
+    objname: 'btnSave', x: 368, y: 195, w: 64, h: 44, endx: 431, endy: 238, vscope: 0
+  });
+  event(w, 'codesdown', [AUDIO_TOUCH, `btnSave.pic=${SAVE_BASE + 1}`]);
+  event(w, 'codesup', buildSaveCalibLines(true));
+  return w;
+}
+
 const homeComps = [
   pageRoot('home'),
   picture(4),
   ...sharedChromeComponents(4),
-  number('bcSecA', 0), number('bcSecB', 0),
-  apply(text('bagsA', 10, 124, 60, 20, '0/8', 4, FONT_18), { pco: COL_DARK, vscope: 0 }),
-  apply(text('bagsB', 730, 124, 60, 20, '0/8', 4, FONT_18), { pco: COL_DARK, vscope: 0 }),
-  apply(text('stZoneA', 90, 274, 208, 20, 'Locked (Wait)', 4, FONT_18), { pco: COL_SUB, vscope: 0 }),
-  apply(text('stZoneB', 502, 274, 208, 20, 'Locked (Wait)', 4, FONT_18), { pco: COL_SUB, vscope: 0 }),
-  apply(text('tmA', 102, 326, 184, 62, '00:00', 4, FONT_48), { pco: COL_DARK, vscope: 0 }),
-  apply(text('tmB', 514, 326, 184, 62, '00:00', 4, FONT_48), { pco: COL_DARK, vscope: 0 }),
-  apply(text('tempMain', 336, 108, 128, 66, '--', 4, FONT_48), { pco: COL_DARK, vscope: 0 }),
-  apply(text('spVal', 336, 244, 128, 48, '--', 4, FONT_32), { pco: COL_DARK, vscope: 0 }),
-  apply(text('saveNotice', 326, 366, 148, 22, 'W40 Ready', 4, FONT_18), { pco: COL_SUB, vscope: 0 }),
-  buildZonePlayWidget('btnPlayA', 126, 130, 'A', 'gRunA', 'gRunB', 'gZoneA', 'gHadTimerA'),
-  buildZonePlayWidget('btnPlayB', 538, 130, 'B', 'gRunB', 'gRunA', 'gZoneB', 'gHadTimerB'),
-  buildZoneDoneWidget('btnDoneA', 158, 116, 'gRunA', 'gRunB', 'gZoneA', 'gHadTimerA'),
-  buildZoneContinueWidget('btnContA', 158, 194, 'A', 'gRunA', 'gZoneA', 'gHadTimerA'),
-  buildZoneDoneWidget('btnDoneB', 570, 116, 'gRunB', 'gRunA', 'gZoneB', 'gHadTimerB'),
-  buildZoneContinueWidget('btnContB', 570, 194, 'B', 'gRunB', 'gZoneB', 'gHadTimerB'),
-  // Inline 5-second barcode overlay widgets inside Zone A (86..302) and Zone B (498..714)
-  apply(text('bcAHdr', 86, 66, 216, 38, 'ZONE A - BAGS (5s)', 4, FONT_18), {
+  number('bcOpenA', 0), number('bcOpenB', 0),
+  apply(text('bagsA', 256, 75, 44, 22, '0/8', 4, FONT_18), { pco: COL_DARK, vscope: 0 }),
+  apply(text('bagsB', 500, 75, 44, 22, '0/8', 4, FONT_18), { pco: COL_DARK, vscope: 0 }),
+  apply(text('stZoneA', 24, 272, 274, 22, 'Locked (Wait)', 4, FONT_18), { pco: COL_SUB, vscope: 0 }),
+  apply(text('stZoneB', 502, 272, 274, 22, 'Locked (Wait)', 4, FONT_18), { pco: COL_SUB, vscope: 0 }),
+  apply(text('tmA', 84, 324, 154, 62, '00:00', 4, FONT_48), { pco: COL_DARK, vscope: 0 }),
+  apply(text('tmB', 562, 324, 154, 62, '00:00', 4, FONT_48), { pco: COL_DARK, vscope: 0 }),
+  apply(text('tempMain', 336, 104, 128, 64, '--', 4, FONT_48), { pco: COL_DARK, vscope: 0 }),
+  apply(text('spVal', 336, 296, 128, 56, '--', 4, FONT_32), { pco: COL_DARK, vscope: 0 }),
+  apply(text('saveNotice', 326, 372, 148, 24, 'W40 Ready', 4, FONT_18), { pco: COL_SUB, vscope: 0 }),
+  buildZonePlayWidget('btnPlayA', 93, 126, 'A', 'gRunA', 'gRunB', 'gZoneA', 'gHadTimerA'),
+  buildZonePlayWidget('btnPlayB', 571, 126, 'B', 'gRunB', 'gRunA', 'gZoneB', 'gHadTimerB'),
+  buildZoneDoneWidget('btnDoneA', 125, 118, 'gRunA', 'gRunB', 'gZoneA', 'gHadTimerA'),
+  buildZoneContinueWidget('btnContA', 125, 194, 'A', 'gRunA', 'gZoneA', 'gHadTimerA'),
+  buildZoneDoneWidget('btnDoneB', 603, 118, 'gRunB', 'gRunA', 'gZoneB', 'gHadTimerB'),
+  buildZoneContinueWidget('btnContB', 603, 194, 'B', 'gRunB', 'gZoneB', 'gHadTimerB'),
+  // Inline toggleable barcode overlay widgets inside Zone A (20..302) and Zone B (498..780)
+  apply(text('bcAHdr', 20, 116, 282, 26, 'ZONE A - BAGS', 4, FONT_18), {
     sta: 1, bco: COL_CARD_BG, pco: COL_BLUE, txt_maxl: 28, vscope: 0
   }),
   ...Array.from({ length: 8 }, (_, i) =>
-    apply(text(`bcA${i}`, 88, 114 + i * 36, 212, 36, ` 0${i + 1}: --`, 4, FONT_18), {
+    apply(text(`bcA${i}`, 20, 146 + i * 32, 282, 32, ` 0${i + 1}: --`, 4, FONT_18), {
       sta: 1, style: 1, borderw: 1, borderc: COL_WELL_OFF,
       bco: i % 2 === 0 ? COL_ROW_A : COL_ROW_B,
       pco: COL_SUB, xcen: 0, txt_maxl: 40, vscope: 0
     })
   ),
-  apply(text('bcBHdr', 498, 66, 216, 38, 'ZONE B - BAGS (5s)', 4, FONT_18), {
+  apply(text('bcBHdr', 498, 116, 282, 26, 'ZONE B - BAGS', 4, FONT_18), {
     sta: 1, bco: COL_CARD_BG, pco: COL_BLUE, txt_maxl: 28, vscope: 0
   }),
   ...Array.from({ length: 8 }, (_, i) =>
-    apply(text(`bcB${i}`, 500, 114 + i * 36, 212, 36, ` ${String(i + 9).padStart(2, '0')}: --`, 4, FONT_18), {
+    apply(text(`bcB${i}`, 498, 146 + i * 32, 282, 32, ` ${String(i + 9).padStart(2, '0')}: --`, 4, FONT_18), {
       sta: 1, style: 1, borderw: 1, borderc: COL_WELL_OFF,
       bco: i % 2 === 0 ? COL_ROW_A : COL_ROW_B,
       pco: COL_SUB, xcen: 0, txt_maxl: 40, vscope: 0
@@ -1585,6 +1628,7 @@ const homeComps = [
   number('cfgNeg', 0, true), number('cfgDot', 0, true), number('cfgFracSet', 0, true),
   number('cfgFresh', 0, true), number('cfgDirty', 0, true),
   number('cfgPending', 0, true), number('cfgWant', 0, true), number('cfgAge', 0, true), number('cfgResult', 0, true),
+  number('saveFlashSec', 0, true), number('saveFlashKind', 0, true), number('saveFlashBlk', 0, true),
   strVar('cfgTx', '', 32, true), strVar('cfgPay', '', 16, true),
   // Barcode globals (FC01..FC10 -> 16 slots)
   ...Array.from({ length: 16 }, (_, i) => strVar(`bc${i}`, '', 32, true)),
@@ -1609,84 +1653,87 @@ const homeComps = [
       'rxI', 'rxCh', 'rxHi', 'rxLo', 'rxSum', 'rxKind', 'rxNum', 'rxNeg', 'rxStart',
       'rxDig', 'rxWork', 'rxPart', 'rxMore', 'rxIpNum', 'rxIpDig', 'rxIpPart'].map(n => number(n, 0, true)),
   // Home hotspots (tactile sunken press effects)
-  pressHotspot(4, 'barA', 12, 62, 56, 58, [
-    `bcSecA.val=5`,
+  pressHotspot(4, 'barA', 20, 64, 46, 42, [
+    `if(bcOpenA.val==0)`, `{`,
+    `bcOpenA.val=1`,
     ...setZoneBarcodeVisibleLines('A', true),
-    ...renderZoneBarcodeOverlayLines('A', 0, 'bcSecA', 'bcAHdr')
+    ...renderZoneBarcodeOverlayLines('A', 0, 'bcAHdr'),
+    `}else`, `{`,
+    `bcOpenA.val=0`,
+    `picq 20,114,282,296,4`,
+    ...setZoneBarcodeVisibleLines('A', false),
+    ...formatTimerLines('gZoneA', 'tmA'),
+    ...renderZonePlayLines('btnPlayA', 'btnDoneA', 'btnContA', 'stZoneA', 'gRunA'),
+    `}`
   ]),
-  pressHotspot(4, 'barB', 732, 62, 56, 58, [
-    `bcSecB.val=5`,
+  pressHotspot(4, 'barB', 734, 64, 46, 42, [
+    `if(bcOpenB.val==0)`, `{`,
+    `bcOpenB.val=1`,
     ...setZoneBarcodeVisibleLines('B', true),
-    ...renderZoneBarcodeOverlayLines('B', 8, 'bcSecB', 'bcBHdr')
+    ...renderZoneBarcodeOverlayLines('B', 8, 'bcBHdr'),
+    `}else`, `{`,
+    `bcOpenB.val=0`,
+    `picq 498,114,282,296,4`,
+    ...setZoneBarcodeVisibleLines('B', false),
+    ...formatTimerLines('gZoneB', 'tmB'),
+    ...renderZonePlayLines('btnPlayB', 'btnDoneB', 'btnContB', 'stZoneB', 'gRunB'),
+    `}`
   ]),
-  pressHotspot(4, 'upA', 14, 250, 52, 52, [
-    `if(${H('gZoneA')}<5940)`, `{`, `${H('gZoneA')}+=60`, `}`,
-    `if(bcSecA.val==0)`, `{`, ...formatTimerLines('gZoneA', 'tmA'), `}`
-  ], 'circle'),
-  pressHotspot(4, 'dnA', 14, 318, 52, 52, [
+  pressHotspot(4, 'dnA', 22, 324, 52, 52, [
     `if(${H('gZoneA')}>=60)`, `{`, `${H('gZoneA')}-=60`, `}else`, `{`, `${H('gZoneA')}=0`, `}`,
-    `if(bcSecA.val==0)`, `{`, ...formatTimerLines('gZoneA', 'tmA'), `}`
+    `if(bcOpenA.val==0)`, `{`, ...formatTimerLines('gZoneA', 'tmA'), `}`
   ], 'circle'),
-  pressHotspot(4, 'upB', 734, 250, 52, 52, [
-    `if(${H('gZoneB')}<5940)`, `{`, `${H('gZoneB')}+=60`, `}`,
-    `if(bcSecB.val==0)`, `{`, ...formatTimerLines('gZoneB', 'tmB'), `}`
+  pressHotspot(4, 'upA', 248, 324, 52, 52, [
+    `if(${H('gZoneA')}<5940)`, `{`, `${H('gZoneA')}+=60`, `}`,
+    `if(bcOpenA.val==0)`, `{`, ...formatTimerLines('gZoneA', 'tmA'), `}`
   ], 'circle'),
-  pressHotspot(4, 'dnB', 734, 318, 52, 52, [
+  pressHotspot(4, 'dnB', 500, 324, 52, 52, [
     `if(${H('gZoneB')}>=60)`, `{`, `${H('gZoneB')}-=60`, `}else`, `{`, `${H('gZoneB')}=0`, `}`,
-    `if(bcSecB.val==0)`, `{`, ...formatTimerLines('gZoneB', 'tmB'), `}`
+    `if(bcOpenB.val==0)`, `{`, ...formatTimerLines('gZoneB', 'tmB'), `}`
   ], 'circle'),
-  pressHotspot(4, 'tmpDn', 330, 310, 40, 42, [
+  pressHotspot(4, 'upB', 726, 324, 52, 52, [
+    `if(${H('gZoneB')}<5940)`, `{`, `${H('gZoneB')}+=60`, `}`,
+    `if(bcOpenB.val==0)`, `{`, ...formatTimerLines('gZoneB', 'tmB'), `}`
+  ], 'circle'),
+  pressHotspot(4, 'tmpDn', 328, 195, 36, 44, [
     `if(${H('cfgPending')}==0)`, `{`,
     `if(${H('gEditing')}==0&&${H('cfgKnown0')}==1)`, `{`, `${H('gTarget')}=${H('cfgRaw0')}`, `}`,
     `${H('gEditing')}=1`,
     `if(${H('gTarget')}>-999)`, `{`, `${H('gTarget')}--`, `}`,
     `${H('cfgResult')}=0`,
+    `${H('saveFlashSec')}=0`, `${H('saveFlashKind')}=0`, `${H('saveFlashBlk')}=0`,
     ...renderHomeDisplaysLines(),
     `}`
   ]),
-  pressHotspot(4, 'tmpUp', 374, 310, 40, 42, [
+  pressHotspot(4, 'tmpUp', 436, 195, 36, 44, [
     `if(${H('cfgPending')}==0)`, `{`,
     `if(${H('gEditing')}==0&&${H('cfgKnown0')}==1)`, `{`, `${H('gTarget')}=${H('cfgRaw0')}`, `}`,
     `${H('gEditing')}=1`,
     `if(${H('gTarget')}<9999)`, `{`, `${H('gTarget')}++`, `}`,
     `${H('cfgResult')}=0`,
+    `${H('saveFlashSec')}=0`, `${H('saveFlashKind')}=0`, `${H('saveFlashBlk')}=0`,
     ...renderHomeDisplaysLines(),
     `}`
   ]),
-  pressHotspot(4, 'btnSave', 418, 310, 52, 42, buildSaveCalibLines(true)),
+  buildHomeSaveWidget(),
   pressHotspot(4, 'btnMenu', 12, 438, 112, 34, ['page 1']),
-  buildLedTimer(),
+  buildLedTimer([
+    `if(${H('saveFlashSec')}>0)`, `{`,
+    `if(${H('saveFlashBlk')}==0)`, `{`, `${H('saveFlashBlk')}=1`, `}else`, `{`, `${H('saveFlashBlk')}=0`, `}`,
+    ...renderHomeSaveBtnLines(),
+    `}`
+  ]),
   timer('tmClk', 1000, [
     ...clockLines,
-    ...ageTickLines(renderHomeDisplaysLines()),
-    `if(bcSecA.val>0)`, `{`,
-    `bcSecA.val--`,
-    `if(bcSecA.val>0)`, `{`,
-    ...renderZoneBarcodeOverlayLines('A', 0, 'bcSecA', 'bcAHdr'),
-    `}else`, `{`,
-    ...setZoneBarcodeVisibleLines('A', false),
-    ...formatTimerLines('gZoneA', 'tmA'),
-    ...renderZonePlayLines('btnPlayA', 'btnDoneA', 'btnContA', 'stZoneA', 'gRunA'),
-    `}`,
-    `}`,
-    `if(bcSecB.val>0)`, `{`,
-    `bcSecB.val--`,
-    `if(bcSecB.val>0)`, `{`,
-    ...renderZoneBarcodeOverlayLines('B', 8, 'bcSecB', 'bcBHdr'),
-    `}else`, `{`,
-    ...setZoneBarcodeVisibleLines('B', false),
-    ...formatTimerLines('gZoneB', 'tmB'),
-    ...renderZonePlayLines('btnPlayB', 'btnDoneB', 'btnContB', 'stZoneB', 'gRunB'),
-    `}`,
-    `}`
+    ...ageTickLines(renderHomeDisplaysLines())
   ]),
   timer('tmUart', 50, buildUartParserLines(renderHomeDisplaysLines()))
 ];
 
 event(homeComps[0], 'codesloadend', [
   'recmod=1',
-  'bcSecA.val=0',
-  'bcSecB.val=0',
+  'bcOpenA.val=0',
+  'bcOpenB.val=0',
   ...setZoneBarcodeVisibleLines('A', false),
   ...setZoneBarcodeVisibleLines('B', false),
   ...clockLines,
@@ -2615,7 +2662,8 @@ const iconFiles = [
   'led_dim.png', 'led_green.png', 'led_yellow.png', 'led_red.png',
   'chk_wait.png', 'chk_run.png', 'chk_ok.png', 'chk_err.png', 'chk_warn.png',
   'zone_play_ready.png', 'zone_play_down.png', 'zone_play_locked.png', 'zone_stop_up.png', 'zone_done_up.png',
-  'zone_done_sm_up.png', 'zone_done_sm_down.png', 'zone_cont_sm_up.png', 'zone_cont_sm_down.png', 'zone_cont_sm_locked.png'
+  'zone_done_sm_up.png', 'zone_done_sm_down.png', 'zone_cont_sm_up.png', 'zone_cont_sm_down.png', 'zone_cont_sm_locked.png',
+  'save_up.png', 'save_down.png', 'save_wait.png', 'save_ok.png', 'save_ok_dim.png', 'save_err.png', 'save_err_dim.png'
 ];
 const iconAssets = iconFiles.map((f, idx) => ({
   picId: WIFI_BASE + idx,
