@@ -433,11 +433,11 @@
     { msg: 'Checking EEPROM 24C256...',           spec: 'I2C1 · 0x50' },
     { msg: 'Checking Safety IRQ (P2.5)...',       spec: 'EINT3 · P2.5' },
     { msg: 'Checking Fan (ADC0 delta)...',        spec: 'P1.29 · ADC0 delta' },
-    { msg: 'Checking Pump 1 (20%) +0.30V...',     spec: 'P2.1 · dV >= 0.30V' },
-    { msg: 'Checking Pump 2 (40%) +0.30V...',     spec: 'P2.2 · dV >= 0.30V' },
-    { msg: 'Checking Pump 3 (60%) +0.30V...',     spec: 'P2.3 · dV >= 0.30V' },
-    { msg: 'Checking Pump 4 (80%) +0.30V...',     spec: 'P2.4 · dV >= 0.30V' },
-    { msg: 'Checking Pump 5 (100%) +0.30V...',    spec: 'P2.6 · dV >= 0.30V' },
+    { msg: 'Checking Pump 1 (20%) >0.30V...',     spec: 'P2.1 · ADC0 > 0.30V' },
+    { msg: 'Checking Pump 2 (40%) >0.30V...',     spec: 'P2.2 · ADC0 > 0.30V' },
+    { msg: 'Checking Pump 3 (60%) >0.30V...',     spec: 'P2.3 · ADC0 > 0.30V' },
+    { msg: 'Checking Pump 4 (80%) >0.30V...',     spec: 'P2.4 · ADC0 > 0.30V' },
+    { msg: 'Checking Pump 5 (100%) >0.30V...',    spec: 'P2.6 · ADC0 > 0.30V' },
     { msg: 'Checking Heater (soft check)...',     spec: 'P2.0 · Soft Check' },
     { msg: 'Checking Comm Bus (UART1/2)...',      spec: 'UART1 & UART2' }
   ];
@@ -490,7 +490,7 @@
           stEl.classList.add('is-fail');
           if (spEl) {
             spEl.classList.add('is-fail');
-            if (idx >= 7 && idx <= 11) spEl.textContent = 'FAULT (<+0.30V)';
+            if (idx >= 7 && idx <= 11) spEl.textContent = 'FAULT (<=0.30V)';
           }
         } else if (isPass) {
           stEl.textContent = '✓';
