@@ -2314,11 +2314,11 @@ const startupItems = [
   ['EEPROM 24C256',          'I2C1 / 0x50',         'Checking EEPROM 24C256...'],
   ['Safety Guard IRQ',       'EINT3 / P2.5',        'Checking Safety IRQ (P2.5)...'],
   ['Actuator: Cooling Fan',  'P1.29 / ADC0 delta',  'Checking Fan (ADC0 delta)...'],
-  ['Actuator: Pump 1 (20%)', 'P2.1 / ADC0 > 0.34V', 'Checking Pump 1 (20%) >0.34V...'],
-  ['Actuator: Pump 2 (40%)', 'P2.2 / ADC0 > 0.34V', 'Checking Pump 2 (40%) >0.34V...'],
-  ['Actuator: Pump 3 (60%)', 'P2.3 / ADC0 > 0.34V', 'Checking Pump 3 (60%) >0.34V...'],
-  ['Actuator: Pump 4 (80%)', 'P2.4 / ADC0 > 0.34V', 'Checking Pump 4 (80%) >0.34V...'],
-  ['Actuator: Pump 5 (100%)','P2.6 / ADC0 > 0.34V', 'Checking Pump 5 (100%) >0.34V...'],
+  ['Actuator: Pump 1 (20%)', 'P2.1 / dV >= 0.30V',  'Checking Pump 1 (20%) +0.30V...'],
+  ['Actuator: Pump 2 (40%)', 'P2.2 / dV >= 0.30V',  'Checking Pump 2 (40%) +0.30V...'],
+  ['Actuator: Pump 3 (60%)', 'P2.3 / dV >= 0.30V',  'Checking Pump 3 (60%) +0.30V...'],
+  ['Actuator: Pump 4 (80%)', 'P2.4 / dV >= 0.30V',  'Checking Pump 4 (80%) +0.30V...'],
+  ['Actuator: Pump 5 (100%)','P2.6 / dV >= 0.30V',  'Checking Pump 5 (100%) +0.30V...'],
   ['Actuator: Heater',       'P2.0 / Soft Check',   'Checking Heater (soft check)...'],
   ['Comm Bus (HMI & ESP32)', 'UART1 & UART2',       'Checking Comm Bus (UART1/2)...']
 ];
@@ -2367,12 +2367,12 @@ function renderStartupLines() {
     `}`,
     `}`,
     `}`,
-    `if(bootStep.val>=14&&${H('bootLive')}==0)`, `{`,
-    `bootMsg.txt="Standalone boot ready (no MCU)"`,
+    `if(${H('bootLive')}==0)`, `{`,
+    `bootMsg.txt="Waiting for MCU self-test (W5E)..."`,
     `}`
   ];
   startupItems.forEach(([, , msg], idx) => {
-    lines.push(`if(bootStep.val==${idx})`, `{`, `bootMsg.txt="${msg}"`, `}`);
+    lines.push(`if(${H('bootLive')}==1&&bootStep.val==${idx})`, `{`, `bootMsg.txt="${msg}"`, `}`);
   });
 
   // Loading progress bar inside track well (x: 49, y: 438, w: 576, h: 12)
@@ -2402,8 +2402,9 @@ function renderStartupLines() {
     });
     lines.push(
       `rowS${slot}.pco=${COL_SUB}`,
-      `if(bootStep.val>nItem.val)`, `{`,
+      `chkI${slot}.pic=${CHK_BASE}`,
       `if(${H('bootLive')}==1)`, `{`,
+      `if(bootStep.val>nItem.val)`, `{`,
       `nMin.val=${H('bootPass')}/nBit.val`, `nMin.val=nMin.val%2`,
       `nSec.val=${H('bootFail')}/nBit.val`, `nSec.val=nSec.val%2`,
       `chkI${slot}.pic=${CHK_BASE + 4}`,
@@ -2422,15 +2423,11 @@ function renderStartupLines() {
       `if(nSec.val==1)`, `{`,
       `chkI${slot}.pic=${CHK_BASE + 3}`,
       `rowS${slot}.pco=${COL_RED}`,
-      `if(nItem.val>=7&&nItem.val<=11)`, `{`, `rowS${slot}.txt="FAULT (<=0.34V)"`, `}`,
-      `}`,
-      `}else`, `{`,
-      `chkI${slot}.pic=${CHK_BASE + 2}`,
-      `rowS${slot}.pco=${COL_GREEN}`,
+      `if(nItem.val>=7&&nItem.val<=11)`, `{`, `rowS${slot}.txt="FAULT (<+0.30V)"`, `}`,
       `}`,
       `}`,
       `if(bootStep.val==nItem.val)`, `{`, `chkI${slot}.pic=${CHK_BASE + 1}`, `rowS${slot}.pco=${COL_BLUE}`, `}`,
-      `if(bootStep.val<nItem.val)`, `{`, `chkI${slot}.pic=${CHK_BASE}`, `}`
+      `}`
     );
   }
   return lines;
@@ -2487,12 +2484,6 @@ const startupComps = [
     `if(bootDone.val==1&&userScroll.val==0)`, `{`,
     `if(${H('bootFail')}==0&&bootTick.val>=6)`, `{`, `page 0`, `}`,
     `if(${H('bootFail')}>0&&bootTick.val>=16)`, `{`, `page 0`, `}`,
-    `}`,
-    `}else`, `{`,
-    `if(bootTick.val>=2&&bootStep.val<14)`, `{`, `bootStep.val++`, `}`,
-    `if(bootStep.val>=14&&bootDone.val==0)`, `{`, `bootDone.val=1`, `bootTick.val=0`, AUDIO_READY, `}`,
-    `if(bootDone.val==1&&userScroll.val==0)`, `{`,
-    `if(bootTick.val>=6)`, `{`, `page 0`, `}`,
     `}`,
     `}`,
     ...renderStartupLines()

@@ -631,9 +631,9 @@ assert.equal(vm.context.rowT0.txt, 'Actuator: Pump 1 (20%)');
 assert.equal(vm.context.chkI0.pic, CHK_BASE + 2, 'Pump 1 must show green checkmark');
 assert.equal(vm.context.rowS0.txt, 'PASS (20%)');
 assert.equal(vm.context.chkI1.pic, CHK_BASE + 3, 'Pump 2 (bit 8) must show red cross');
-assert.equal(vm.context.rowS1.txt, 'FAULT (<=0.34V)');
+assert.equal(vm.context.rowS1.txt, 'FAULT (<+0.30V)');
 assert.equal(vm.context.chkI4.pic, CHK_BASE + 3, 'Pump 5 (bit 11) must show red cross');
-assert.equal(vm.context.rowS4.txt, 'FAULT (<=0.34V)');
+assert.equal(vm.context.rowS4.txt, 'FAULT (<+0.30V)');
 assert.equal(vm.context.chkI5.pic, CHK_BASE + 2, 'Heater soft check must auto-pass');
 assert.equal(vm.context.chkI6.pic, CHK_BASE + 2, 'Comm Bus (UART1/2) must pass');
 assert.equal(vm.context.bootMsg.txt, 'Pump FAULT: P2 P5', 'Failed pumps must be reported explicitly');
@@ -658,6 +658,19 @@ for (let step = 0; step < 14; step++) runTimer(17, 'tmBoot');
 assert.equal(vm.context.bootMsg.txt, 'All 14 hardware checks PASSED');
 for (let t = 0; t < 6; t++) runTimer(17, 'tmBoot');
 assert.equal(vm.context.page, 0, 'Startup must auto-enter Home (page 0) after clean pass');
+
+// Without MCU W5E (bootLive=0), Startup must stay waiting at 0% and never auto-pass
+vm.home.bootLive.val = 0;
+vm.home.bootTarget.val = 0;
+vm.home.bootPass.val = 0;
+vm.home.bootFail.val = 0;
+bindPage(17);
+for (let t = 0; t < 25; t++) runTimer(17, 'tmBoot');
+assert.equal(vm.context.page, 17, 'Startup must not auto-exit when MCU W5E is absent');
+assert.equal(vm.context.bootStep.val, 0, 'Startup must not auto-advance without W5E');
+assert.equal(vm.context.bootPct.txt, '0%', 'Startup progress must stay at 0% without W5E');
+assert.equal(vm.context.chkI0.pic, CHK_BASE, 'Items must remain WAIT sprite without W5E');
+assert.equal(vm.context.bootMsg.txt, 'Waiting for MCU self-test (W5E)...');
 
 // Manual btnSkip must immediately jump to Home
 bindPage(17);
