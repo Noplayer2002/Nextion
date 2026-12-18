@@ -294,6 +294,20 @@ assert.equal(vm.context.btnDoneA.pic, PLAY_BASE + 5);
 assert.equal(vm.context.btnContA.visible, true, 'btnContA must show while Zone A is Paused');
 assert.equal(vm.context.btnContA.pic, PLAY_BASE + 7);
 assert.equal(vm.context.stZoneA.txt, 'Paused');
+{
+  const dA = findComp(0, 'btnDoneA').attributes;
+  const cA = findComp(0, 'btnContA').attributes;
+  const dB = findComp(0, 'btnDoneB').attributes;
+  const cB = findComp(0, 'btnContB').attributes;
+  assert.equal(dA.w, 112); assert.equal(dA.h, 112);
+  assert.equal(cA.w, 112); assert.equal(cA.h, 112);
+  assert.equal(dA.y, 138); assert.equal(cA.y, 138);
+  assert.ok(dA.x < cA.x && dA.x === 38 && cA.x === 172, 'Zone A Pause Done (left) & Continue (right) must sit side by side');
+  assert.equal(dB.w, 112); assert.equal(dB.h, 112);
+  assert.equal(cB.w, 112); assert.equal(cB.h, 112);
+  assert.equal(dB.y, 138); assert.equal(cB.y, 138);
+  assert.ok(dB.x < cB.x && dB.x === 516 && cB.x === 650, 'Zone B Pause Done (left) & Continue (right) must sit side by side');
+}
 
 pressDown(0, 'btnContA');
 assert.equal(vm.context.btnContA.pic, PLAY_BASE + 8, 'btnContA press-down must swap to sunken blue Continue sprite');

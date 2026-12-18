@@ -1823,7 +1823,7 @@ function Render-ZonePlaySprites {
         $sg.Dispose(); $small.Dispose(); $g.Dispose(); $bmp.Dispose()
     }
 
-    # Compact 72x72 stacked Pause-menu sprites (Top: Done checkmark, Bottom: Blue Continue Play)
+    # Side-by-side 112x112 Pause-menu sprites (Left: Done checkmark, Right: Blue Continue Play)
     $smSpecs = @(
         @{ file = 'zone_done_sm_up.png';     kind = 'done_up';     ring = '#1557B0' },
         @{ file = 'zone_done_sm_down.png';   kind = 'done_down';   ring = '#10233B' },
@@ -1920,10 +1920,10 @@ function Render-ZonePlaySprites {
             }
         }
 
-        $small = [Drawing.Bitmap]::new(72, 72)
+        $small = [Drawing.Bitmap]::new(112, 112)
         $sg = [Drawing.Graphics]::FromImage($small)
         $sg.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-        $sg.DrawImage($bmp, 0, 0, 72, 72)
+        $sg.DrawImage($bmp, 0, 0, 112, 112)
         $small.Save((Join-Path $iconsDir $sp.file), [Drawing.Imaging.ImageFormat]::Png)
         $sg.Dispose(); $small.Dispose(); $g.Dispose(); $bmp.Dispose()
     }

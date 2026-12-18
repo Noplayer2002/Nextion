@@ -1510,7 +1510,7 @@ function buildZonePlayWidget(btnName, x, y, zoneId, runVar, otherRunVar, timerVa
 
 function buildZoneDoneWidget(btnName, x, y, runVar, otherRunVar, timerVar, hadTimerVar) {
   const w = apply(picture(PLAY_BASE + 5), {
-    objname: btnName, x, y, w: 72, h: 72, endx: x + 71, endy: y + 71, vscope: 0
+    objname: btnName, x, y, w: 112, h: 112, endx: x + 111, endy: y + 111, vscope: 0
   });
   event(w, 'codesdown', [AUDIO_TOUCH, `${btnName}.pic=${PLAY_BASE + 6}`]);
   event(w, 'codesup', [
@@ -1530,7 +1530,7 @@ function buildZoneDoneWidget(btnName, x, y, runVar, otherRunVar, timerVar, hadTi
 
 function buildZoneContinueWidget(btnName, x, y, zoneId, runVar, timerVar, hadTimerVar) {
   const w = apply(picture(PLAY_BASE + 7), {
-    objname: btnName, x, y, w: 72, h: 72, endx: x + 71, endy: y + 71, vscope: 0
+    objname: btnName, x, y, w: 112, h: 112, endx: x + 111, endy: y + 111, vscope: 0
   });
   event(w, 'codesdown', [AUDIO_TOUCH, `${btnName}.pic=${PLAY_BASE + 8}`]);
   event(w, 'codesup', [
@@ -1576,10 +1576,10 @@ const homeComps = [
   apply(text('saveNotice', 326, 372, 148, 24, 'W40 Ready', 4, FONT_18), { pco: COL_SUB, vscope: 0 }),
   buildZonePlayWidget('btnPlayA', 93, 126, 'A', 'gRunA', 'gRunB', 'gZoneA', 'gHadTimerA'),
   buildZonePlayWidget('btnPlayB', 571, 126, 'B', 'gRunB', 'gRunA', 'gZoneB', 'gHadTimerB'),
-  buildZoneDoneWidget('btnDoneA', 125, 118, 'gRunA', 'gRunB', 'gZoneA', 'gHadTimerA'),
-  buildZoneContinueWidget('btnContA', 125, 194, 'A', 'gRunA', 'gZoneA', 'gHadTimerA'),
-  buildZoneDoneWidget('btnDoneB', 603, 118, 'gRunB', 'gRunA', 'gZoneB', 'gHadTimerB'),
-  buildZoneContinueWidget('btnContB', 603, 194, 'B', 'gRunB', 'gZoneB', 'gHadTimerB'),
+  buildZoneDoneWidget('btnDoneA', 38, 138, 'gRunA', 'gRunB', 'gZoneA', 'gHadTimerA'),
+  buildZoneContinueWidget('btnContA', 172, 138, 'A', 'gRunA', 'gZoneA', 'gHadTimerA'),
+  buildZoneDoneWidget('btnDoneB', 516, 138, 'gRunB', 'gRunA', 'gZoneB', 'gHadTimerB'),
+  buildZoneContinueWidget('btnContB', 650, 138, 'B', 'gRunB', 'gZoneB', 'gHadTimerB'),
   // Inline toggleable barcode overlay widgets inside Zone A (20..302) and Zone B (498..780)
   apply(text('bcAHdr', 20, 116, 282, 26, 'ZONE A - BAGS', 4, FONT_18), {
     sta: 1, bco: COL_CARD_BG, pco: COL_BLUE, txt_maxl: 28, vscope: 0
