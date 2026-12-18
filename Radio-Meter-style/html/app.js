@@ -56,7 +56,7 @@
     barcodes: Array(16).fill(''),
     bcOverlaySec: [0, 0],
     // Run History (up to 20 records)
-    // History / Session Run ('idle' | 'running' | 'done') per zone [A, B]
+    // History / Session Run ('idle' | 'running' | 'paused' | 'done') per zone [A, B]
     runPhase: ['idle', 'idle'],
     hadTimer: [false, false],
     history: [],
@@ -275,35 +275,53 @@
       $('cal-modal-notice').textContent = calMsg;
     }
 
-    // 4. Independent Zone A / Zone B Play / Stop / Done medallions
+    // 4. Independent Zone A / Zone B Play / Stop / Pause (Done + Blue Continue) / Done medallions
     const tempOk = state.waterTenths === null || state.waterTenths > 350;
     ['a', 'b'].forEach((tag, idx) => {
       const btn = $(`btn-play-${tag}`);
+      const pauseStack = $(`pause-stack-${tag}`);
+      const doneBtn = $(`btn-done-${tag}`);
+      const contBtn = $(`btn-cont-${tag}`);
       const st = $(`st-zone-${tag}`);
       const phase = state.runPhase[idx];
       btn.classList.remove('is-running', 'is-done', 'is-locked');
-      if (phase === 'running') {
-        btn.disabled = false;
-        btn.classList.add('is-running');
-        st.textContent = 'Running';
-        st.className = 'zone-sym-status is-running';
-      } else if (phase === 'done') {
-        btn.disabled = false;
-        btn.classList.add('is-done');
-        st.textContent = 'Tap to Done';
-        st.className = 'zone-sym-status is-done';
-      } else if ((state.fsmCode === '0000' || state.fsmCode === '0002') && tempOk) {
-        btn.disabled = false;
-        st.textContent = 'Ready';
-        st.className = 'zone-sym-status is-ready';
+      if (phase === 'paused') {
+        const allowCont = (state.fsmCode === '0000' || state.fsmCode === '0002') && tempOk;
+        btn.hidden = true;
+        if (pauseStack) pauseStack.hidden = false;
+        if (doneBtn) doneBtn.disabled = false;
+        if (contBtn) {
+          contBtn.disabled = !allowCont;
+          contBtn.classList.toggle('is-locked', !allowCont);
+        }
+        st.textContent = allowCont ? 'Paused' : 'Paused (Lock)';
+        st.className = allowCont ? 'zone-sym-status is-done' : 'zone-sym-status';
       } else {
-        btn.disabled = true;
-        btn.classList.add('is-locked');
-        if (state.fsmCode === '0005') st.textContent = 'Locked (Warm)';
-        else if (state.fsmCode === '0003') st.textContent = 'Locked (Err)';
-        else if ((state.fsmCode === '0000' || state.fsmCode === '0002') && !tempOk) st.textContent = 'Locked (<35C)';
-        else st.textContent = 'Locked (Wait)';
-        st.className = 'zone-sym-status';
+        if (pauseStack) pauseStack.hidden = true;
+        btn.hidden = false;
+        if (phase === 'running') {
+          btn.disabled = false;
+          btn.classList.add('is-running');
+          st.textContent = 'Running';
+          st.className = 'zone-sym-status is-running';
+        } else if (phase === 'done') {
+          btn.disabled = false;
+          btn.classList.add('is-done');
+          st.textContent = 'Tap to Done';
+          st.className = 'zone-sym-status is-done';
+        } else if ((state.fsmCode === '0000' || state.fsmCode === '0002') && tempOk) {
+          btn.disabled = false;
+          st.textContent = 'Ready';
+          st.className = 'zone-sym-status is-ready';
+        } else {
+          btn.disabled = true;
+          btn.classList.add('is-locked');
+          if (state.fsmCode === '0005') st.textContent = 'Locked (Warm)';
+          else if (state.fsmCode === '0003') st.textContent = 'Locked (Err)';
+          else if ((state.fsmCode === '0000' || state.fsmCode === '0002') && !tempOk) st.textContent = 'Locked (<35C)';
+          else st.textContent = 'Locked (Wait)';
+          st.className = 'zone-sym-status';
+        }
       }
     });
 
@@ -415,11 +433,11 @@
     { msg: 'Checking EEPROM 24C256...',           spec: 'I2C1 · 0x50' },
     { msg: 'Checking Safety IRQ (P2.5)...',       spec: 'EINT3 · P2.5' },
     { msg: 'Checking Fan (ADC0 delta)...',        spec: 'P1.29 · ADC0 delta' },
-    { msg: 'Checking Pump 1 (20%) >0.34V...',     spec: 'P2.1 · ADC0 > 0.34V' },
-    { msg: 'Checking Pump 2 (40%) >0.34V...',     spec: 'P2.2 · ADC0 > 0.34V' },
-    { msg: 'Checking Pump 3 (60%) >0.34V...',     spec: 'P2.3 · ADC0 > 0.34V' },
-    { msg: 'Checking Pump 4 (80%) >0.34V...',     spec: 'P2.4 · ADC0 > 0.34V' },
-    { msg: 'Checking Pump 5 (100%) >0.34V...',    spec: 'P2.6 · ADC0 > 0.34V' },
+    { msg: 'Checking Pump 1 (20%) +0.30V...',     spec: 'P2.1 · dV >= 0.30V' },
+    { msg: 'Checking Pump 2 (40%) +0.30V...',     spec: 'P2.2 · dV >= 0.30V' },
+    { msg: 'Checking Pump 3 (60%) +0.30V...',     spec: 'P2.3 · dV >= 0.30V' },
+    { msg: 'Checking Pump 4 (80%) +0.30V...',     spec: 'P2.4 · dV >= 0.30V' },
+    { msg: 'Checking Pump 5 (100%) +0.30V...',    spec: 'P2.6 · dV >= 0.30V' },
     { msg: 'Checking Heater (soft check)...',     spec: 'P2.0 · Soft Check' },
     { msg: 'Checking Comm Bus (UART1/2)...',      spec: 'UART1 & UART2' }
   ];
@@ -472,7 +490,7 @@
           stEl.classList.add('is-fail');
           if (spEl) {
             spEl.classList.add('is-fail');
-            if (idx >= 7 && idx <= 11) spEl.textContent = 'FAULT (<=0.34V)';
+            if (idx >= 7 && idx <= 11) spEl.textContent = 'FAULT (<+0.30V)';
           }
         } else if (isPass) {
           stEl.textContent = '✓';
@@ -895,20 +913,22 @@
   }
 
   ['a', 'b'].forEach((tag, idx) => {
+    const other = 1 - idx;
+    const zid = tag.toUpperCase();
     $(`btn-play-${tag}`).addEventListener('click', () => {
-      const other = 1 - idx;
-      const zid = tag.toUpperCase();
       if (state.runPhase[idx] === 'running') {
-        state.runPhase[idx] = 'done';
+        state.runPhase[idx] = 'paused';
         state.hadTimer[idx] = false;
         syncZonePumpsAndFsm();
-        sendServiceCmd(0x67, `${zid}0`, `Zone ${zid} Stop (Pumps ${idx === 0 ? '1+2' : '3+4'} OFF, P5 ON)`);
+        sendServiceCmd(0x67, `${zid}0`, `Zone ${zid} Pause (Pumps ${idx === 0 ? '1+2' : '3+4'} OFF, P5 ON)`);
       } else if (state.runPhase[idx] === 'done') {
         state.runPhase[idx] = 'idle';
+        state.timers[idx] = 0;
         state.hadTimer[idx] = false;
         syncZonePumpsAndFsm();
-        if (state.runPhase[other] !== 'running') sendBatchTimestamp(0x18);
-        else $('uart-log').textContent = `Zone ${zid} Done (Zone ${other === 0 ? 'A' : 'B'} vẫn đang chạy).`;
+        if (state.runPhase[other] !== 'running' && state.runPhase[other] !== 'paused') sendBatchTimestamp(0x18);
+        else $('uart-log').textContent = `Zone ${zid} Done (Zone ${other === 0 ? 'A' : 'B'} vẫn đang chạy/tạm dừng).`;
+        renderTimers();
       } else if (canStartZone()) {
         state.runPhase[idx] = 'running';
         state.hadTimer[idx] = state.timers[idx] > 0;
@@ -916,6 +936,27 @@
         sendServiceCmd(0x67, `${zid}1`, `Zone ${zid} Start (Pumps ${idx === 0 ? '1+2' : '3+4'}+5 ON)`);
         sendBatchTimestamp(0x17);
       }
+      renderAll();
+    });
+
+    $(`btn-done-${tag}`).addEventListener('click', () => {
+      if (state.runPhase[idx] !== 'paused') return;
+      state.runPhase[idx] = 'idle';
+      state.timers[idx] = 0;
+      state.hadTimer[idx] = false;
+      syncZonePumpsAndFsm();
+      if (state.runPhase[other] !== 'running' && state.runPhase[other] !== 'paused') sendBatchTimestamp(0x18);
+      else $('uart-log').textContent = `Zone ${zid} Done & Reset 00:00 (Zone ${other === 0 ? 'A' : 'B'} vẫn đang chạy/tạm dừng).`;
+      renderTimers();
+      renderAll();
+    });
+
+    $(`btn-cont-${tag}`).addEventListener('click', () => {
+      if (state.runPhase[idx] !== 'paused' || !canStartZone()) return;
+      state.runPhase[idx] = 'running';
+      state.hadTimer[idx] = state.timers[idx] > 0;
+      syncZonePumpsAndFsm();
+      sendServiceCmd(0x67, `${zid}1`, `Zone ${zid} Continue (Pumps ${idx === 0 ? '1+2' : '3+4'}+5 ON)`);
       renderAll();
     });
   });

@@ -1796,6 +1796,111 @@ function Render-ZonePlaySprites {
         $small.Save((Join-Path $iconsDir $sp.file), [Drawing.Imaging.ImageFormat]::Png)
         $sg.Dispose(); $small.Dispose(); $g.Dispose(); $bmp.Dispose()
     }
+
+    # Compact 72x72 stacked Pause-menu sprites (Top: Done checkmark, Bottom: Blue Continue Play)
+    $smSpecs = @(
+        @{ file = 'zone_done_sm_up.png';     kind = 'done_up';     ring = '#1557B0' },
+        @{ file = 'zone_done_sm_down.png';   kind = 'done_down';   ring = '#10233B' },
+        @{ file = 'zone_cont_sm_up.png';     kind = 'cont_up';     ring = '#1557B0' },
+        @{ file = 'zone_cont_sm_down.png';   kind = 'cont_down';   ring = '#10233B' },
+        @{ file = 'zone_cont_sm_locked.png'; kind = 'cont_locked'; ring = '#7C92AD' }
+    )
+    foreach ($sp in $smSpecs) {
+        $bmp = [Drawing.Bitmap]::new(272, 272)
+        $g = [Drawing.Graphics]::FromImage($bmp)
+        $g.SmoothingMode = [Drawing.Drawing2D.SmoothingMode]::AntiAlias
+        $g.ScaleTransform(2, 2)
+        $g.Clear([Drawing.ColorTranslator]::FromHtml('#EEF4FA'))
+
+        if ($sp.kind -eq 'done_down' -or $sp.kind -eq 'cont_down') {
+            $cavB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#2F496C'))
+            $g.FillEllipse($cavB, 9, 9, 118, 118); $cavB.Dispose()
+            $face = [Drawing.Drawing2D.LinearGradientBrush]::new(
+                [Drawing.PointF]::new(12, 12), [Drawing.PointF]::new(12, 126),
+                [Drawing.ColorTranslator]::FromHtml('#9FB1C6'), [Drawing.ColorTranslator]::FromHtml('#C5D3E3')
+            )
+            $g.FillEllipse($face, 12, 12, 114, 114); $face.Dispose()
+            $rim = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#E8F0F8'), 2.2)
+            $g.DrawArc($rim, 14, 14, 110, 110, 15, 145); $rim.Dispose()
+
+            if ($sp.kind -eq 'done_down') {
+                $ckP = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#084298'), 10.0)
+                $ckP.StartCap = [Drawing.Drawing2D.LineCap]::Round
+                $ckP.EndCap = [Drawing.Drawing2D.LineCap]::Round
+                $ckP.LineJoin = [Drawing.Drawing2D.LineJoin]::Round
+                $g.DrawLines($ckP, @(
+                    [Drawing.PointF]::new(44, 71),
+                    [Drawing.PointF]::new(62, 89),
+                    [Drawing.PointF]::new(96, 51)
+                ))
+                $ckP.Dispose()
+            } else {
+                $triB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#084298'))
+                $pts = @([Drawing.PointF]::new(56, 44), [Drawing.PointF]::new(56, 94), [Drawing.PointF]::new(96, 69))
+                $g.FillPolygon($triB, $pts); $triB.Dispose()
+            }
+        } elseif ($sp.kind -eq 'cont_locked') {
+            $face = [Drawing.Drawing2D.LinearGradientBrush]::new(
+                [Drawing.PointF]::new(10, 10), [Drawing.PointF]::new(10, 126),
+                [Drawing.ColorTranslator]::FromHtml('#DAE3EE'), [Drawing.ColorTranslator]::FromHtml('#C3D0E0')
+            )
+            $g.FillEllipse($face, 10, 10, 116, 116); $face.Dispose()
+            $ringP = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml($sp.ring), 3.0)
+            $g.DrawEllipse($ringP, 10, 10, 116, 116); $ringP.Dispose()
+            $triB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#8496AA'))
+            $pts = @([Drawing.PointF]::new(55, 43), [Drawing.PointF]::new(55, 93), [Drawing.PointF]::new(95, 68))
+            $g.FillPolygon($triB, $pts); $triB.Dispose()
+        } else {
+            # Raised 3D clinical medallion matching Play/Done style
+            $sh = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(88, 16, 33, 58))
+            $g.FillEllipse($sh, 10, 13, 118, 118); $sh.Dispose()
+            $bevel = [Drawing.Drawing2D.LinearGradientBrush]::new(
+                [Drawing.PointF]::new(9, 8), [Drawing.PointF]::new(9, 126),
+                [Drawing.ColorTranslator]::FromHtml('#F7FAFE'), [Drawing.ColorTranslator]::FromHtml('#B8C8DC')
+            )
+            $g.FillEllipse($bevel, 9, 8, 118, 118); $bevel.Dispose()
+            $inner = [Drawing.Drawing2D.LinearGradientBrush]::new(
+                [Drawing.PointF]::new(16, 15), [Drawing.PointF]::new(16, 119),
+                [Drawing.ColorTranslator]::FromHtml('#FAFBFD'), [Drawing.ColorTranslator]::FromHtml('#E4EDF7')
+            )
+            $g.FillEllipse($inner, 16, 15, 104, 104); $inner.Dispose()
+            $ringP = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml($sp.ring), 3.2)
+            $g.DrawEllipse($ringP, 9, 8, 118, 118); $ringP.Dispose()
+            $hi = [Drawing.Pen]::new([Drawing.Color]::FromArgb(220, 255, 255, 255), 2.2)
+            $g.DrawArc($hi, 12, 11, 112, 112, 195, 150); $hi.Dispose()
+
+            if ($sp.kind -eq 'done_up') {
+                $ckP = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#0B5ED7'), 10.0)
+                $ckP.StartCap = [Drawing.Drawing2D.LineCap]::Round
+                $ckP.EndCap = [Drawing.Drawing2D.LineCap]::Round
+                $ckP.LineJoin = [Drawing.Drawing2D.LineJoin]::Round
+                $g.DrawLines($ckP, @(
+                    [Drawing.PointF]::new(42, 69),
+                    [Drawing.PointF]::new(60, 87),
+                    [Drawing.PointF]::new(94, 49)
+                ))
+                $ckP.Dispose()
+            } elseif ($sp.kind -eq 'cont_up') {
+                # Same triangle Play shape as Start button, rendered in vivid medical blue
+                $triB = [Drawing.Drawing2D.LinearGradientBrush]::new(
+                    [Drawing.PointF]::new(54, 42), [Drawing.PointF]::new(54, 94),
+                    [Drawing.ColorTranslator]::FromHtml('#2A85FF'), [Drawing.ColorTranslator]::FromHtml('#0B5ED7')
+                )
+                $pts = @([Drawing.PointF]::new(54, 42), [Drawing.PointF]::new(54, 94), [Drawing.PointF]::new(96, 68))
+                $g.FillPolygon($triB, $pts); $triB.Dispose()
+                $triP = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#084298'), 2.0)
+                $triP.LineJoin = [Drawing.Drawing2D.LineJoin]::Round
+                $g.DrawPolygon($triP, $pts); $triP.Dispose()
+            }
+        }
+
+        $small = [Drawing.Bitmap]::new(72, 72)
+        $sg = [Drawing.Graphics]::FromImage($small)
+        $sg.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+        $sg.DrawImage($bmp, 0, 0, 72, 72)
+        $small.Save((Join-Path $iconsDir $sp.file), [Drawing.Imaging.ImageFormat]::Png)
+        $sg.Dispose(); $small.Dispose(); $g.Dispose(); $bmp.Dispose()
+    }
 }
 
 Render-HeaderIcons
@@ -1822,4 +1927,4 @@ Render-SvcSens $false 'svc_sens.png';  Render-SvcSens $true 'svc_sens-preview.pn
 Render-SvcBus $false 'svc_bus.png';    Render-SvcBus $true 'svc_bus-preview.png'
 Render-Welcome $false 'welcome.png';   Render-Welcome $true 'welcome-preview.png'
 Render-Startup $false 'startup.png';   Render-Startup $true 'startup-preview.png'
-Write-Output 'Rendered 18 production PNGs + 18 previews + 40 sprites.'
+Write-Output 'Rendered 18 production PNGs + 18 previews + 45 sprites.'

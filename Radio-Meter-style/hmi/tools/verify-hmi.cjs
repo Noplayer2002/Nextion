@@ -155,6 +155,14 @@ assert.ok(findComp(0, 'barA'), 'barA barcode shortcut must exist on home');
 assert.ok(findComp(0, 'barB'), 'barB barcode shortcut must exist on home');
 assert.ok(findComp(0, 'btnPlayA'), 'btnPlayA must exist on home');
 assert.ok(findComp(0, 'btnPlayB'), 'btnPlayB must exist on home');
+assert.ok(findComp(0, 'btnDoneA'), 'btnDoneA must exist on home');
+assert.ok(findComp(0, 'btnContA'), 'btnContA must exist on home');
+assert.ok(findComp(0, 'btnDoneB'), 'btnDoneB must exist on home');
+assert.ok(findComp(0, 'btnContB'), 'btnContB must exist on home');
+assert.equal(vm.context.btnDoneA.visible, false, 'btnDoneA must start hidden');
+assert.equal(vm.context.btnContA.visible, false, 'btnContA must start hidden');
+assert.equal(vm.context.btnDoneB.visible, false, 'btnDoneB must start hidden');
+assert.equal(vm.context.btnContB.visible, false, 'btnContB must start hidden');
 assert.ok(findComp(0, 'stZoneA'), 'stZoneA must exist on home');
 assert.ok(findComp(0, 'stZoneB'), 'stZoneB must exist on home');
 assert.ok(findComp(0, 'btnLogs'), 'btnLogs (Data logs) must exist on header');
@@ -271,16 +279,47 @@ assert.equal(
 assert.equal(vm.home.gRunB.val, 1);
 assert.equal(vm.context.btnPlayB.pic, PLAY_BASE + 3);
 
-// Stop + Done on Zone A while Zone B is still running must send W67 A0 (Pump 1+2 OFF) and NOT transmit W18
+// Stop -> Paused (Done + blue Continue) -> Continue -> Stop -> Done (with countdown reset to 00:00)
 vm.tx.length = 0;
-clickHotspot(0, 'btnPlayA'); // Stop -> Done on Zone A
+clickHotspot(0, 'btnPlayA'); // Stop -> Paused on Zone A
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x67, 'A0'));
-assert.equal(vm.home.gRunA.val, 2);
-assert.equal(vm.context.btnPlayA.pic, PLAY_BASE + 4, 'Stopped Zone A must show Done sprite');
+assert.equal(vm.home.gRunA.val, 3);
+assert.equal(vm.home.gZoneA.val, 60, 'Stop -> Paused must preserve Zone A countdown');
+assert.equal(vm.context.btnPlayA.visible, false, 'btnPlayA must hide while Zone A is Paused');
+assert.equal(vm.context.btnDoneA.visible, true, 'btnDoneA must show while Zone A is Paused');
+assert.equal(vm.context.btnDoneA.pic, PLAY_BASE + 5);
+assert.equal(vm.context.btnContA.visible, true, 'btnContA must show while Zone A is Paused');
+assert.equal(vm.context.btnContA.pic, PLAY_BASE + 7);
+assert.equal(vm.context.stZoneA.txt, 'Paused');
+
+pressDown(0, 'btnContA');
+assert.equal(vm.context.btnContA.pic, PLAY_BASE + 8, 'btnContA press-down must swap to sunken blue Continue sprite');
 vm.tx.length = 0;
-clickHotspot(0, 'btnPlayA'); // Done on Zone A -> no W18 because Zone B still running
+clickHotspot(0, 'btnContA'); // Continue on Zone A -> sends ONLY W67 A1 (never W17)
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x67, 'A1'));
+assert.equal(vm.home.gRunA.val, 1);
+assert.equal(vm.home.gZoneA.val, 60);
+assert.equal(vm.context.btnDoneA.visible, false);
+assert.equal(vm.context.btnContA.visible, false);
+assert.equal(vm.context.btnPlayA.visible, true);
+assert.equal(vm.context.btnPlayA.pic, PLAY_BASE + 3);
+assert.equal(vm.context.stZoneA.txt, 'Running');
+
+vm.tx.length = 0;
+clickHotspot(0, 'btnPlayA'); // Stop -> Paused again
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x67, 'A0'));
+assert.equal(vm.home.gRunA.val, 3);
+pressDown(0, 'btnDoneA');
+assert.equal(vm.context.btnDoneA.pic, PLAY_BASE + 6, 'btnDoneA press-down must swap to sunken Done sprite');
+vm.tx.length = 0;
+clickHotspot(0, 'btnDoneA'); // Done on Zone A while Zone B still running -> no W18, resets timer to 00:00
 assert.equal(vm.tx.length, 0, 'Done on Zone A must NOT send W18 while Zone B is running');
 assert.equal(vm.home.gRunA.val, 0);
+assert.equal(vm.home.gZoneA.val, 0, 'Done on Zone A must reset countdown to 0');
+assert.equal(vm.context.tmA.txt, '00:00');
+assert.equal(vm.context.btnDoneA.visible, false);
+assert.equal(vm.context.btnContA.visible, false);
+assert.equal(vm.context.btnPlayA.visible, true);
 
 // Tick 1s: Zone B counts down to 00:00 -> transmits W67 B0 (Pump 3+4 OFF) + Done chime + enters Done
 vm.context.rtc5 = 55;
@@ -349,6 +388,43 @@ assert.equal(vm.context.btnPlayB.visible, true);
 vm.push(proto.encode(0x01, ' '.repeat(32)));
 runTimer(0, 'tmUart');
 assert.equal(vm.context.bagsA.txt, '0/8', 'Clearing FC01 with 32 spaces must update Zone A count');
+
+// Single-zone Pause + W31=0000 (Standby) + 5s Barcode overlay while Paused -> Done W18 & timer reset
+clickHotspot(0, 'upA'); // Zone A -> 01:00 (60s)
+vm.tx.length = 0;
+clickHotspot(0, 'btnPlayA'); // Start Zone A
+vm.push(proto.encode(0x31, '0002'));
+runTimer(0, 'tmUart');
+clickHotspot(0, 'btnPlayA'); // Stop -> Paused
+assert.equal(vm.home.gRunA.val, 3);
+vm.push(proto.encode(0x31, '0000')); // LPC returns to Standby after W67 A0
+runTimer(0, 'tmUart');
+assert.equal(vm.home.gRunA.val, 3, 'W31=0000 must keep Zone A Paused with Done/Continue visible');
+assert.equal(vm.home.gZoneA.val, 60);
+assert.equal(vm.context.btnDoneA.visible, true);
+assert.equal(vm.context.btnContA.visible, true);
+assert.equal(vm.context.btnPlayA.visible, false);
+
+clickHotspot(0, 'barA'); // 5s barcode overlay while Paused must hide Done & Continue
+assert.equal(vm.context.btnDoneA.visible, false);
+assert.equal(vm.context.btnContA.visible, false);
+assert.equal(vm.context.btnPlayA.visible, false);
+for (let t = 0; t < 5; t++) runTimer(0, 'tmClk');
+assert.equal(vm.context.bcSecA.val, 0);
+assert.equal(vm.context.btnDoneA.visible, true, 'Closing barcode overlay while Paused must restore btnDoneA');
+assert.equal(vm.context.btnContA.visible, true, 'Closing barcode overlay while Paused must restore btnContA');
+assert.equal(vm.context.btnPlayA.visible, false, 'Closing barcode overlay while Paused must keep btnPlayA hidden');
+
+vm.tx.length = 0;
+clickHotspot(0, 'btnDoneA'); // Done on last paused zone -> transmits W18 and resets gZoneA=0
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x18, '20261123165555'));
+assert.equal(vm.home.gRunA.val, 0);
+assert.equal(vm.home.gRun.val, 0);
+assert.equal(vm.home.gZoneA.val, 0);
+assert.equal(vm.context.tmA.txt, '00:00');
+assert.equal(vm.context.btnDoneA.visible, false);
+assert.equal(vm.context.btnContA.visible, false);
+assert.equal(vm.context.btnPlayA.visible, true);
 
 // Test Home Save W40 guard (must adjust SP first)
 vm.tx.length = 0;
@@ -479,7 +555,7 @@ assert.equal(vm.context.btnPlayA.touchEnabled, false, 'After Done on W31==0004, 
 clickHotspot(0, 'btnLogs');
 assert.equal(vm.context.page, 12);
 bindPage(12);
-assert.equal(vm.context.hCount.txt, '2 records');
+assert.equal(vm.context.hCount.txt, '3 records');
 assert.match(vm.context.log0.txt, /Completed/);
 clickHotspot(12, 'btnClr');
 assert.equal(vm.context.hCount.txt, '0 records');

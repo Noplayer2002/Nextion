@@ -77,11 +77,11 @@
                   <div class="startup-row"><span class="st-ico is-wait" id="boot-st-4"></span><span class="st-name">EEPROM 24C256</span><span class="st-spec" id="boot-sp-4">I2C1 · 0x50</span></div>
                   <div class="startup-row"><span class="st-ico is-wait" id="boot-st-5"></span><span class="st-name">Safety Guard IRQ</span><span class="st-spec" id="boot-sp-5">EINT3 · P2.5</span></div>
                   <div class="startup-row"><span class="st-ico is-wait" id="boot-st-6"></span><span class="st-name">Actuator: Cooling Fan</span><span class="st-spec" id="boot-sp-6">P1.29 · ADC0 delta</span></div>
-                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-7"></span><span class="st-name">Actuator: Pump 1 (20%)</span><span class="st-spec" id="boot-sp-7">P2.1 · ADC0 &gt; 0.34V</span></div>
-                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-8"></span><span class="st-name">Actuator: Pump 2 (40%)</span><span class="st-spec" id="boot-sp-8">P2.2 · ADC0 &gt; 0.34V</span></div>
-                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-9"></span><span class="st-name">Actuator: Pump 3 (60%)</span><span class="st-spec" id="boot-sp-9">P2.3 · ADC0 &gt; 0.34V</span></div>
-                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-10"></span><span class="st-name">Actuator: Pump 4 (80%)</span><span class="st-spec" id="boot-sp-10">P2.4 · ADC0 &gt; 0.34V</span></div>
-                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-11"></span><span class="st-name">Actuator: Pump 5 (100%)</span><span class="st-spec" id="boot-sp-11">P2.6 · ADC0 &gt; 0.34V</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-7"></span><span class="st-name">Actuator: Pump 1 (20%)</span><span class="st-spec" id="boot-sp-7">P2.1 · dV &gt;= 0.30V</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-8"></span><span class="st-name">Actuator: Pump 2 (40%)</span><span class="st-spec" id="boot-sp-8">P2.2 · dV &gt;= 0.30V</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-9"></span><span class="st-name">Actuator: Pump 3 (60%)</span><span class="st-spec" id="boot-sp-9">P2.3 · dV &gt;= 0.30V</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-10"></span><span class="st-name">Actuator: Pump 4 (80%)</span><span class="st-spec" id="boot-sp-10">P2.4 · dV &gt;= 0.30V</span></div>
+                  <div class="startup-row"><span class="st-ico is-wait" id="boot-st-11"></span><span class="st-name">Actuator: Pump 5 (100%)</span><span class="st-spec" id="boot-sp-11">P2.6 · dV &gt;= 0.30V</span></div>
                   <div class="startup-row"><span class="st-ico is-wait" id="boot-st-12"></span><span class="st-name">Actuator: Heater</span><span class="st-spec" id="boot-sp-12">P2.0 · Soft Check</span></div>
                   <div class="startup-row"><span class="st-ico is-wait" id="boot-st-13"></span><span class="st-name">Comm Bus (HMI &amp; ESP32)</span><span class="st-spec" id="boot-sp-13">UART1 &amp; UART2</span></div>
                 </div>
@@ -172,6 +172,14 @@
                 <svg class="ico-stop" viewBox="0 0 100 100"><rect x="30" y="30" width="40" height="40" rx="6"/></svg>
                 <svg class="ico-done" viewBox="0 0 100 100"><path d="M26,52 L44,70 L76,32" fill="none" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </button>
+              <div class="zone-pause-stack" id="pause-stack-a" hidden>
+                <button type="button" class="zone-sub-btn is-done" id="btn-done-a" aria-label="Done Zone A" title="Done (Reset countdown to 00:00)">
+                  <svg class="ico-done" viewBox="0 0 100 100"><path d="M26,52 L44,70 L76,32" fill="none" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <button type="button" class="zone-sub-btn is-cont" id="btn-cont-a" aria-label="Continue Zone A" title="Continue Zone A">
+                  <svg class="ico-play" viewBox="0 0 100 100"><polygon points="36,24 36,76 78,50"/></svg>
+                </button>
+              </div>
               <div class="zone-sym-status" id="st-zone-a">Locked (Wait)</div>
               <div class="time-well" data-zone="0">
                 <span class="time-well-cap">TIME</span>
@@ -214,6 +222,14 @@
                 <svg class="ico-stop" viewBox="0 0 100 100"><rect x="30" y="30" width="40" height="40" rx="6"/></svg>
                 <svg class="ico-done" viewBox="0 0 100 100"><path d="M26,52 L44,70 L76,32" fill="none" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </button>
+              <div class="zone-pause-stack" id="pause-stack-b" hidden>
+                <button type="button" class="zone-sub-btn is-done" id="btn-done-b" aria-label="Done Zone B" title="Done (Reset countdown to 00:00)">
+                  <svg class="ico-done" viewBox="0 0 100 100"><path d="M26,52 L44,70 L76,32" fill="none" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <button type="button" class="zone-sub-btn is-cont" id="btn-cont-b" aria-label="Continue Zone B" title="Continue Zone B">
+                  <svg class="ico-play" viewBox="0 0 100 100"><polygon points="36,24 36,76 78,50"/></svg>
+                </button>
+              </div>
               <div class="zone-sym-status" id="st-zone-b">Locked (Wait)</div>
               <div class="time-well" data-zone="1">
                 <span class="time-well-cap">TIME</span>

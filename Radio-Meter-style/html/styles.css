@@ -231,6 +231,60 @@ body {
   border-color: #10233b;
   box-shadow: inset 2px 3px 6px rgba(16, 33, 58, 0.45);
 }
+.zone-play-btn[hidden], .zone-pause-stack[hidden] {
+  display: none;
+}
+.zone-pause-stack {
+  margin-top: 8px;
+  height: 134px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.zone-sub-btn {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 42%, #fafbfd 0%, #e4edf7 68%, #b8c8dc 100%);
+  border: 2.5px solid #1557b0;
+  box-shadow: inset 0 2px 0 #ffffff, 0 4px 8px rgba(16, 33, 58, 0.25);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 65ms ease, box-shadow 65ms ease;
+}
+.zone-sub-btn svg {
+  width: 42px;
+  height: 42px;
+  display: block;
+}
+.zone-sub-btn.is-done .ico-done {
+  stroke: #0b5ed7;
+}
+.zone-sub-btn.is-cont .ico-play {
+  fill: #0b5ed7;
+  stroke: #084298;
+  stroke-width: 2;
+}
+.zone-sub-btn:disabled, .zone-sub-btn.is-locked {
+  background: linear-gradient(180deg, #dae3ee 0%, #c3d0e0 100%);
+  border-color: #7c92ad;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.zone-sub-btn:disabled .ico-play, .zone-sub-btn.is-locked .ico-play {
+  fill: #8496aa;
+  stroke: #708297;
+}
+.zone-sub-btn:not(:disabled):active {
+  transform: translateY(2px) scale(0.96);
+  background: linear-gradient(180deg, #9fb1c6 0%, #c5d3e3 100%);
+  border-color: #10233b;
+  box-shadow: inset 2px 3px 6px rgba(16, 33, 58, 0.45);
+}
 
 .zone-sym-status {
   margin-top: 12px; font-size: 13px; font-weight: 700; color: #2f496c; text-align: center;
