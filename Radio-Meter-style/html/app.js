@@ -12,11 +12,11 @@
   fitScreen();
 
   const calLabels = [
-    'Operating temp (W40)',
-    'Disinfection temp (W41)',
-    'Fan setpoint (W42)',
-    'Maximum temp (W43)',
-    'Minimum temp (W44)'
+    'Operating temp',
+    'Disinfection temp',
+    'Fan setpoint',
+    'Maximum temp',
+    'Minimum temp'
   ];
 
   const state = {
@@ -54,8 +54,11 @@
     cfgSel: 0, cfgPending: false, cfgWant: null, cfgSentAt: 0, cfgResult: 0,
     cfgEntry: '0.0', cfgFresh: true, cfgDirty: false,
     saveFlashKind: null, saveFlashTimer: null,
-    // Barcodes (16 slots + toggleable per-zone overlay)
+    // Barcodes (16 slots + Operator ID + dumb-target routing)
     barcodes: Array(16).fill(''),
+    bcOperator: '',
+    bcTarget: 0, // 0=none, 1=Zone A, 2=Zone B, 3=Operator
+    bcIdx: [0, 0],
     bcOpen: [false, false],
     // Run History (up to 20 records)
     // History / Session Run ('idle' | 'running' | 'paused' | 'done') per zone [A, B]
@@ -138,6 +141,9 @@
       state.bootUserScroll = false;
       renderStartup();
     }
+    const opBtn = $('btn-footer-op');
+    if (opBtn) opBtn.hidden = name !== 'home';
+    if (name !== 'home') state.bcTarget = 0;
     const logsBtn = $('btn-data-logs');
     if (logsBtn) logsBtn.classList.toggle('is-active', name === 'history');
     const primBtn = $('btn-footer-primary');
@@ -227,11 +233,11 @@
     drawUsb('icon-usba', state.usbNat);
     drawUsb('icon-usbb', state.usbCh376);
 
-    // 3. Wi-Fi SVG
+    // 3. Wi-Fi SVG (fuller concentric 100° arcs matching Nextion sprite)
     const wState = netFresh ? state.netCloud : 0;
     const wCol = ['#7C93B0', '#F4F8FF', '#FF8A65', '#56EA8A'][wState] || '#7C93B0';
-    let wSvg = `<path d="M6 12 A14 14 0 0 1 26 12 M9 15 A9.5 9.5 0 0 1 23 15 M12.5 18 A4.8 4.8 0 0 1 19.5 18" fill="none" stroke="${wCol}" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="22" r="2.2" fill="${wCol}"/>`;
-    if (wState === 0) wSvg += `<line x1="6" y1="22" x2="26" y2="4" stroke="#FF6B7B" stroke-width="2.2" stroke-linecap="round"/>`;
+    let wSvg = `<path d="M3.74 11.22 A16 16 0 0 1 28.26 11.22 M7.57 14.43 A11 11 0 0 1 24.43 14.43 M11.25 17.51 A6.2 6.2 0 0 1 20.75 17.51" fill="none" stroke="${wCol}" stroke-width="2.7" stroke-linecap="round"/><circle cx="16" cy="21.5" r="2.7" fill="${wCol}"/>`;
+    if (wState === 0) wSvg += `<line x1="5" y1="22" x2="27" y2="3" stroke="#FF6B7B" stroke-width="2.2" stroke-linecap="round"/>`;
     else if (wState === 2) wSvg += `<text x="24" y="10" fill="#FFD166" font-size="11" font-weight="800">!</text>`;
     $('icon-wifi').innerHTML = wSvg;
   }
@@ -296,7 +302,7 @@
 
     // 3. Zone A / Zone B Temps (W14 / W15 cached in state; kept for subpages/logging)
 
-    let statusMsg = 'W40 Ready';
+    let statusMsg = 'Ready';
     let calMsg = 'Tap tile to edit';
     if (state.editingTarget) statusMsg = 'Tap Save';
     if (state.cfgPending) { statusMsg = 'Waiting LPC...'; calMsg = 'Waiting LPC readback...'; }
@@ -378,7 +384,7 @@
       $('net-tcp-pill').className = 'status-pill is-wait';
       $('net-cloud-pill').textContent = 'Waiting';
       $('net-cloud-pill').className = 'status-pill is-wait';
-      $('net-cloud-desc').textContent = 'Waiting for network data (W20).';
+      $('net-cloud-desc').textContent = 'Waiting for network data.';
     } else {
       const wifiOk = state.netCloud > 0;
       const tcpOk = state.netTcp === 1;
@@ -456,20 +462,20 @@
   }
 
   const bootItems = [
-    { msg: 'Checking PT1000 4-CH & SPI...',       spec: 'MAX31865 · TMUX1108' },
-    { msg: 'Checking DS18B20 (P0.22)...',         spec: '1-Wire · P0.22' },
-    { msg: 'Checking Water Level Floats...',      spec: 'P2.7 / P2.8 / P2.9' },
-    { msg: 'Checking Analog ADC0 (P1.30)...',     spec: 'AD0.4 · P1.30' },
-    { msg: 'Checking EEPROM 24C256...',           spec: 'I2C1 · 0x50' },
-    { msg: 'Checking Safety IRQ (P2.5)...',       spec: 'EINT3 · P2.5' },
-    { msg: 'Checking Fan (ADC0 delta)...',        spec: 'P1.29 · ADC0 delta' },
-    { msg: 'Checking Pump 1 (20%) >0.30V...',     spec: 'P2.1 · ADC0 > 0.30V' },
-    { msg: 'Checking Pump 2 (40%) >0.30V...',     spec: 'P2.2 · ADC0 > 0.30V' },
-    { msg: 'Checking Pump 3 (60%) >0.30V...',     spec: 'P2.3 · ADC0 > 0.30V' },
-    { msg: 'Checking Pump 4 (80%) >0.30V...',     spec: 'P2.4 · ADC0 > 0.30V' },
-    { msg: 'Checking Pump 5 (100%) >0.30V...',    spec: 'P2.6 · ADC0 > 0.30V' },
-    { msg: 'Checking Heater (soft check)...',     spec: 'P2.0 · Soft Check' },
-    { msg: 'Checking Comm Bus (UART1/2)...',      spec: 'UART1 & UART2' }
+    { msg: 'Checking Temperature Sensors...' },
+    { msg: 'Checking Board Temp Sensor...' },
+    { msg: 'Checking Water Level Sensor...' },
+    { msg: 'Checking Current Sensor...' },
+    { msg: 'Checking Memory...' },
+    { msg: 'Checking Safety Guard...' },
+    { msg: 'Checking Cooling Fan...' },
+    { msg: 'Checking Pump 1...' },
+    { msg: 'Checking Pump 2...' },
+    { msg: 'Checking Pump 3...' },
+    { msg: 'Checking Pump 4...' },
+    { msg: 'Checking Pump 5...' },
+    { msg: 'Checking Heater...' },
+    { msg: 'Checking Communication Bus...' }
   ];
 
   function renderStartup() {
@@ -510,7 +516,7 @@
       stEl.textContent = '';
       if (spEl) {
         spEl.className = 'st-spec';
-        spEl.textContent = bootItems[idx].spec;
+        spEl.textContent = 'WAITING';
       }
       if (idx < state.bootStep) {
         const isFail = ((state.bootFail >> idx) & 1) === 1;
@@ -520,23 +526,29 @@
           stEl.classList.add('is-fail');
           if (spEl) {
             spEl.classList.add('is-fail');
-            if (idx >= 7 && idx <= 11) spEl.textContent = 'FAULT (<=0.30V)';
+            spEl.textContent = 'FAIL';
           }
         } else if (isPass) {
           stEl.textContent = '✓';
           stEl.classList.add('is-pass');
           if (spEl) {
             spEl.classList.add('is-pass');
-            if (idx >= 7 && idx <= 11) spEl.textContent = `PASS (${(idx - 6) * 20}%)`;
-            else if (idx === 12) spEl.textContent = 'AUTO-PASS';
+            spEl.textContent = 'PASS';
           }
         } else {
           stEl.textContent = '!';
           stEl.classList.add('is-warn');
+          if (spEl) {
+            spEl.classList.add('is-warn');
+            spEl.textContent = 'WARN';
+          }
         }
       } else if (idx === state.bootStep) {
         stEl.classList.add('is-check');
-        if (spEl) spEl.classList.add('is-check');
+        if (spEl) {
+          spEl.classList.add('is-check');
+          spEl.textContent = 'CHECKING...';
+        }
       } else {
         stEl.classList.add('is-wait');
       }
@@ -561,16 +573,29 @@
   }
 
   function renderZoneBarcodeOverlays() {
+    const opBtn = $('btn-footer-op');
+    const opTxt = $('footer-op-text');
+    if (opBtn && opTxt) {
+      const armed = state.bcTarget === 3;
+      opBtn.classList.toggle('is-armed', armed);
+      opBtn.classList.toggle('has-op', Boolean(state.bcOperator) && !armed);
+      opTxt.textContent = armed
+        ? 'SCAN OPERATOR...'
+        : (state.bcOperator ? `OP: ${state.bcOperator}` : 'Operator: --');
+    }
     [0, 1].forEach(idx => {
       const tag = idx === 0 ? 'a' : 'b';
       const open = Boolean(state.bcOpen[idx]);
+      const armed = state.bcTarget === idx + 1;
       const ov = $(`bc-overlay-${tag}`);
       const btn = $(`bar-${tag}`);
       if (btn) btn.classList.toggle('is-active', open);
       if (!ov) return;
       ov.hidden = !open;
       if (!open) return;
-      $(`bc-hdr-${tag}`).textContent = `ZONE ${tag.toUpperCase()} · BAGS`;
+      const hdr = $(`bc-hdr-${tag}`);
+      hdr.classList.toggle('is-armed', armed);
+      hdr.textContent = armed ? `ZONE ${tag.toUpperCase()} · SCAN READY` : `ZONE ${tag.toUpperCase()} · BAGS`;
       const wrap = $(`bc-rows-${tag}`);
       wrap.innerHTML = '';
       for (let i = 0; i < 8; i++) {
@@ -686,9 +711,32 @@
         }
       }
       $('uart-log').textContent = `RX W${fc.toString(16).toUpperCase()}: ${(val / 10).toFixed(1)}`;
-    } else if (fc >= 0x01 && fc <= 0x10 && payload.length === 32) {
-      state.barcodes[fc - 1] = payload.replace(/ +$/, '');
-      $('uart-log').textContent = `RX FC${fc.toString(16).toUpperCase().padStart(2, '0')}: "${state.barcodes[fc - 1] || '(Cleared)'}"`;
+    } else if (((fc >= 0x01 && fc <= 0x10) || fc === 0x16) && payload.length === 32) {
+      const text = payload.replace(/ +$/, '');
+      const fcHex = fc.toString(16).toUpperCase().padStart(2, '0');
+      if (state.bcTarget === 3) {
+        state.bcOperator = text;
+        state.bcTarget = 0;
+        $('uart-log').textContent = `RX FC${fcHex} -> OPERATOR: "${text || '(Cleared)'}"`;
+      } else if (state.bcTarget === 1) {
+        const slot = state.bcIdx[0];
+        state.barcodes[slot] = text;
+        state.bcIdx[0] = (slot + 1) % 8;
+        $('uart-log').textContent = `RX FC${fcHex} -> ZONE A [${String(slot + 1).padStart(2, '0')}]: "${text || '(Cleared)'}"`;
+      } else if (state.bcTarget === 2) {
+        const slot = state.bcIdx[1];
+        state.barcodes[8 + slot] = text;
+        state.bcIdx[1] = (slot + 1) % 8;
+        $('uart-log').textContent = `RX FC${fcHex} -> ZONE B [${String(9 + slot).padStart(2, '0')}]: "${text || '(Cleared)'}"`;
+      } else if (fc === 0x16) {
+        state.bcOperator = text;
+        $('uart-log').textContent = `RX FC16 -> OPERATOR: "${text || '(Cleared)'}"`;
+      } else {
+        state.barcodes[fc - 1] = text;
+        const z = fc <= 8 ? 0 : 1;
+        state.bcIdx[z] = ((fc - 1) % 8 + 1) % 8;
+        $('uart-log').textContent = `RX FC${fcHex}: "${text || '(Cleared)'}"`;
+      }
     } else if (fc === 0x50 && /^[01]{9}[0-2]\d{3}[01]{2}$/.test(payload)) {
       for (let i = 0; i < 5; i++) state.svcPumps[i] = payload[i] === '1';
       state.svcFan = payload[5] === '1';
@@ -1146,10 +1194,21 @@
   // Zone A & Zone B toggleable inline barcode overlay buttons
   ['a', 'b'].forEach((tag, idx) => {
     $(`bar-${tag}`).addEventListener('click', () => {
-      state.bcOpen[idx] = !state.bcOpen[idx];
+      const opening = !state.bcOpen[idx];
+      state.bcOpen[idx] = opening;
+      if (opening) state.bcTarget = idx + 1;
+      else if (state.bcTarget === idx + 1) state.bcTarget = 0;
       renderZoneBarcodeOverlays();
     });
   });
+
+  const opFooterBtn = $('btn-footer-op');
+  if (opFooterBtn) {
+    opFooterBtn.addEventListener('click', () => {
+      state.bcTarget = state.bcTarget === 3 ? 0 : 3;
+      renderZoneBarcodeOverlays();
+    });
+  }
   $('btn-hist-clear').addEventListener('click', () => {
     state.history = [];
     renderHistory();

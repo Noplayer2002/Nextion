@@ -156,6 +156,8 @@ assert.equal(findComp(0, 'tempZoneA'), undefined, 'tempZoneA must be removed fro
 assert.equal(findComp(0, 'tempZoneB'), undefined, 'tempZoneB must be removed from home');
 assert.ok(findComp(0, 'barA'), 'barA barcode shortcut must exist on home');
 assert.ok(findComp(0, 'barB'), 'barB barcode shortcut must exist on home');
+assert.ok(findComp(0, 'btnOp'), 'btnOp operator barcode shortcut must exist on home');
+assert.ok(findComp(0, 'opTxt'), 'opTxt operator label must exist on home');
 assert.ok(findComp(0, 'btnPlayA'), 'btnPlayA must exist on home');
 assert.ok(findComp(0, 'btnPlayB'), 'btnPlayB must exist on home');
 assert.ok(findComp(0, 'btnDoneA'), 'btnDoneA must exist on home');
@@ -241,7 +243,7 @@ vm.push(proto.encode(0x12, '368')); // restore 36.8C
 runTimer(0, 'tmUart');
 pressDown(0, 'btnPlayA');
 assert.equal(vm.context.btnPlayA.pic, PLAY_BASE + 1, 'btnPlayA press-down must swap to sunken sprite');
-for (const [pg, name] of [[0, 'barA'], [0, 'barB'], [0, 'upA'], [0, 'upB'], [0, 'btnSave'], [0, 'btnLogs'], [1, 'navNet'], [4, 'edit0'], [12, 'btnClr']]) {
+for (const [pg, name] of [[0, 'barA'], [0, 'barB'], [0, 'btnOp'], [0, 'upA'], [0, 'upB'], [0, 'btnSave'], [0, 'btnLogs'], [1, 'navNet'], [4, 'edit0'], [12, 'btnClr']]) {
   const evDown = findComp(pg, name).events.find(e => e.kind === 'codesdown');
   assert.ok(evDown && evDown.lines.length > 0, `Hotspot ${name} on page ${pg} must have sunken codesdown effect`);
 }
@@ -441,7 +443,7 @@ clickHotspot(0, 'barA'); // 1st tap -> opens Zone A barcode overlay
 assert.equal(vm.context.page, 0, 'barA must stay on Home page');
 assert.equal(vm.context.bcOpenA.val, 1);
 assert.equal(vm.context.bcAHdr.visible, true);
-assert.equal(vm.context.bcAHdr.txt, 'ZONE A - BAGS');
+assert.equal(vm.context.bcAHdr.txt, 'ZONE A - SCAN READY');
 assert.equal(vm.context.bcA0.visible, true);
 assert.equal(vm.context.bcA0.txt, ' 01: BAG-A01');
 assert.equal(vm.context.bcA1.txt, ' 02: --');
@@ -464,7 +466,7 @@ assert.equal(vm.context.tmA.visible, true);
 // Zone B toggle overlay check + 32-space FC01 clear
 clickHotspot(0, 'barB');
 assert.equal(vm.context.bcOpenB.val, 1);
-assert.equal(vm.context.bcBHdr.txt, 'ZONE B - BAGS');
+assert.equal(vm.context.bcBHdr.txt, 'ZONE B - SCAN READY');
 assert.equal(vm.context.bcB0.visible, true);
 assert.equal(vm.context.bcB0.txt, ' 09: BAG-B09');
 assert.equal(vm.context.btnPlayB.visible, false);
@@ -478,6 +480,61 @@ assert.equal(vm.context.btnPlayB.visible, true);
 vm.push(proto.encode(0x01, ' '.repeat(32)));
 runTimer(0, 'tmUart');
 assert.equal(vm.context.bagsA.txt, '0/8', 'Clearing FC01 with 32 spaces must update Zone A count');
+
+// Test Operator ID card & 3-target dumb barcode routing (Zone A / Zone B / Operator)
+assert.equal(vm.home.bcTarget.val, 0, 'Initial bcTarget must be 0 (disarmed)');
+assert.equal(vm.context.opTxt.txt, 'Operator: --', 'Initial opTxt must show placeholder');
+clickHotspot(0, 'btnOp'); // Arm Operator target (3)
+assert.equal(vm.home.bcTarget.val, 3);
+assert.equal(vm.context.opTxt.txt, 'SCAN OPERATOR...');
+vm.push(proto.encode(0x01, 'NV-00482'.padEnd(32, ' '))); // FC01 routed to Operator when armed
+runTimer(0, 'tmUart');
+assert.equal(vm.home.bcOp.txt, 'NV-00482');
+assert.equal(vm.home.bc0.txt, '', 'FC01 routed to Operator must NOT overwrite Zone A slot 0');
+assert.equal(vm.home.bcTarget.val, 0, 'Operator scan must auto-disarm bcTarget');
+assert.equal(vm.context.opTxt.txt, 'OP: NV-00482');
+clickHotspot(0, 'btnOp'); // Toggle arm ON
+assert.equal(vm.home.bcTarget.val, 3);
+clickHotspot(0, 'btnOp'); // Toggle arm OFF
+assert.equal(vm.home.bcTarget.val, 0);
+assert.equal(vm.context.opTxt.txt, 'OP: NV-00482');
+
+// Arm Zone A -> send FC09 (Zone B's FC) -> must land in Zone A next slot
+const prevIdxA = vm.home.bcIdxA.val;
+clickHotspot(0, 'barA');
+assert.equal(vm.home.bcTarget.val, 1);
+assert.equal(vm.context.bcAHdr.txt, 'ZONE A - SCAN READY');
+vm.push(proto.encode(0x09, 'DUMB-TO-A'.padEnd(32, ' ')));
+runTimer(0, 'tmUart');
+assert.equal(vm.home['bc' + prevIdxA].txt, 'DUMB-TO-A', 'Armed Zone A must capture incoming FC09');
+assert.equal(vm.home.bcIdxA.val, (prevIdxA + 1) % 8, 'bcIdxA must advance');
+assert.equal(vm.home.bc8.txt, 'BAG-B09', 'Armed Zone A must NOT overwrite Zone B slot 8');
+clickHotspot(0, 'barA'); // Close Zone A -> disarm
+assert.equal(vm.home.bcTarget.val, 0);
+
+// Arm Zone B -> send FC01 (Zone A's FC) -> must land in Zone B next slot
+const prevIdxB = vm.home.bcIdxB.val;
+clickHotspot(0, 'barB');
+assert.equal(vm.home.bcTarget.val, 2);
+assert.equal(vm.context.bcBHdr.txt, 'ZONE B - SCAN READY');
+vm.push(proto.encode(0x01, 'DUMB-TO-B'.padEnd(32, ' ')));
+runTimer(0, 'tmUart');
+assert.equal(vm.home['bc' + (8 + prevIdxB)].txt, 'DUMB-TO-B', 'Armed Zone B must capture incoming FC01');
+assert.equal(vm.home.bcIdxB.val, (prevIdxB + 1) % 8, 'bcIdxB must advance');
+clickHotspot(0, 'barB'); // Close Zone B -> disarm
+assert.equal(vm.home.bcTarget.val, 0);
+
+// Disarmed FC16 (0x16) future-proof direct Operator update
+vm.push(proto.encode(0x16, 'OP-DIRECT'.padEnd(32, ' ')));
+runTimer(0, 'tmUart');
+assert.equal(vm.home.bcOp.txt, 'OP-DIRECT');
+assert.equal(vm.context.opTxt.txt, 'OP: OP-DIRECT');
+
+// Reset Zone A/B slots used by dumb barcode test back to empty for following tests
+vm.push(proto.encode(0x01 + prevIdxA, ' '.repeat(32)));
+runTimer(0, 'tmUart');
+vm.push(proto.encode(0x09 + prevIdxB, ' '.repeat(32)));
+runTimer(0, 'tmUart');
 
 // Single-zone Pause + W31=0000 (Standby) + Toggle Barcode overlay while Paused -> Done W18 & timer reset
 clickHotspot(0, 'upA'); // Zone A -> 01:00 (60s)
@@ -870,7 +927,9 @@ assert.equal(vm.context.page, 17, 'btnNext on welcome must jump to startup page 
 bindPage(17);
 assert.equal(vm.context.bootPct.txt, '0%');
 assert.equal(vm.context.scrollTop.val, 0, 'Startup must initialize scrollTop=0');
-assert.equal(vm.context.rowT0.txt, 'PT1000 4-CH RTD & SPI');
+assert.equal(vm.context.rowT0.txt, 'Temperature Sensors');
+assert.equal(vm.context.rowS0.txt, 'CHECKING...');
+assert.equal(vm.context.rowS6.txt, 'WAITING');
 assert.equal(vm.context.scrollInfo.txt, 'Items 1-7 / 14');
 assert.equal(vm.context.chkI0.pic, CHK_BASE + 1, 'Slot 0 must start in CHECK sprite');
 assert.equal(vm.context.chkI6.pic, CHK_BASE, 'Slot 6 must start in WAIT sprite');
@@ -878,28 +937,30 @@ for (let step = 0; step < 14; step++) runTimer(17, 'tmBoot');
 assert.equal(vm.context.bootPct.txt, '100%', 'Startup progress must reach 100% after 14 steps');
 assert.equal(vm.context.scrollTop.val, 7, 'Viewport must auto-scroll down to items 7..13 (8-14)');
 assert.equal(vm.context.scrollInfo.txt, 'Items 8-14 / 14');
-assert.equal(vm.context.rowT0.txt, 'Actuator: Pump 1 (20%)');
+assert.equal(vm.context.rowT0.txt, 'Pump 1');
 assert.equal(vm.context.chkI0.pic, CHK_BASE + 2, 'Pump 1 must show green checkmark');
-assert.equal(vm.context.rowS0.txt, 'PASS (20%)');
+assert.equal(vm.context.rowS0.txt, 'PASS');
 assert.equal(vm.context.chkI1.pic, CHK_BASE + 3, 'Pump 2 (bit 8) must show red cross');
-assert.equal(vm.context.rowS1.txt, 'FAULT (<=0.30V)');
+assert.equal(vm.context.rowS1.txt, 'FAIL');
 assert.equal(vm.context.chkI4.pic, CHK_BASE + 3, 'Pump 5 (bit 11) must show red cross');
-assert.equal(vm.context.rowS4.txt, 'FAULT (<=0.30V)');
+assert.equal(vm.context.rowS4.txt, 'FAIL');
 assert.equal(vm.context.chkI5.pic, CHK_BASE + 2, 'Heater soft check must auto-pass');
-assert.equal(vm.context.chkI6.pic, CHK_BASE + 2, 'Comm Bus (UART1/2) must pass');
+assert.equal(vm.context.rowS5.txt, 'PASS');
+assert.equal(vm.context.chkI6.pic, CHK_BASE + 2, 'Communication Bus must pass');
+assert.equal(vm.context.rowS6.txt, 'PASS');
 assert.equal(vm.context.bootMsg.txt, 'Pump FAULT: P2 P5', 'Failed pumps must be reported explicitly');
 
 // Manual PC-installer scrollbar Up/Down must pause auto-exit and shift viewport
 clickHotspot(17, 'btnUp');
 assert.equal(vm.context.userScroll.val, 1);
 assert.equal(vm.context.scrollTop.val, 6);
-assert.equal(vm.context.rowT0.txt, 'Actuator: Cooling Fan');
+assert.equal(vm.context.rowT0.txt, 'Cooling Fan');
 assert.equal(vm.context.scrollInfo.txt, 'Items 7-13 / 14');
 for (let t = 0; t < 20; t++) runTimer(17, 'tmBoot');
 assert.equal(vm.context.page, 17, 'Manual scroll must hold on Startup until Enter >');
 clickHotspot(17, 'btnDn');
 assert.equal(vm.context.scrollTop.val, 7);
-assert.equal(vm.context.rowT0.txt, 'Actuator: Pump 1 (20%)');
+assert.equal(vm.context.rowT0.txt, 'Pump 1');
 
 // Clean 14/14 pass must auto-enter Home after hold
 vm.push(proto.encode(0x5E, '14,100,16383,0'));
@@ -921,7 +982,8 @@ assert.equal(vm.context.page, 17, 'Startup must not auto-exit when MCU W5E is ab
 assert.equal(vm.context.bootStep.val, 0, 'Startup must not auto-advance without W5E');
 assert.equal(vm.context.bootPct.txt, '0%', 'Startup progress must stay at 0% without W5E');
 assert.equal(vm.context.chkI0.pic, CHK_BASE, 'Items must remain WAIT sprite without W5E');
-assert.equal(vm.context.bootMsg.txt, 'Waiting for MCU self-test (W5E)...');
+assert.equal(vm.context.rowS0.txt, 'WAITING');
+assert.equal(vm.context.bootMsg.txt, 'Waiting for self-test...');
 
 // Manual btnSkip must immediately jump to Home
 bindPage(17);

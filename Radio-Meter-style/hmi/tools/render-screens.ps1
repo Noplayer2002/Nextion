@@ -145,21 +145,21 @@ function Draw-Well($g, [single]$x, [single]$y, [single]$w, [single]$h, [string]$
 }
 
 function Draw-WifiIcon($g, [single]$x, [single]$y, [single]$w, [single]$h, [int]$state) {
-    $cx = $x + $w / 2
-    $cy = $y + $h - 4
+    $cx = $x + $w / 2.0
+    $cy = $y + $h - 4.5
     $col = switch ($state) {
         0 { '#7C93B0' }
         1 { '#F4F8FF' }
         2 { '#FF8A65' }
         default { '#56EA8A' }
     }
-    $pen1 = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml($col), 2.4)
+    $pen1 = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml($col), 2.8)
     $pen1.StartCap = [Drawing.Drawing2D.LineCap]::Round; $pen1.EndCap = [Drawing.Drawing2D.LineCap]::Round
-    $g.DrawArc($pen1, $cx - 12, $cy - 17, 24, 24, 225, 90)
-    $g.DrawArc($pen1, $cx - 8,  $cy - 12, 16, 16, 225, 90)
-    $g.DrawArc($pen1, $cx - 4,  $cy - 7,  8,  8,  225, 90)
+    $g.DrawArc($pen1, $cx - 16.0, $cy - 16.0, 32.0, 32.0, 220, 100)
+    $g.DrawArc($pen1, $cx - 11.0, $cy - 11.0, 22.0, 22.0, 220, 100)
+    $g.DrawArc($pen1, $cx - 6.2,  $cy - 6.2,  12.4, 12.4, 220, 100)
     $dotB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml($col))
-    $g.FillEllipse($dotB, $cx - 2.3, $cy - 2.3, 4.6, 4.6)
+    $g.FillEllipse($dotB, $cx - 2.7, $cy - 2.7, 5.4, 5.4)
     $dotB.Dispose(); $pen1.Dispose()
 
     if ($state -eq 0) {
@@ -539,10 +539,15 @@ function Draw-MenuTile($g, [single]$x, [single]$y, [string]$title, [string]$sub,
     $cx = $ix + 32; $cy = $iy + 32
 
     if ($iconKind -eq 'network') {
-        $g.DrawArc($navyPen, $cx - 18, $cy - 14, 36, 36, 225, 90)
-        $g.DrawArc($navyPen, $cx - 11, $cy - 6, 22, 22, 225, 90)
+        $wy = $cy + 12.5
+        $wifiPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#18477C'), 3.8)
+        $wifiPen.StartCap = [Drawing.Drawing2D.LineCap]::Round; $wifiPen.EndCap = [Drawing.Drawing2D.LineCap]::Round
+        $g.DrawArc($wifiPen, $cx - 25.0, $wy - 25.0, 50.0, 50.0, 220, 100)
+        $g.DrawArc($wifiPen, $cx - 17.2, $wy - 17.2, 34.4, 34.4, 220, 100)
+        $g.DrawArc($wifiPen, $cx - 9.8,  $wy - 9.8,  19.6, 19.6, 220, 100)
         $nb = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#18477C'))
-        $g.FillEllipse($nb, $cx - 4, $cy + 8, 8, 8); $nb.Dispose()
+        $g.FillEllipse($nb, $cx - 3.8, $wy - 3.8, 7.6, 7.6)
+        $nb.Dispose(); $wifiPen.Dispose()
     } elseif ($iconKind -eq 'clock') {
         $g.DrawEllipse($navyPen, $cx - 16, $cy - 16, 32, 32)
         $g.DrawLine($navyPen, $cx, $cy - 9, $cx, $cy)
@@ -630,9 +635,72 @@ function Draw-BarcodeTile($g, [single]$x, [single]$y, [single]$w, [single]$h) {
     Draw-ScannerGunIcon $g ($x + $padX) ($y + $padY) 28 26 '#163864' 1.65
 }
 
+function Draw-EmployeeCardIcon($g, [single]$x, [single]$y, [single]$w, [single]$h) {
+    $strokeCol = [Drawing.ColorTranslator]::FromHtml('#DCE9F8')
+    $lineCol = [Drawing.ColorTranslator]::FromHtml('#9BC4EE')
+    $pen = [Drawing.Pen]::new($strokeCol, 1.6)
+    $pen.StartCap = [Drawing.Drawing2D.LineCap]::Round; $pen.EndCap = [Drawing.Drawing2D.LineCap]::Round
+
+    # Top lanyard clip tab centered on top edge
+    $clipPath = New-RoundedRect ($x + 9.5) $y 7.0 3.2 1.2
+    $g.DrawPath($pen, $clipPath); $clipPath.Dispose()
+
+    # Rounded card body
+    $cardPath = New-RoundedRect $x ($y + 3.0) $w ($h - 3.5) 3.0
+    $fillBrush = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(38, 220, 236, 255))
+    $g.FillPath($fillBrush, $cardPath); $fillBrush.Dispose()
+    $g.DrawPath($pen, $cardPath); $cardPath.Dispose()
+
+    # Left half: mini person silhouette
+    $silBrush = [Drawing.SolidBrush]::new($strokeCol)
+    $g.FillEllipse($silBrush, $x + 5.0, $y + 6.8, 4.4, 4.4)
+    $g.FillPie($silBrush, $x + 3.0, $y + 12.0, 8.4, 7.5, 180, 180)
+    $silBrush.Dispose()
+
+    # Right half: 3 horizontal ID/text lines
+    $linePen = [Drawing.Pen]::new($lineCol, 1.5)
+    $linePen.StartCap = [Drawing.Drawing2D.LineCap]::Round; $linePen.EndCap = [Drawing.Drawing2D.LineCap]::Round
+    $g.DrawLine($linePen, $x + 13.5, $y + 8.5,  $x + 22.5, $y + 8.5)
+    $g.DrawLine($linePen, $x + 13.5, $y + 12.2, $x + 22.5, $y + 12.2)
+    $g.DrawLine($linePen, $x + 13.5, $y + 15.8, $x + 19.5, $y + 15.8)
+    $linePen.Dispose()
+    $pen.Dispose()
+}
+
+function Draw-OperatorChip($g, [single]$x, [single]$y, [single]$w, [single]$h, [bool]$withSampleText) {
+    $path = New-RoundedRect $x $y $w $h 6
+    $bgBrush = [Drawing.Drawing2D.LinearGradientBrush]::new(
+        [Drawing.PointF]::new($x, $y),
+        [Drawing.PointF]::new($x, $y + $h),
+        [Drawing.ColorTranslator]::FromHtml('#243B5E'),
+        [Drawing.ColorTranslator]::FromHtml('#1A2D49')
+    )
+    $g.FillPath($bgBrush, $path); $bgBrush.Dispose()
+
+    $hiPen = [Drawing.Pen]::new([Drawing.Color]::FromArgb(60, 255, 255, 255), 1.0)
+    $g.DrawLine($hiPen, $x + 6, $y + 1.5, $x + $w - 6, $y + 1.5)
+    $hiPen.Dispose()
+
+    $borderPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#5A7BA6'), 1.5)
+    $g.DrawPath($borderPen, $path); $borderPen.Dispose(); $path.Dispose()
+
+    Draw-EmployeeCardIcon $g ($x + 8) ($y + 6) 26 22
+
+    if ($withSampleText) {
+        $f = [Drawing.Font]::new('Segoe UI', 14, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+        $b = [Drawing.SolidBrush]::new([Drawing.Color]::White)
+        $sf = [Drawing.StringFormat]::new()
+        $sf.Alignment = [Drawing.StringAlignment]::Near
+        $sf.LineAlignment = [Drawing.StringAlignment]::Center
+        $g.DrawString('OP: NV-00482', $f, $b, [Drawing.RectangleF]::new($x + 42, $y + 4, $w - 48, $h - 8), $sf)
+        $sf.Dispose(); $b.Dispose(); $f.Dispose()
+    }
+}
+
 function Render-Home([bool]$withSampleText, [string]$outFile) {
     $bmp, $g = New-BaseCanvas
     Draw-Chrome $g 'Menu' 'play' '' '' $withSampleText
+    Draw-OperatorChip $g 136 438 282 34 $withSampleText
 
     $cardBorder = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#466186'), 2)
     $divPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#B5C6DA'), 1.3)
@@ -744,9 +812,9 @@ function Render-Network([bool]$withSampleText, [string]$outFile) {
     Draw-Chrome $g 'Home' 'back' '' '' $withSampleText
     Draw-SubBanner $g 'SYSTEM / NETWORK' 'Network' '' 'Back to Menu'
 
-    Draw-Card $g 22 112 370 202 'WI-FI (W1A / W1B)'
-    Draw-Card $g 408 112 370 202 'TCP SERVER (W1C / W1D)'
-    Draw-Card $g 22 328 756 88 'CLOUD CONNECTION (W20)'
+    Draw-Card $g 22 112 370 202 'WI-FI'
+    Draw-Card $g 408 112 370 202 'TCP SERVER'
+    Draw-Card $g 22 328 756 88 'CLOUD CONNECTION'
 
     # Status pill wells
     Draw-Well $g 264 122 114 26 '#D2DFEE' '#48648B' 12
@@ -779,7 +847,7 @@ function Render-Network([bool]$withSampleText, [string]$outFile) {
         $g.DrawString('255.255.255.0', $fV, $bD, [Drawing.RectangleF]::new(158, 232, 216, 30), $sfR)
         $g.DrawString('10.0.0.12',     $fV, $bD, [Drawing.RectangleF]::new(544, 172, 216, 30), $sfR)
         $g.DrawString('5020',          $fV, $bD, [Drawing.RectangleF]::new(544, 232, 216, 30), $sfR)
-        $g.DrawString('Connected to cloud gateway (W20 = 13).', $fL, $bM, 38, 372)
+        $g.DrawString('Connected to cloud gateway.', $fL, $bM, 38, 372)
         $fP.Dispose(); $bG.Dispose()
     }
 
@@ -837,11 +905,11 @@ function Render-CalOper([bool]$withSampleText, [string]$outFile) {
     Draw-CalTabs $g 0
 
     $items = @(
-        @{ x=22;  y=152; t='Operating temp (W40)';    s='37.0' },
-        @{ x=278; y=152; t='Disinfection temp (W41)'; s='65.0' },
-        @{ x=534; y=152; t='Fan setpoint (W42)';      s='40.0' },
-        @{ x=22;  y=288; t='Minimum temp (W44)';      s='35.0' },
-        @{ x=278; y=288; t='Maximum temp (W43)';      s='42.0' }
+        @{ x=22;  y=152; t='Operating temp';    s='37.0' },
+        @{ x=278; y=152; t='Disinfection temp'; s='65.0' },
+        @{ x=534; y=152; t='Fan setpoint';      s='40.0' },
+        @{ x=22;  y=288; t='Minimum temp';      s='35.0' },
+        @{ x=278; y=288; t='Maximum temp';      s='42.0' }
     )
     $fUnit = [Drawing.Font]::new('Segoe UI', 19, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
     $fV = [Drawing.Font]::new('Segoe UI', 32, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
@@ -863,7 +931,7 @@ function Render-CalOper([bool]$withSampleText, [string]$outFile) {
     # 6th card: LPC status
     Draw-Card $g 534 288 244 124 'LPC READBACK STATUS'
     Draw-Well $g 548 332 216 36 '#D2DFEE' '#48648B' 6
-    $g.DrawString('Two-way write W40..W44', $fH, $bM, 550, 384)
+    $g.DrawString('Controller readback', $fH, $bM, 550, 384)
     if ($withSampleText) {
         $fS = [Drawing.Font]::new('Segoe UI', 14, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
         $g.DrawString('Confirmed by LPC', $fS, $bD, [Drawing.RectangleF]::new(548, 332, 216, 36), $sfC)
@@ -891,8 +959,8 @@ function Render-CalSens([bool]$withSampleText, [string]$outFile) {
     $sfC = [Drawing.StringFormat]::new(); $sfC.Alignment = [Drawing.StringAlignment]::Center; $sfC.LineAlignment = [Drawing.StringAlignment]::Center
 
     $g.DrawString('SENSOR CHANNEL', $fH, $bK, 42, 166)
-    $g.DrawString('TEMPERATURE OFFSET (W45/47/49/4B)', $fH, $bK, [Drawing.RectangleF]::new(240, 166, 260, 20), $sfC)
-    $g.DrawString('R CAL (W46/48/4A/4C)', $fH, $bK, [Drawing.RectangleF]::new(510, 166, 240, 20), $sfC)
+    $g.DrawString('TEMPERATURE OFFSET', $fH, $bK, [Drawing.RectangleF]::new(240, 166, 260, 20), $sfC)
+    $g.DrawString('R CAL', $fH, $bK, [Drawing.RectangleF]::new(510, 166, 240, 20), $sfC)
     $g.DrawLine($linePen, 38, 190, 760, 190)
 
     $sampleOff = @('0.1', '-0.2', '0.0', '0.3')
@@ -921,9 +989,9 @@ function Render-CalPid([bool]$withSampleText, [string]$outFile) {
     Draw-CalTabs $g 2
 
     $cols = @(
-        @{ x=22;  k='PROPORTIONAL (W4D)'; name='Kp'; s='12.5' },
-        @{ x=279; k='INTEGRAL (W4E)';     name='Ti'; s='0.8' },
-        @{ x=536; k='DERIVATIVE (W4F)';   name='Td'; s='0.2' }
+        @{ x=22;  k='PROPORTIONAL'; name='Kp'; s='12.5' },
+        @{ x=279; k='INTEGRAL';     name='Ti'; s='0.8' },
+        @{ x=536; k='DERIVATIVE';   name='Td'; s='0.2' }
     )
     $fT = [Drawing.Font]::new('Segoe UI', 24, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
     $fV = [Drawing.Font]::new('Segoe UI', 34, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
@@ -1091,7 +1159,7 @@ function Render-Info([bool]$withSampleText, [string]$outFile) {
     $g.DrawLine($divPen, 388, 284, 760, 284)
     $divPen.Dispose()
 
-    $g.DrawString('Board temp (W11)', $fL, $bM, 388, 312)
+    $g.DrawString('Board temp', $fL, $bM, 388, 312)
     if ($withSampleText) {
         $g.DrawString('42.5 C', $fL, $bD, [Drawing.RectangleF]::new(590, 312, 170, 22), $sfR)
     }
@@ -1171,7 +1239,7 @@ function Render-History([bool]$withSampleText, [string]$outFile) {
     $linePen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#BDD0E3'), 1.2)
     $sfR = [Drawing.StringFormat]::new(); $sfR.Alignment = [Drawing.StringAlignment]::Far
 
-    $g.DrawString('DATE / TIME               BATH TEMP / RESULT (AUTO-LOGGED ON W31)', $fH, $bK, 38, 154)
+    $g.DrawString('DATE / TIME               BATH TEMP / RESULT', $fH, $bK, 38, 154)
     $g.DrawLine($linePen, 34, 176, 766, 176)
 
     for ($i = 0; $i -lt 5; $i++) {
@@ -1425,7 +1493,7 @@ function Render-SvcBus([bool]$withSampleText, [string]$outFile) {
     Draw-Well $g 438 266 324 38 '#C8D6E8' '#48648B' 5
     if ($withSampleText) { $g.DrawString('TX:4 RX:0 ERR:0 OK', $fV, $bD, 446, 277) }
 
-    $g.DrawString('UART1: Service cmds · UART2: :R317D ping', $fL, $bM, 438, 324)
+    $g.DrawString('UART1: HMI link · UART2: ESP32 link', $fL, $bM, 438, 324)
     Draw-MedButton $g 438 364 156 38 'Ping ESP32'  'center' $true
     Draw-MedButton $g 606 364 156 38 'Reset Stats' 'center' $false
 
@@ -1615,7 +1683,7 @@ function Render-Startup([bool]$withSampleText, [string]$outFile) {
     $bNavy  = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#102B52'))
 
     $g.DrawString('SYSTEM CHECKLIST (14 CHECKS)', $fK, $bK, 48, 62)
-    $g.DrawString("FAN > PUMP (5x20%) > HEATER $dot NO DRAIN", $fTiny, $bMuted, [Drawing.RectangleF]::new(400, 60, 352, 20), $sfR)
+    $g.DrawString('PRE-RUN DIAGNOSTICS', $fTiny, $bMuted, [Drawing.RectangleF]::new(400, 60, 352, 20), $sfR)
     $fK.Dispose(); $bK.Dispose()
 
     $sepP = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#C5D5E8'), 1.3)
@@ -1667,13 +1735,13 @@ function Render-Startup([bool]$withSampleText, [string]$outFile) {
         $g.FillRectangle($thB, 729, 223, 22, 100); $thB.Dispose()
 
         $sampleRows = @(
-            @{ t='Actuator: Pump 1 (20%)';  spec='PASS (20%)';     s='chk_ok.png';  b=$bPass },
-            @{ t='Actuator: Pump 2 (40%)';  spec='PASS (40%)';     s='chk_ok.png';  b=$bPass },
-            @{ t='Actuator: Pump 3 (60%)';  spec='FAULT (<=0.34V)'; s='chk_err.png'; b=$bFail },
-            @{ t='Actuator: Pump 4 (80%)';  spec='PASS (80%)';     s='chk_ok.png';  b=$bPass },
-            @{ t='Actuator: Pump 5 (100%)'; spec='PASS (100%)';    s='chk_ok.png';  b=$bPass },
-            @{ t='Actuator: Heater';        spec='AUTO-PASS';      s='chk_ok.png';  b=$bPass },
-            @{ t='Comm Bus (HMI & ESP32)';  spec='UART1 & UART2';  s='chk_run.png'; b=$bBlue }
+            @{ t='Pump 1';            spec='PASS';        s='chk_ok.png';  b=$bPass },
+            @{ t='Pump 2';            spec='PASS';        s='chk_ok.png';  b=$bPass },
+            @{ t='Pump 3';            spec='FAIL';        s='chk_err.png'; b=$bFail },
+            @{ t='Pump 4';            spec='PASS';        s='chk_ok.png';  b=$bPass },
+            @{ t='Pump 5';            spec='PASS';        s='chk_ok.png';  b=$bPass },
+            @{ t='Heater';            spec='PASS';        s='chk_ok.png';  b=$bPass },
+            @{ t='Communication Bus'; spec='CHECKING...'; s='chk_run.png'; b=$bBlue }
         )
         for ($s = 0; $s -lt 7; $s++) {
             $ry = 97 + $s * 36
@@ -1695,7 +1763,7 @@ function Render-Startup([bool]$withSampleText, [string]$outFile) {
     Draw-Well $g 46 435 582 18 '#C8D6E8' '#48648B' 4
     if ($withSampleText) {
         $fM = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-        $g.DrawString('Checking Comm Bus (UART1/2)...', $fM, $bDark, 46, 409)
+        $g.DrawString('Checking Communication Bus...', $fM, $bDark, 46, 409)
         $g.DrawString('93%', $fM, $bNavy, [Drawing.RectangleF]::new(552, 408, 78, 22), $sfR)
         $fM.Dispose()
         $barB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0B5ED7'))

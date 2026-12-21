@@ -370,6 +370,10 @@ body {
   font-size: 14px; font-weight: 800; color: #0b5ed7;
   border-bottom: 1.5px solid #b5c6da; margin-bottom: 4px;
 }
+.zone-bc-hdr.is-armed {
+  background: #0b5ed7; color: #ffffff;
+  border-radius: 5px; border-bottom-color: #084298;
+}
 .zone-bc-rows { display: flex; flex-direction: column; flex: 1; }
 .zone-bc-row {
   flex: 1; display: flex; align-items: center; gap: 6px; padding: 0 8px;
@@ -821,8 +825,34 @@ body {
   display: flex; align-items: center; justify-content: space-between;
   padding: 0 12px; color: #f0f6ff;
 }
-.footer-left { display: flex; gap: 10px; }
+.footer-left { display: flex; align-items: center; gap: 10px; }
 .footer-btn { height: 34px; min-width: 112px; }
+.footer-op-btn {
+  height: 34px; width: 282px; padding: 0 10px 0 8px;
+  display: inline-flex; align-items: center; gap: 8px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #243b5e 0%, #1a2d49 100%);
+  border: 1.5px solid #5a7ba6;
+  color: #dce9f8;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition: background 90ms ease, border-color 90ms ease, box-shadow 90ms ease, transform 60ms ease;
+}
+.footer-op-btn[hidden] { display: none; }
+.footer-op-btn:hover { background: linear-gradient(180deg, #2c4870 0%, #203759 100%); }
+.footer-op-btn:active { transform: translateY(1px); box-shadow: inset 0 2px 4px rgba(8, 18, 34, 0.55); }
+.op-card-ico { flex-shrink: 0; display: block; }
+.footer-op-text {
+  font-size: 13.5px; font-weight: 700; color: #b8cde6;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-align: left;
+}
+.footer-op-btn.has-op .footer-op-text { color: #ffffff; }
+.footer-op-btn.is-armed {
+  background: #0b5ed7; border-color: #93c5fd; color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(147, 197, 253, 0.35);
+}
+.footer-op-btn.is-armed .footer-op-text { color: #ffffff; }
 .play-tri { color: #2e9c40; font-size: 12px; }
 .footer-right { display: flex; align-items: center; gap: 14px; font-size: 13px; }
 .footer-badge { display: inline-flex; align-items: center; gap: 6px; color: #d6e4f7; font-weight: 600; }

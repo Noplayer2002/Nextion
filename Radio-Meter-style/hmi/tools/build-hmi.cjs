@@ -60,6 +60,8 @@ const COL_CARD_BG = 61375;      // #EEF4FA Zone card interior
 const COL_ROW_A = 63455;        // #F6FAFF alternating barcode row A
 const COL_ROW_B = 59262;        // #E5EEF6 alternating barcode row B
 const COL_CAP = 6865;           // #1C5B8C TIME well caption
+const COL_OP_IDLE = 6538;       // #1E3352 blends with footer Operator chip
+const COL_OP_MUTED = 48764;     // #B8CDE6 muted placeholder label
 
 // Nextion Box Speaker audio (Channel 0 = touch click, Channel 1 = system chimes/alarms)
 const AUDIO_TOUCH = 'play 0,0,0';
@@ -320,10 +322,40 @@ function setZoneBarcodeVisibleLines(zoneTag, show) {
   ];
 }
 
+function renderOpChipLines() {
+  return [
+    `if(${H('bcTarget')}==3)`, `{`,
+    `opTxt.bco=${COL_BLUE}`,
+    `opTxt.pco=${COL_WHITE}`,
+    `opTxt.txt="SCAN OPERATOR..."`,
+    `}else`, `{`,
+    `opTxt.bco=${COL_OP_IDLE}`,
+    `strlen ${HT('bcOp')},nTmp.val`,
+    `if(nTmp.val>0)`, `{`,
+    `opTxt.pco=${COL_WHITE}`,
+    `opTxt.txt="OP: "`,
+    `opTxt.txt+=${HT('bcOp')}`,
+    `}else`, `{`,
+    `opTxt.pco=${COL_OP_MUTED}`,
+    `opTxt.txt="Operator: --"`,
+    `}`,
+    `}`
+  ];
+}
+
 function renderZoneBarcodeOverlayLines(zoneTag, startSlot, hdrName) {
   const prefix = zoneTag === 'A' ? 'bcA' : 'bcB';
+  const targetVal = zoneTag === 'A' ? 1 : 2;
   return [
+    `if(${H('bcTarget')}==${targetVal})`, `{`,
+    `${hdrName}.bco=${COL_BLUE}`,
+    `${hdrName}.pco=${COL_WHITE}`,
+    `${hdrName}.txt="ZONE ${zoneTag} - SCAN READY"`,
+    `}else`, `{`,
+    `${hdrName}.bco=${COL_CARD_BG}`,
+    `${hdrName}.pco=${COL_BLUE}`,
     `${hdrName}.txt="ZONE ${zoneTag} - BAGS"`,
+    `}`,
     ...Array.from({ length: 8 }, (_, i) => {
       const slot = startSlot + i;
       const slotLabel = String(slot + 1).padStart(2, '0');
@@ -397,7 +429,7 @@ function renderHomeDisplaysLines() {
     `}`,
     `}`,
     // 3. Save notice
-    `saveNotice.txt="W40 Ready"`,
+    `saveNotice.txt="Ready"`,
     `if(${H('gEditing')}==1)`, `{`, `saveNotice.txt="Tap Save"`, `}`,
     `if(${H('cfgPending')}==1)`, `{`, `saveNotice.txt="Waiting LPC..."`, `}`,
     `if(${H('cfgResult')}==1)`, `{`, `saveNotice.txt="Confirmed"`, `}`,
@@ -405,6 +437,7 @@ function renderHomeDisplaysLines() {
     `if(${H('cfgResult')}==3)`, `{`, `saveNotice.txt="Out of range"`, `}`,
     `if(${H('cfgResult')}==4)`, `{`, `saveNotice.txt="Adjust SP first"`, `}`,
     ...renderHomeSaveBtnLines(),
+    ...renderOpChipLines(),
     // 4. Zone A & Zone B (render Play/Pause/TIME normally, or toggleable barcode list if open)
     `if(bcOpenA.val==0)`, `{`,
     ...renderZoneTimeWellLines('gRunA', 'gZoneA', 'gElapA', 'tmA', 'capA'),
@@ -629,6 +662,7 @@ function buildUartParserLines(pageRenderLines) {
     `if(${H('rxFc')}==48)`, `{`, `${H('rxKind')}=3`, `}`,
     `if(${H('rxFc')}==49||${H('rxFc')}==50)`, `{`, `${H('rxKind')}=4`, `}`,
     `if(${H('rxFc')}>=1&&${H('rxFc')}<=16)`, `{`, `${H('rxKind')}=5`, `}`,
+    `if(${H('rxFc')}==22)`, `{`, `${H('rxKind')}=5`, `}`,
     `if(${H('rxFc')}==80)`, `{`, `${H('rxKind')}=6`, `}`,
     `if(${H('rxFc')}>=81&&${H('rxFc')}<=92)`, `{`, `${H('rxKind')}=7`, `}`,
     `if(${H('rxFc')}==94)`, `{`, `${H('rxKind')}=7`, `}`,
@@ -968,11 +1002,36 @@ function buildUartParserLines(pageRenderLines) {
     ...appendHexByteTo(HT('errHex'), `${H('rxNum')}/256`),
     ...appendHexByteTo(HT('errHex'), `${H('rxNum')}%256`),
     `}`,
-    // rxKind == 5: FC01..FC10 barcodes
+    // rxKind == 5: FC01..FC10 (& optional W16) barcodes with dumb-target routing
     `if(${H('rxKind')}==5)`, `{`,
+    `${H('rxWork')}=${H('bcTarget')}`,
+    `if(${H('rxWork')}==0)`, `{`,
     ...Array.from({ length: 16 }, (_, i) => [
-      `if(${H('rxFc')}==${i + 1})`, `{`, `${HT('bc' + i)}=tmpPay.txt`, `}`
+      `if(${H('rxFc')}==${i + 1})`, `{`,
+      `${HT('bc' + i)}=tmpPay.txt`,
+      `${H(i < 8 ? 'bcIdxA' : 'bcIdxB')}=${(i % 8 + 1) % 8}`,
+      `}`
     ]).flat(),
+    `if(${H('rxFc')}==22)`, `{`, `${HT('bcOp')}=tmpPay.txt`, `}`,
+    `}`,
+    `if(${H('rxWork')}==1)`, `{`,
+    ...Array.from({ length: 8 }, (_, i) => [
+      `if(${H('bcIdxA')}==${i})`, `{`, `${HT('bc' + i)}=tmpPay.txt`, `}`
+    ]).flat(),
+    `${H('bcIdxA')}++`,
+    `if(${H('bcIdxA')}>=8)`, `{`, `${H('bcIdxA')}=0`, `}`,
+    `}`,
+    `if(${H('rxWork')}==2)`, `{`,
+    ...Array.from({ length: 8 }, (_, i) => [
+      `if(${H('bcIdxB')}==${i})`, `{`, `${HT('bc' + (8 + i))}=tmpPay.txt`, `}`
+    ]).flat(),
+    `${H('bcIdxB')}++`,
+    `if(${H('bcIdxB')}>=8)`, `{`, `${H('bcIdxB')}=0`, `}`,
+    `}`,
+    `if(${H('rxWork')}==3)`, `{`,
+    `${HT('bcOp')}=tmpPay.txt`,
+    `${H('bcTarget')}=0`,
+    `}`,
     `}`,
     // rxKind == 6: W50 outputs & mode
     `if(${H('rxKind')}==6)`, `{`,
@@ -1273,7 +1332,7 @@ function renderNetworkLines() {
     `stWifi.txt="Waiting"`, `stWifi.pco=${COL_SUB}`,
     `stTcp.txt="Waiting"`, `stTcp.pco=${COL_SUB}`,
     `stCld.txt="Waiting"`, `stCld.pco=${COL_SUB}`,
-    `cldDesc.txt="Waiting for network data (W20)."`,
+    `cldDesc.txt="Waiting for network data."`,
     `if(${H('seenNet')}==1)`, `{`,
     `stWifi.txt="Offline"`, `stWifi.pco=${COL_RED}`,
     `if(${H('netCloud')}>0)`, `{`, `stWifi.txt="Connected"`, `stWifi.pco=${COL_GREEN}`, `}`,
@@ -1364,11 +1423,11 @@ function renderCalPidLines() {
 }
 
 const calLabels = [
-  'Operating temp (W40)',
-  'Disinfection temp (W41)',
-  'Fan setpoint (W42)',
-  'Maximum temp (W43)',
-  'Minimum temp (W44)'
+  'Operating temp',
+  'Disinfection temp',
+  'Fan setpoint',
+  'Maximum temp',
+  'Minimum temp'
 ];
 
 function renderCalEditEntryLines() {
@@ -1594,7 +1653,10 @@ const homeComps = [
   apply(text('tmB', 562, 324, 154, 62, '00:00', 4, FONT_48), { pco: COL_DARK, vscope: 0 }),
   apply(text('tempMain', 336, 104, 128, 64, '--', 4, FONT_48), { pco: COL_DARK, vscope: 0 }),
   apply(text('spVal', 336, 296, 128, 56, '--', 4, FONT_32), { pco: COL_DARK, vscope: 0 }),
-  apply(text('saveNotice', 326, 372, 148, 24, 'W40 Ready', 4, FONT_18), { pco: COL_SUB, vscope: 0 }),
+  apply(text('saveNotice', 326, 372, 148, 24, 'Ready', 4, FONT_18), { pco: COL_SUB, vscope: 0 }),
+  apply(text('opTxt', 178, 442, 234, 26, 'Operator: --', 4, FONT_18), {
+    sta: 1, bco: COL_OP_IDLE, pco: COL_OP_MUTED, xcen: 0, txt_maxl: 36, vscope: 0
+  }),
   buildZonePlayWidget('btnPlayA', 93, 139, 'A', 'gRunA', 'gRunB', 'gZoneA', 'gElapA', 'gHadTimerA'),
   buildZonePlayWidget('btnPlayB', 571, 139, 'B', 'gRunB', 'gRunA', 'gZoneB', 'gElapB', 'gHadTimerB'),
   buildZoneDoneWidget('btnDoneA', 38, 151, 'gRunA', 'gRunB', 'gZoneA', 'gElapA', 'gHadTimerA'),
@@ -1653,8 +1715,10 @@ const homeComps = [
   number('cfgPending', 0, true), number('cfgWant', 0, true), number('cfgAge', 0, true), number('cfgResult', 0, true),
   number('saveFlashSec', 0, true), number('saveFlashKind', 0, true), number('saveFlashBlk', 0, true),
   strVar('cfgTx', '', 32, true), strVar('cfgPay', '', 16, true),
-  // Barcode globals (FC01..FC10 -> 16 slots)
+  // Barcode globals (FC01..FC10 -> 16 slots + Operator ID & dumb-target routing)
   ...Array.from({ length: 16 }, (_, i) => strVar(`bc${i}`, '', 32, true)),
+  strVar('bcOp', '', 32, true),
+  number('bcTarget', 0, true), number('bcIdxA', 0, true), number('bcIdxB', 0, true),
   // History / Data Logs globals (5 newest runs)
   number('histCnt', 0, true),
   ...Array.from({ length: 5 }, (_, i) => strVar(`hist${i}`, '', 64, true)),
@@ -1679,27 +1743,29 @@ const homeComps = [
   pressHotspot(4, 'barA', 20, 64, 46, 42, [
     `if(bcOpenA.val==0)`, `{`,
     `bcOpenA.val=1`,
+    `${H('bcTarget')}=1`,
     ...setZoneBarcodeVisibleLines('A', true),
-    ...renderZoneBarcodeOverlayLines('A', 0, 'bcAHdr'),
+    ...renderHomeDisplaysLines(),
     `}else`, `{`,
     `bcOpenA.val=0`,
+    `if(${H('bcTarget')}==1)`, `{`, `${H('bcTarget')}=0`, `}`,
     `picq 20,114,282,296,4`,
     ...setZoneBarcodeVisibleLines('A', false),
-    ...renderZoneTimeWellLines('gRunA', 'gZoneA', 'gElapA', 'tmA', 'capA'),
-    ...renderZonePlayLines('btnPlayA', 'btnDoneA', 'btnContA', 'gRunA'),
+    ...renderHomeDisplaysLines(),
     `}`
   ]),
   pressHotspot(4, 'barB', 734, 64, 46, 42, [
     `if(bcOpenB.val==0)`, `{`,
     `bcOpenB.val=1`,
+    `${H('bcTarget')}=2`,
     ...setZoneBarcodeVisibleLines('B', true),
-    ...renderZoneBarcodeOverlayLines('B', 8, 'bcBHdr'),
+    ...renderHomeDisplaysLines(),
     `}else`, `{`,
     `bcOpenB.val=0`,
+    `if(${H('bcTarget')}==2)`, `{`, `${H('bcTarget')}=0`, `}`,
     `picq 498,114,282,296,4`,
     ...setZoneBarcodeVisibleLines('B', false),
-    ...renderZoneTimeWellLines('gRunB', 'gZoneB', 'gElapB', 'tmB', 'capB'),
-    ...renderZonePlayLines('btnPlayB', 'btnDoneB', 'btnContB', 'gRunB'),
+    ...renderHomeDisplaysLines(),
     `}`
   ]),
   pressHotspot(4, 'dnA', 22, 324, 52, 52, [
@@ -1777,6 +1843,10 @@ const homeComps = [
     `}`
   ]),
   buildHomeSaveWidget(),
+  pressHotspot(4, 'btnOp', 136, 438, 282, 34, [
+    `if(${H('bcTarget')}==3)`, `{`, `${H('bcTarget')}=0`, `}else`, `{`, `${H('bcTarget')}=3`, `}`,
+    ...renderHomeDisplaysLines()
+  ], 'frame'),
   pressHotspot(4, 'btnMenu', 12, 438, 112, 34, ['page 1']),
   buildLedTimer([
     `if(${H('saveFlashSec')}>0)`, `{`,
@@ -1795,6 +1865,7 @@ event(homeComps[0], 'codesloadend', [
   'recmod=1',
   'bcOpenA.val=0',
   'bcOpenB.val=0',
+  `${H('bcTarget')}=0`,
   ...setZoneBarcodeVisibleLines('A', false),
   ...setZoneBarcodeVisibleLines('B', false),
   ...clockLines,
@@ -1829,7 +1900,7 @@ const netComps = [
   apply(text('netSrv', 544, 172, 216, 30, '--', 6, FONT_24), { xcen: 2, pco: COL_DARK, vscope: 0 }),
   apply(text('netPort', 544, 232, 216, 30, '--', 6, FONT_24), { xcen: 2, pco: COL_DARK, vscope: 0 }),
   apply(text('stCld', 652, 340, 110, 22, 'Waiting', 6, FONT_18), { pco: COL_SUB, vscope: 0 }),
-  apply(text('cldDesc', 38, 372, 600, 26, 'Waiting for network data (W20).', 6, FONT_18), { xcen: 0, pco: COL_SUB, vscope: 0 }),
+  apply(text('cldDesc', 38, 372, 600, 26, 'Waiting for network data.', 6, FONT_18), { xcen: 0, pco: COL_SUB, vscope: 0 }),
   pressHotspot(6, 'btnBack', 636, 64, 140, 30, ['page 1']),
   pressHotspot(6, 'btnHome', 12, 438, 112, 34, ['page 0']),
   buildLedTimer(),
@@ -1972,7 +2043,7 @@ const calEditComps = [
   pageRoot('cal_edit'),
   picture(11),
   ...sharedChromeComponents(11),
-  apply(text('fieldName', 22, 66, 590, 32, 'Operating temp (W40)', 11, FONT_24), { xcen: 0, pco: COL_DARK, vscope: 0 }),
+  apply(text('fieldName', 22, 66, 590, 32, 'Operating temp', 11, FONT_24), { xcen: 0, pco: COL_DARK, vscope: 0 }),
   apply(text('confirmed', 164, 140, 166, 26, '--', 11, FONT_18), { pco: COL_DARK, vscope: 0 }),
   apply(text('entry', 38, 174, 292, 68, '0.0', 11, FONT_48), { pco: COL_DARK, vscope: 0 }),
   apply(text('notice', 38, 286, 292, 48, 'Tap a key to enter value', 11, FONT_18), { xcen: 0, pco: COL_SUB, vscope: 0 }),
@@ -2523,20 +2594,20 @@ event(welcomeComps[0], 'codesloadend', [
 
 // ==================== PAGE 17: STARTUP HARDWARE SELF-CHECK (pic = 21) ====================
 const startupItems = [
-  ['PT1000 4-CH RTD & SPI',  'MAX31865 / TMUX1108', 'Checking PT1000 4-CH & SPI...'],
-  ['DS18B20 Board Temp',     '1-Wire / P0.22',      'Checking DS18B20 (P0.22)...'],
-  ['Water Level Floats',     'P2.7 / P2.8 / P2.9',  'Checking Water Level Floats...'],
-  ['Analog Input ADC0',      'AD0.4 / P1.30',       'Checking Analog ADC0 (P1.30)...'],
-  ['EEPROM 24C256',          'I2C1 / 0x50',         'Checking EEPROM 24C256...'],
-  ['Safety Guard IRQ',       'EINT3 / P2.5',        'Checking Safety IRQ (P2.5)...'],
-  ['Actuator: Cooling Fan',  'P1.29 / ADC0 delta',  'Checking Fan (ADC0 delta)...'],
-  ['Actuator: Pump 1 (20%)', 'P2.1 / ADC0 > 0.30V',  'Checking Pump 1 (20%) >0.30V...'],
-  ['Actuator: Pump 2 (40%)', 'P2.2 / ADC0 > 0.30V',  'Checking Pump 2 (40%) >0.30V...'],
-  ['Actuator: Pump 3 (60%)', 'P2.3 / ADC0 > 0.30V',  'Checking Pump 3 (60%) >0.30V...'],
-  ['Actuator: Pump 4 (80%)', 'P2.4 / ADC0 > 0.30V',  'Checking Pump 4 (80%) >0.30V...'],
-  ['Actuator: Pump 5 (100%)','P2.6 / ADC0 > 0.30V',  'Checking Pump 5 (100%) >0.30V...'],
-  ['Actuator: Heater',       'P2.0 / Soft Check',   'Checking Heater (soft check)...'],
-  ['Comm Bus (HMI & ESP32)', 'UART1 & UART2',       'Checking Comm Bus (UART1/2)...']
+  ['Temperature Sensors', 'Checking Temperature Sensors...'],
+  ['Board Temp Sensor',   'Checking Board Temp Sensor...'],
+  ['Water Level Sensor',  'Checking Water Level Sensor...'],
+  ['Current Sensor',      'Checking Current Sensor...'],
+  ['Memory (EEPROM)',     'Checking Memory...'],
+  ['Safety Guard',        'Checking Safety Guard...'],
+  ['Cooling Fan',         'Checking Cooling Fan...'],
+  ['Pump 1',              'Checking Pump 1...'],
+  ['Pump 2',              'Checking Pump 2...'],
+  ['Pump 3',              'Checking Pump 3...'],
+  ['Pump 4',              'Checking Pump 4...'],
+  ['Pump 5',              'Checking Pump 5...'],
+  ['Heater',              'Checking Heater...'],
+  ['Communication Bus',   'Checking Communication Bus...']
 ];
 
 function renderStartupLines() {
@@ -2584,10 +2655,10 @@ function renderStartupLines() {
     `}`,
     `}`,
     `if(${H('bootLive')}==0)`, `{`,
-    `bootMsg.txt="Waiting for MCU self-test (W5E)..."`,
+    `bootMsg.txt="Waiting for self-test..."`,
     `}`
   ];
-  startupItems.forEach(([, , msg], idx) => {
+  startupItems.forEach(([, msg], idx) => {
     lines.push(`if(${H('bootLive')}==1&&bootStep.val==${idx})`, `{`, `bootMsg.txt="${msg}"`, `}`);
   });
 
@@ -2607,16 +2678,16 @@ function renderStartupLines() {
   // PC-installer 7-slot scrollable viewport rendering items scrollTop..(scrollTop+6)
   for (let slot = 0; slot < 7; slot++) {
     lines.push(`nItem.val=scrollTop.val+${slot}`, `nBit.val=1`);
-    startupItems.forEach(([title, spec], idx) => {
+    startupItems.forEach(([title], idx) => {
       lines.push(
         `if(nItem.val==${idx})`, `{`,
         `rowT${slot}.txt="${title}"`,
-        `rowS${slot}.txt="${spec}"`,
         `nBit.val=${1 << idx}`,
         `}`
       );
     });
     lines.push(
+      `rowS${slot}.txt="WAITING"`,
       `rowS${slot}.pco=${COL_SUB}`,
       `chkI${slot}.pic=${CHK_BASE}`,
       `if(${H('bootLive')}==1)`, `{`,
@@ -2624,25 +2695,20 @@ function renderStartupLines() {
       `nMin.val=${H('bootPass')}/nBit.val`, `nMin.val=nMin.val%2`,
       `nSec.val=${H('bootFail')}/nBit.val`, `nSec.val=nSec.val%2`,
       `chkI${slot}.pic=${CHK_BASE + 4}`,
+      `rowS${slot}.txt="WARN"`,
+      `rowS${slot}.pco=${COL_YELLOW}`,
       `if(nMin.val==1)`, `{`,
       `chkI${slot}.pic=${CHK_BASE + 2}`,
+      `rowS${slot}.txt="PASS"`,
       `rowS${slot}.pco=${COL_GREEN}`,
-      `if(nItem.val>=7&&nItem.val<=11)`, `{`,
-      `nTmp.val=nItem.val-6`,
-      `nTmp.val=nTmp.val*20`,
-      `rowS${slot}.txt="PASS ("`,
-      `cov nTmp.val,tmpTime.txt,0`,
-      `rowS${slot}.txt+=tmpTime.txt`,
-      `rowS${slot}.txt+="%)"`,
-      `}`,
       `}`,
       `if(nSec.val==1)`, `{`,
       `chkI${slot}.pic=${CHK_BASE + 3}`,
+      `rowS${slot}.txt="FAIL"`,
       `rowS${slot}.pco=${COL_RED}`,
-      `if(nItem.val>=7&&nItem.val<=11)`, `{`, `rowS${slot}.txt="FAULT (<=0.30V)"`, `}`,
       `}`,
       `}`,
-      `if(bootStep.val==nItem.val)`, `{`, `chkI${slot}.pic=${CHK_BASE + 1}`, `rowS${slot}.pco=${COL_BLUE}`, `}`,
+      `if(bootStep.val==nItem.val)`, `{`, `chkI${slot}.pic=${CHK_BASE + 1}`, `rowS${slot}.txt="CHECKING..."`, `rowS${slot}.pco=${COL_BLUE}`, `}`,
       `}`
     );
   }
