@@ -326,7 +326,6 @@
       const pauseStack = $(`pause-stack-${tag}`);
       const doneBtn = $(`btn-done-${tag}`);
       const contBtn = $(`btn-cont-${tag}`);
-      const st = $(`st-zone-${tag}`);
       const phase = state.runPhase[idx];
       btn.classList.remove('is-running', 'is-done', 'is-locked');
       if (phase === 'paused') {
@@ -338,33 +337,20 @@
           contBtn.disabled = !allowCont;
           contBtn.classList.toggle('is-locked', !allowCont);
         }
-        st.textContent = allowCont ? 'Paused' : 'Paused (Lock)';
-        st.className = allowCont ? 'zone-sym-status is-done' : 'zone-sym-status';
       } else {
         if (pauseStack) pauseStack.hidden = true;
         btn.hidden = false;
         if (phase === 'running') {
           btn.disabled = false;
           btn.classList.add('is-running');
-          st.textContent = 'Running';
-          st.className = 'zone-sym-status is-running';
         } else if (phase === 'done') {
           btn.disabled = false;
           btn.classList.add('is-done');
-          st.textContent = 'Tap to Done';
-          st.className = 'zone-sym-status is-done';
         } else if ((state.fsmCode === '0000' || state.fsmCode === '0002') && tempOk) {
           btn.disabled = false;
-          st.textContent = 'Ready';
-          st.className = 'zone-sym-status is-ready';
         } else {
           btn.disabled = true;
           btn.classList.add('is-locked');
-          if (state.fsmCode === '0005') st.textContent = 'Locked (Warm)';
-          else if (state.fsmCode === '0003') st.textContent = 'Locked (Err)';
-          else if ((state.fsmCode === '0000' || state.fsmCode === '0002') && !tempOk) st.textContent = 'Locked (<35C)';
-          else st.textContent = 'Locked (Wait)';
-          st.className = 'zone-sym-status';
         }
       }
     });
@@ -632,14 +618,14 @@
     }
     state.fsmCode = code;
     const map = {
-      '0000': ['ready', 'Ready'],
-      '0001': ['warming', 'Initializing'],
-      '0002': ['ready', 'Running'],
-      '0003': ['error', 'Error'],
-      '0004': ['ready', 'Ready'],
-      '0005': ['warming', 'Warming']
+      '0000': ['ready', 'READY'],
+      '0001': ['warming', 'INITIALIZING'],
+      '0002': ['ready', 'RUNNING'],
+      '0003': ['error', 'ERROR'],
+      '0004': ['ready', 'READY'],
+      '0005': ['warming', 'WARM UP']
     };
-    const [st, label] = map[code] || ['error', 'Error'];
+    const [st, label] = map[code] || ['error', 'ERROR'];
     $('status-led').dataset.state = st;
     $('status-text').textContent = label;
   }

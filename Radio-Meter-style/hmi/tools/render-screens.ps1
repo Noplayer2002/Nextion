@@ -385,7 +385,7 @@ function Draw-Chrome($g, [string]$footPrimLabel, [string]$footPrimIcon, [string]
         Draw-StatusLed $g 10 10 24 'green'
 
         $stFont = [Drawing.Font]::new('Segoe UI', 20, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-        $g.DrawString('Ready', $stFont, [Drawing.Brushes]::White, 38, 9)
+        $g.DrawString('READY', $stFont, [Drawing.Brushes]::White, 38, 9)
         $stFont.Dispose()
 
         # Sample header icons (Water Level beaker, USB 1 flash, USB 2 scanner, Wi-Fi online)
@@ -688,8 +688,8 @@ function Render-Home([bool]$withSampleText, [string]$outFile) {
 
     if ($withSampleText) {
         $playImg = [Drawing.Image]::FromFile((Join-Path $assetsDir 'icons\zone_play_ready.png'))
-        $g.DrawImage($playImg, 93, 126, 136, 136)
-        $g.DrawImage($playImg, 571, 126, 136, 136)
+        $g.DrawImage($playImg, 93, 139, 136, 136)
+        $g.DrawImage($playImg, 571, 139, 136, 136)
         $playImg.Dispose()
 
         $saveImg = [Drawing.Image]::FromFile((Join-Path $assetsDir 'icons\save_up.png'))
@@ -698,15 +698,12 @@ function Render-Home([bool]$withSampleText, [string]$outFile) {
 
         $tmFont = [Drawing.Font]::new('Segoe UI', 48, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
         $tmBrush = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0C192B'))
-        $ztGreen = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#198754'))
         $ztYellow = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#B4690E'))
         $subFont = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
         $subBrush = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#203A5C'))
 
         $g.DrawString('2/8', $subFont, $subBrush, [Drawing.RectangleF]::new(256, 75, 44, 22), $sfC)
         $g.DrawString('1/8', $subFont, $subBrush, [Drawing.RectangleF]::new(500, 75, 44, 22), $sfC)
-        $g.DrawString('Ready', $subFont, $ztGreen, [Drawing.RectangleF]::new(24, 272, 274, 22), $sfC)
-        $g.DrawString('Ready', $subFont, $ztGreen, [Drawing.RectangleF]::new(502, 272, 274, 22), $sfC)
 
         $g.DrawString('00:00', $tmFont, $tmBrush, [Drawing.RectangleF]::new(84, 324, 154, 62), $sfC)
         $g.DrawString('00:00', $tmFont, $tmBrush, [Drawing.RectangleF]::new(562, 324, 154, 62), $sfC)
@@ -717,7 +714,7 @@ function Render-Home([bool]$withSampleText, [string]$outFile) {
         $g.DrawString('37.0', $spFont, $tmBrush, [Drawing.RectangleF]::new(336, 296, 128, 56), $sfC)
         $g.DrawString('Confirmed', $subFont, $subBrush, [Drawing.RectangleF]::new(326, 372, 148, 24), $sfC)
 
-        $tmFont.Dispose(); $tmBrush.Dispose(); $ztGreen.Dispose(); $ztYellow.Dispose()
+        $tmFont.Dispose(); $tmBrush.Dispose(); $ztYellow.Dispose()
         $subFont.Dispose(); $subBrush.Dispose(); $pvFont.Dispose(); $spFont.Dispose()
     }
 

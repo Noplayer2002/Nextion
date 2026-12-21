@@ -166,8 +166,6 @@ assert.equal(vm.context.btnDoneA.visible, false, 'btnDoneA must start hidden');
 assert.equal(vm.context.btnContA.visible, false, 'btnContA must start hidden');
 assert.equal(vm.context.btnDoneB.visible, false, 'btnDoneB must start hidden');
 assert.equal(vm.context.btnContB.visible, false, 'btnContB must start hidden');
-assert.ok(findComp(0, 'stZoneA'), 'stZoneA must exist on home');
-assert.ok(findComp(0, 'stZoneB'), 'stZoneB must exist on home');
 assert.ok(findComp(0, 'btnLogs'), 'btnLogs (Data logs) must exist on header');
 assert.ok(findComp(0, 'stLed'), 'stLed status lamp widget must exist next to stDev');
 assert.equal(vm.context.stLed.pic, LED_BASE + 3, 'Initial Error state must show red status LED');
@@ -216,6 +214,9 @@ assert.equal(vm.context.spVal.txt, '37.0');
 assert.equal(vm.context.bagsA.txt, '1/8');
 assert.equal(vm.context.bagsB.txt, '1/8');
 assert.equal(findComp(0, 'metrics'), undefined, 'Header metrics (Lv text) must be removed');
+assert.equal(findComp(0, 'stZoneA'), undefined, 'stZoneA status line under Start button must be removed');
+assert.equal(findComp(0, 'stZoneB'), undefined, 'stZoneB status line under Start button must be removed');
+assert.equal(vm.context.stDev.txt, 'READY', 'Header status for W31=0000 must be uppercase READY');
 assert.equal(vm.context.wifi.pic, WIFI_BASE + 3, 'Wi-Fi sprite should be Online');
 assert.equal(vm.context.usba.pic, USB_BASE + 2, 'USB 1 sprite should be Flash (usb_1)');
 assert.equal(vm.context.usbb.pic, USB_BASE + 3, 'USB 2 sprite should be Scanner (usb_2)');
@@ -231,13 +232,11 @@ vm.push(proto.encode(0x12, '350')); // 35.0C must lock both Start buttons even w
 runTimer(0, 'tmUart');
 assert.equal(vm.context.btnPlayA.touchEnabled, false, 'btnPlayA must lock at <=35.0C');
 assert.equal(vm.context.btnPlayB.touchEnabled, false, 'btnPlayB must lock at <=35.0C');
-assert.equal(vm.context.stZoneA.txt, 'Locked (<35C)');
 vm.push(proto.encode(0x12, '351')); // >35.0C unlocks Start
 runTimer(0, 'tmUart');
 assert.equal(vm.context.btnPlayA.touchEnabled, true, 'btnPlayA must unlock when W31==0000 and temp > 35.0C');
 assert.equal(vm.context.btnPlayB.touchEnabled, true, 'btnPlayB must unlock when W31==0000 and temp > 35.0C');
 assert.equal(vm.context.btnPlayA.pic, PLAY_BASE, 'btnPlayA must rest at Play Ready sprite');
-assert.equal(vm.context.stZoneA.txt, 'Ready');
 vm.push(proto.encode(0x12, '368')); // restore 36.8C
 runTimer(0, 'tmUart');
 pressDown(0, 'btnPlayA');
@@ -248,11 +247,18 @@ for (const [pg, name] of [[0, 'barA'], [0, 'barB'], [0, 'upA'], [0, 'upB'], [0, 
 }
 vm.push(proto.encode(0x31, '0005')); // Warming locks both zones
 runTimer(0, 'tmUart');
-assert.equal(vm.context.btnPlayA.touchEnabled, false, 'btnPlayA must lock when W31==0005 (Warming)');
-assert.equal(vm.context.btnPlayB.touchEnabled, false, 'btnPlayB must lock when W31==0005 (Warming)');
-assert.equal(vm.context.stZoneA.txt, 'Locked (Warm)');
+assert.equal(vm.context.stDev.txt, 'WARM UP', 'Header status for W31=0005 must be WARM UP');
+assert.equal(vm.context.btnPlayA.touchEnabled, false, 'btnPlayA must lock when W31==0005 (WARM UP)');
+assert.equal(vm.context.btnPlayB.touchEnabled, false, 'btnPlayB must lock when W31==0005 (WARM UP)');
+vm.push(proto.encode(0x31, '0001')); // Initializing
+runTimer(0, 'tmUart');
+assert.equal(vm.context.stDev.txt, 'INITIALIZING', 'Header status for W31=0001 must be INITIALIZING');
+vm.push(proto.encode(0x31, '0003')); // Error
+runTimer(0, 'tmUart');
+assert.equal(vm.context.stDev.txt, 'ERROR', 'Header status for W31=0003 must be ERROR');
 vm.push(proto.encode(0x31, '0000')); // Ready unlocks again
 runTimer(0, 'tmUart');
+assert.equal(vm.context.stDev.txt, 'READY');
 assert.equal(vm.context.btnPlayA.touchEnabled, true);
 assert.equal(vm.context.btnPlayB.touchEnabled, true);
 
@@ -273,7 +279,6 @@ assert.equal(vm.context.capA.txt, 'TARGET 01:00', 'Running Zone A must display t
 assert.equal(vm.context.tmA.txt, '00:00', 'Running Zone A must count up from 00:00');
 assert.equal(vm.context.tmA.visible, true, 'Running Zone A must keep tmA visible (no progress fill)');
 assert.equal(vm.context.btnPlayA.pic, PLAY_BASE + 3, 'Running Zone A must show Stop sprite');
-assert.equal(vm.context.stZoneA.txt, 'Running');
 {
   const tmClkEv = findComp(0, 'tmClk').events.find(e => e.kind === 'codestimer');
   assert.equal(tmClkEv.lines.some(l => l.startsWith('fill 84,306,')), false, 'Green progress fill must be removed');
@@ -291,6 +296,7 @@ assert.equal(vm.home.gZoneA.val, 60, 'dnA while Running must not drop target to 
 assert.equal(vm.context.capA.txt, 'TARGET 01:00');
 vm.push(proto.encode(0x31, '0002')); // LPC enters RUNNING; Zone B remains unlocked
 runTimer(0, 'tmUart');
+assert.equal(vm.context.stDev.txt, 'RUNNING', 'Header status for W31=0002 must be RUNNING');
 assert.equal(vm.context.btnPlayB.touchEnabled, true, 'Zone B must stay unlocked while LPC is Running');
 assert.equal(vm.context.btnPlayB.pic, PLAY_BASE, 'Idle Zone B must keep Play Ready sprite');
 
@@ -328,7 +334,6 @@ assert.equal(vm.context.btnDoneA.visible, true, 'btnDoneA must show while Zone A
 assert.equal(vm.context.btnDoneA.pic, PLAY_BASE + 5);
 assert.equal(vm.context.btnContA.visible, true, 'btnContA must show while Zone A is Paused');
 assert.equal(vm.context.btnContA.pic, PLAY_BASE + 7);
-assert.equal(vm.context.stZoneA.txt, 'Paused');
 {
   const dA = findComp(0, 'btnDoneA').attributes;
   const cA = findComp(0, 'btnContA').attributes;
@@ -336,11 +341,11 @@ assert.equal(vm.context.stZoneA.txt, 'Paused');
   const cB = findComp(0, 'btnContB').attributes;
   assert.equal(dA.w, 112); assert.equal(dA.h, 112);
   assert.equal(cA.w, 112); assert.equal(cA.h, 112);
-  assert.equal(dA.y, 138); assert.equal(cA.y, 138);
+  assert.equal(dA.y, 151); assert.equal(cA.y, 151);
   assert.ok(dA.x < cA.x && dA.x === 38 && cA.x === 172, 'Zone A Pause Done (left) & Continue (right) must sit side by side');
   assert.equal(dB.w, 112); assert.equal(dB.h, 112);
   assert.equal(cB.w, 112); assert.equal(cB.h, 112);
-  assert.equal(dB.y, 138); assert.equal(cB.y, 138);
+  assert.equal(dB.y, 151); assert.equal(cB.y, 151);
   assert.ok(dB.x < cB.x && dB.x === 516 && cB.x === 650, 'Zone B Pause Done (left) & Continue (right) must sit side by side');
 }
 
@@ -356,7 +361,6 @@ assert.equal(vm.context.btnDoneA.visible, false);
 assert.equal(vm.context.btnContA.visible, false);
 assert.equal(vm.context.btnPlayA.visible, true);
 assert.equal(vm.context.btnPlayA.pic, PLAY_BASE + 3);
-assert.equal(vm.context.stZoneA.txt, 'Running');
 
 vm.tx.length = 0;
 clickHotspot(0, 'btnPlayA'); // Stop -> Paused again
