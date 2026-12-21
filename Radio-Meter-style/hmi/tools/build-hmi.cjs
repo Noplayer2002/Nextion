@@ -1722,13 +1722,20 @@ const homeComps = [
   ]),
   pressHotspot(4, 'dnA', 22, 324, 52, 52, [
     `if(${H('gRunA')}!=2)`, `{`,
+    `if(${H('gRunA')}==0)`, `{`,
     `if(${H('gZoneA')}>=60)`, `{`, `${H('gZoneA')}-=60`, `}else`, `{`, `${H('gZoneA')}=0`, `}`,
+    `}else`, `{`,
+    `if(${H('gZoneA')}>0)`, `{`,
+    `nTmp.val=${H('gZoneA')}-60`,
+    `if(nTmp.val>${H('gElapA')})`, `{`, `${H('gZoneA')}=nTmp.val`, `}`,
+    `}`,
+    `}`,
     `if(bcOpenA.val==0)`, `{`, ...renderZoneTimeWellLines('gRunA', 'gZoneA', 'gElapA', 'tmA', 'capA'), `}`,
     `}`
   ], 'circle'),
   pressHotspot(4, 'upA', 248, 324, 52, 52, [
     `if(${H('gRunA')}!=2)`, `{`,
-    `if(${H('gRunA')}!=0&&${H('gZoneA')}==0)`, `{`,
+    `if(${H('gRunA')}!=0&&${H('gZoneA')}<=${H('gElapA')})`, `{`,
     `nTmp.val=${H('gElapA')}/60`,
     `nTmp.val+=1`,
     `nTmp.val*=60`,
@@ -1742,13 +1749,20 @@ const homeComps = [
   ], 'circle'),
   pressHotspot(4, 'dnB', 500, 324, 52, 52, [
     `if(${H('gRunB')}!=2)`, `{`,
+    `if(${H('gRunB')}==0)`, `{`,
     `if(${H('gZoneB')}>=60)`, `{`, `${H('gZoneB')}-=60`, `}else`, `{`, `${H('gZoneB')}=0`, `}`,
+    `}else`, `{`,
+    `if(${H('gZoneB')}>0)`, `{`,
+    `nTmp.val=${H('gZoneB')}-60`,
+    `if(nTmp.val>${H('gElapB')})`, `{`, `${H('gZoneB')}=nTmp.val`, `}`,
+    `}`,
+    `}`,
     `if(bcOpenB.val==0)`, `{`, ...renderZoneTimeWellLines('gRunB', 'gZoneB', 'gElapB', 'tmB', 'capB'), `}`,
     `}`
   ], 'circle'),
   pressHotspot(4, 'upB', 726, 324, 52, 52, [
     `if(${H('gRunB')}!=2)`, `{`,
-    `if(${H('gRunB')}!=0&&${H('gZoneB')}==0)`, `{`,
+    `if(${H('gRunB')}!=0&&${H('gZoneB')}<=${H('gElapB')})`, `{`,
     `nTmp.val=${H('gElapB')}/60`,
     `nTmp.val+=1`,
     `nTmp.val*=60`,

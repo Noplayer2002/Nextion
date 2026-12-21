@@ -921,12 +921,19 @@
       if (state.runPhase[ch] === 'done') return;
       state.selectedZone = ch;
       const step = state.selectedPart === 'min' ? 60 : 1;
-      if (dir > 0 && state.runPhase[ch] !== 'idle' && state.timers[ch] === 0) {
-        state.timers[ch] = state.selectedPart === 'min'
-          ? Math.min(5940, (Math.floor(state.elapsed[ch] / 60) + 1) * 60)
-          : Math.min(5999, state.elapsed[ch] + 1);
-      } else {
+      if (state.runPhase[ch] === 'idle') {
         state.timers[ch] = Math.max(0, Math.min(5999, state.timers[ch] + dir * step));
+      } else if (dir > 0) {
+        if (state.timers[ch] <= state.elapsed[ch]) {
+          state.timers[ch] = state.selectedPart === 'min'
+            ? Math.min(5940, (Math.floor(state.elapsed[ch] / 60) + 1) * 60)
+            : Math.min(5999, state.elapsed[ch] + 1);
+        } else {
+          state.timers[ch] = Math.min(5999, state.timers[ch] + step);
+        }
+      } else if (state.timers[ch] > 0) {
+        const next = state.timers[ch] - step;
+        if (next > state.elapsed[ch]) state.timers[ch] = next;
       }
       renderTimers();
     });

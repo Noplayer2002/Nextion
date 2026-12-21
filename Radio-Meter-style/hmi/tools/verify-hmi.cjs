@@ -286,6 +286,9 @@ assert.equal(vm.home.gElapA.val, 0);
 clickHotspot(0, 'dnA'); // Back to 01:00 target
 assert.equal(vm.home.gZoneA.val, 60);
 assert.equal(vm.context.capA.txt, 'TARGET 01:00');
+clickHotspot(0, 'dnA'); // Blocked: cannot reduce target to 00:00 (<= elapsed 00:00) while running
+assert.equal(vm.home.gZoneA.val, 60, 'dnA while Running must not drop target to <= elapsed');
+assert.equal(vm.context.capA.txt, 'TARGET 01:00');
 vm.push(proto.encode(0x31, '0002')); // LPC enters RUNNING; Zone B remains unlocked
 runTimer(0, 'tmUart');
 assert.equal(vm.context.btnPlayB.touchEnabled, true, 'Zone B must stay unlocked while LPC is Running');
@@ -416,6 +419,13 @@ clickHotspot(0, 'upA'); // First +1m tap snaps directly to 03:00 (180s), not 01:
 assert.equal(vm.home.gZoneA.val, 180, 'No-timer -> timer snap at 02:15 must jump to 03:00');
 assert.equal(vm.context.capA.txt, 'TARGET 03:00');
 assert.equal(vm.home.gElapA.val, 135);
+clickHotspot(0, 'upA'); // 03:00 -> 04:00 (240s)
+assert.equal(vm.home.gZoneA.val, 240);
+clickHotspot(0, 'dnA'); // 04:00 -> 03:00 (180s > 135s allowed)
+assert.equal(vm.home.gZoneA.val, 180);
+clickHotspot(0, 'dnA'); // Blocked: 02:00 (120s) <= 02:15 (135s)
+assert.equal(vm.home.gZoneA.val, 180, 'Target must remain strictly in the future (> elapsed)');
+assert.equal(vm.context.capA.txt, 'TARGET 03:00');
 clickHotspot(0, 'btnPlayA'); // Stop -> Paused
 clickHotspot(0, 'btnDoneA'); // Done -> Idle clean reset
 assert.equal(vm.home.gRunA.val, 0);
