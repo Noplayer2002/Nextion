@@ -921,7 +921,13 @@
       if (state.runPhase[ch] === 'done') return;
       state.selectedZone = ch;
       const step = state.selectedPart === 'min' ? 60 : 1;
-      state.timers[ch] = Math.max(0, Math.min(5999, state.timers[ch] + dir * step));
+      if (dir > 0 && state.runPhase[ch] !== 'idle' && state.timers[ch] === 0) {
+        state.timers[ch] = state.selectedPart === 'min'
+          ? Math.min(5940, (Math.floor(state.elapsed[ch] / 60) + 1) * 60)
+          : Math.min(5999, state.elapsed[ch] + 1);
+      } else {
+        state.timers[ch] = Math.max(0, Math.min(5999, state.timers[ch] + dir * step));
+      }
       renderTimers();
     });
   });
@@ -1082,18 +1088,36 @@
     $('rtc-err').textContent = '';
     const labels = kind === 'time' ? ['Hour', 'Minute', 'Second'] : ['Year', 'Month', 'Day'];
     const bounds = kind === 'time' ? [[0, 23], [0, 59], [0, 59]] : [[2000, 2099], [1, 12], [1, 31]];
+    const rtcMaxDay = (y, m) => m === 2 ? (y % 4 === 0 ? 29 : 28) : ([4, 6, 9, 11].includes(m) ? 30 : 31);
+    const inputs = [];
     $('rtc-cols').innerHTML = '';
     labels.forEach((lbl, idx) => {
       const col = document.createElement('div');
       col.className = 'rtc-col';
       col.innerHTML = `<span>${lbl}</span><button type="button" class="med-btn" data-rtc-step="1">+</button><input type="number" min="${bounds[idx][0]}" max="${bounds[idx][1]}" value="${state.rtcEditVals[idx]}"><button type="button" class="med-btn" data-rtc-step="-1">-</button>`;
       const inp = col.querySelector('input');
+      inputs[idx] = inp;
       inp.addEventListener('input', () => { state.rtcEditVals[idx] = Number(inp.value); });
       col.querySelectorAll('[data-rtc-step]').forEach(btn => {
         btn.addEventListener('click', () => {
           const step = Number(btn.dataset.rtcStep);
-          const next = Math.max(bounds[idx][0], Math.min(bounds[idx][1], state.rtcEditVals[idx] + step));
-          state.rtcEditVals[idx] = next; inp.value = String(next);
+          const [min, max] = (kind === 'date' && idx === 2)
+            ? [1, rtcMaxDay(state.rtcEditVals[0], state.rtcEditVals[1])]
+            : bounds[idx];
+          let next = state.rtcEditVals[idx] + step;
+          if (next > max) next = min;
+          else if (next < min) next = max;
+          state.rtcEditVals[idx] = next;
+          inp.value = String(next);
+          if (kind === 'date' && idx < 2) {
+            const md = rtcMaxDay(state.rtcEditVals[0], state.rtcEditVals[1]);
+            inputs[2].max = String(md);
+            if (state.rtcEditVals[2] > md) {
+              state.rtcEditVals[2] = md;
+              inputs[2].value = String(md);
+            }
+          }
+          $('rtc-err').textContent = '';
         });
       });
       $('rtc-cols').appendChild(col);

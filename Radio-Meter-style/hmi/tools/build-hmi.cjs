@@ -1460,6 +1460,19 @@ function renderRtcValuesLines(kind) {
   return rtcFields.slice(kind ? 3 : 0, kind ? 6 : 3).map((f, i) => `cov ${H(f.key)},val${i}.txt,0`);
 }
 
+function rtcCalcMaxDayLines() {
+  return [
+    `maxDay.val=31`,
+    `if(${H('edMonth')}==4||${H('edMonth')}==6)`, `{`, `maxDay.val=30`, `}`,
+    `if(${H('edMonth')}==9||${H('edMonth')}==11)`, `{`, `maxDay.val=30`, `}`,
+    `if(${H('edMonth')}==2)`, `{`,
+    `maxDay.val=28`,
+    `rem.val=${H('edYear')}%4`,
+    `if(rem.val==0)`, `{`, `maxDay.val=29`, `}`,
+    `}`
+  ];
+}
+
 function rtcSaveLines(kind) {
   if (kind === 1) {
     return [
@@ -1480,14 +1493,7 @@ function rtcSaveLines(kind) {
     ...rtcFields.slice(0, 3).flatMap(f => [
       `if(${H(f.key)}<${f.min}||${H(f.key)}>${f.max})`, `{`, `ok.val=0`, `}`
     ]),
-    `maxDay.val=31`,
-    `if(${H('edMonth')}==4||${H('edMonth')}==6)`, `{`, `maxDay.val=30`, `}`,
-    `if(${H('edMonth')}==9||${H('edMonth')}==11)`, `{`, `maxDay.val=30`, `}`,
-    `if(${H('edMonth')}==2)`, `{`,
-    `maxDay.val=28`,
-    `rem.val=${H('edYear')}%4`,
-    `if(rem.val==0)`, `{`, `maxDay.val=29`, `}`,
-    `}`,
+    ...rtcCalcMaxDayLines(),
     `if(${H('edDay')}>maxDay.val)`, `{`, `ok.val=0`, `}`,
     `if(ok.val==1)`, `{`,
     `rtc2=1`, `rtc0=${H('edYear')}`, `rtc1=${H('edMonth')}`, `rtc2=${H('edDay')}`,
@@ -1722,7 +1728,15 @@ const homeComps = [
   ], 'circle'),
   pressHotspot(4, 'upA', 248, 324, 52, 52, [
     `if(${H('gRunA')}!=2)`, `{`,
+    `if(${H('gRunA')}!=0&&${H('gZoneA')}==0)`, `{`,
+    `nTmp.val=${H('gElapA')}/60`,
+    `nTmp.val+=1`,
+    `nTmp.val*=60`,
+    `if(nTmp.val>5940)`, `{`, `nTmp.val=5940`, `}`,
+    `${H('gZoneA')}=nTmp.val`,
+    `}else`, `{`,
     `if(${H('gZoneA')}<5940)`, `{`, `${H('gZoneA')}+=60`, `}`,
+    `}`,
     `if(bcOpenA.val==0)`, `{`, ...renderZoneTimeWellLines('gRunA', 'gZoneA', 'gElapA', 'tmA', 'capA'), `}`,
     `}`
   ], 'circle'),
@@ -1734,7 +1748,15 @@ const homeComps = [
   ], 'circle'),
   pressHotspot(4, 'upB', 726, 324, 52, 52, [
     `if(${H('gRunB')}!=2)`, `{`,
+    `if(${H('gRunB')}!=0&&${H('gZoneB')}==0)`, `{`,
+    `nTmp.val=${H('gElapB')}/60`,
+    `nTmp.val+=1`,
+    `nTmp.val*=60`,
+    `if(nTmp.val>5940)`, `{`, `nTmp.val=5940`, `}`,
+    `${H('gZoneB')}=nTmp.val`,
+    `}else`, `{`,
     `if(${H('gZoneB')}<5940)`, `{`, `${H('gZoneB')}+=60`, `}`,
+    `}`,
     `if(bcOpenB.val==0)`, `{`, ...renderZoneTimeWellLines('gRunB', 'gZoneB', 'gElapB', 'tmB', 'capB'), `}`,
     `}`
   ], 'circle'),
@@ -2005,16 +2027,52 @@ function buildRtcEditorComps(name, picId, kind) {
         `${H('edFresh')}=1`,
         `page 10`
       ]);
+      let upLines;
+      let dnLines;
+      if (kind === 0 && i === 2) {
+        upLines = [
+          ...rtcCalcMaxDayLines(),
+          `if(${H('edDay')}<maxDay.val)`, `{`, `${H('edDay')}++`, `}else`, `{`, `${H('edDay')}=1`, `}`,
+          `errTxt.txt=""`,
+          ...renderRtcValuesLines(kind)
+        ];
+        dnLines = [
+          ...rtcCalcMaxDayLines(),
+          `if(${H('edDay')}>1)`, `{`, `${H('edDay')}--`, `}else`, `{`, `${H('edDay')}=maxDay.val`, `}`,
+          `errTxt.txt=""`,
+          ...renderRtcValuesLines(kind)
+        ];
+      } else if (kind === 0) {
+        upLines = [
+          `if(${H(f.key)}<${f.max})`, `{`, `${H(f.key)}++`, `}else`, `{`, `${H(f.key)}=${f.min}`, `}`,
+          ...rtcCalcMaxDayLines(),
+          `if(${H('edDay')}>maxDay.val)`, `{`, `${H('edDay')}=maxDay.val`, `}`,
+          `errTxt.txt=""`,
+          ...renderRtcValuesLines(kind)
+        ];
+        dnLines = [
+          `if(${H(f.key)}>${f.min})`, `{`, `${H(f.key)}--`, `}else`, `{`, `${H(f.key)}=${f.max}`, `}`,
+          ...rtcCalcMaxDayLines(),
+          `if(${H('edDay')}>maxDay.val)`, `{`, `${H('edDay')}=maxDay.val`, `}`,
+          `errTxt.txt=""`,
+          ...renderRtcValuesLines(kind)
+        ];
+      } else {
+        upLines = [
+          `if(${H(f.key)}<${f.max})`, `{`, `${H(f.key)}++`, `}else`, `{`, `${H(f.key)}=${f.min}`, `}`,
+          `errTxt.txt=""`,
+          ...renderRtcValuesLines(kind)
+        ];
+        dnLines = [
+          `if(${H(f.key)}>${f.min})`, `{`, `${H(f.key)}--`, `}else`, `{`, `${H(f.key)}=${f.max}`, `}`,
+          `errTxt.txt=""`,
+          ...renderRtcValuesLines(kind)
+        ];
+      }
       return [
         valComp,
-        pressHotspot(picId, `up${i}`, x + 16, 150, 140, 46, [
-          `if(${H(f.key)}<${f.max})`, `{`, `${H(f.key)}++`, `}`,
-          ...renderRtcValuesLines(kind)
-        ]),
-        pressHotspot(picId, `dn${i}`, x + 16, 290, 140, 46, [
-          `if(${H(f.key)}>${f.min})`, `{`, `${H(f.key)}--`, `}`,
-          ...renderRtcValuesLines(kind)
-        ])
+        pressHotspot(picId, `up${i}`, x + 16, 150, 140, 46, upLines),
+        pressHotspot(picId, `dn${i}`, x + 16, 290, 140, 46, dnLines)
       ];
     }),
     pressHotspot(picId, 'cancel', 454, 374, 140, 42, ['page 3']),

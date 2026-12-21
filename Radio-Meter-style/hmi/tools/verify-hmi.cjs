@@ -400,12 +400,28 @@ vm.push(proto.encode(0x31, '0002'));
 runTimer(0, 'tmUart');
 assert.equal(vm.home.gRunA.val, 0, 'Duplicate W31=0002 must not restart Zone A');
 
-// Return LPC to Ready 0000 & verify toggleable inline barcode overlay per Zone on Home (no timeout)
+// Return LPC to Ready 0000 & test mid-run no-timer -> timer snap (02:15 -> TARGET 03:00)
 vm.push(proto.encode(0x31, '0000'));
 runTimer(0, 'tmUart');
 assert.equal(vm.context.bcOpenA.val, 0);
 assert.equal(vm.context.bcAHdr.visible, false);
 assert.equal(vm.context.btnPlayA.visible, true);
+
+vm.tx.length = 0;
+clickHotspot(0, 'btnPlayA'); // Start Zone A with no target (gZoneA=0)
+assert.equal(vm.home.gRunA.val, 1);
+assert.equal(vm.context.capA.txt, 'ELAPSED');
+vm.home.gElapA.val = 135; // 02:15 elapsed
+clickHotspot(0, 'upA'); // First +1m tap snaps directly to 03:00 (180s), not 01:00
+assert.equal(vm.home.gZoneA.val, 180, 'No-timer -> timer snap at 02:15 must jump to 03:00');
+assert.equal(vm.context.capA.txt, 'TARGET 03:00');
+assert.equal(vm.home.gElapA.val, 135);
+clickHotspot(0, 'btnPlayA'); // Stop -> Paused
+clickHotspot(0, 'btnDoneA'); // Done -> Idle clean reset
+assert.equal(vm.home.gRunA.val, 0);
+assert.equal(vm.home.gZoneA.val, 0);
+assert.equal(vm.home.gElapA.val, 0);
+assert.equal(vm.context.capA.txt, 'TIME');
 
 clickHotspot(0, 'barA'); // 1st tap -> opens Zone A barcode overlay
 assert.equal(vm.context.page, 0, 'barA must stay on Home page');
@@ -641,6 +657,40 @@ pressDown(9, 'val0');
 clickHotspot(9, 'val0');
 assert.equal(vm.context.page, 10, 'Tapping val0 directly must open rtc_key');
 assert.equal(vm.home.edSel.val, 0);
+bindPage(9);
+// Date wrap-around (Year 2099<->2000, Month 12<->1, Day 1<->maxDay) + day clamp on month change
+vm.home.edYear.val = 2099; vm.home.edMonth.val = 12; vm.home.edDay.val = 31;
+clickHotspot(9, 'up1');
+assert.equal(vm.home.edMonth.val, 1, 'Month 12 + 1 must wrap to 1');
+clickHotspot(9, 'dn1');
+assert.equal(vm.home.edMonth.val, 12, 'Month 1 - 1 must wrap to 12');
+clickHotspot(9, 'up0');
+assert.equal(vm.home.edYear.val, 2000, 'Year 2099 + 1 must wrap to 2000');
+clickHotspot(9, 'dn0');
+assert.equal(vm.home.edYear.val, 2099, 'Year 2000 - 1 must wrap to 2099');
+vm.home.edYear.val = 2025; vm.home.edMonth.val = 2; vm.home.edDay.val = 28;
+clickHotspot(9, 'up2');
+assert.equal(vm.home.edDay.val, 1, 'Feb 28 (non-leap) + 1 must wrap to 1');
+clickHotspot(9, 'dn2');
+assert.equal(vm.home.edDay.val, 28, 'Feb 1 (non-leap) - 1 must wrap to 28');
+vm.home.edYear.val = 2024; vm.home.edDay.val = 1;
+clickHotspot(9, 'dn2');
+assert.equal(vm.home.edDay.val, 29, 'Feb 1 (leap 2024) - 1 must wrap to 29');
+vm.home.edYear.val = 2025; vm.home.edMonth.val = 1; vm.home.edDay.val = 31;
+clickHotspot(9, 'up1');
+assert.equal(vm.home.edMonth.val, 2);
+assert.equal(vm.home.edDay.val, 28, 'Jan 31 -> Feb must clamp day to 28');
+
+// Time wrap-around (Hour 23<->0, Minute 59<->0, Second 59<->0)
+bindPage(8);
+vm.home.edHour.val = 23; vm.home.edMinute.val = 59; vm.home.edSecond.val = 59;
+clickHotspot(8, 'up0'); assert.equal(vm.home.edHour.val, 0, 'Hour 23 + 1 must wrap to 0');
+clickHotspot(8, 'dn0'); assert.equal(vm.home.edHour.val, 23, 'Hour 0 - 1 must wrap to 23');
+clickHotspot(8, 'up1'); assert.equal(vm.home.edMinute.val, 0, 'Minute 59 + 1 must wrap to 0');
+clickHotspot(8, 'dn1'); assert.equal(vm.home.edMinute.val, 59, 'Minute 0 - 1 must wrap to 59');
+clickHotspot(8, 'up2'); assert.equal(vm.home.edSecond.val, 0, 'Second 59 + 1 must wrap to 0');
+clickHotspot(8, 'dn2'); assert.equal(vm.home.edSecond.val, 59, 'Second 0 - 1 must wrap to 59');
+
 bindPage(9);
 vm.home.edYear.val = 2025; vm.home.edMonth.val = 2; vm.home.edDay.val = 29;
 clickHotspot(9, 'save');
