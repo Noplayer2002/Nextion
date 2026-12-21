@@ -32,6 +32,7 @@
     svcSpi: '--', svcDs18: '--', svcWl: '--', svcP130: '--',
     svcEep: '--', svcP25: '--', svcU1: '--', svcU2: '--',
     timers: [0, 0],
+    elapsed: [0, 0],
     selectedZone: 1,
     selectedPart: 'min',
     waterTenths: null,
@@ -159,14 +160,23 @@
   }
 
   function renderTimers() {
-    state.timers.forEach((sec, idx) => {
+    const fmt = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    state.timers.forEach((goal, idx) => {
+      const phase = state.runPhase[idx];
+      const elap = state.elapsed[idx];
+      const shown = phase === 'idle' ? goal : elap;
       const el = $(`timer-${idx}`);
-      el.querySelector('.t-min').textContent = String(Math.floor(sec / 60)).padStart(2, '0');
-      el.querySelector('.t-sec').textContent = String(sec % 60).padStart(2, '0');
+      el.querySelector('.t-min').textContent = String(Math.floor(shown / 60)).padStart(2, '0');
+      el.querySelector('.t-sec').textContent = String(shown % 60).padStart(2, '0');
       const isSel = idx === state.selectedZone;
       el.classList.toggle('is-selected', isSel);
       el.querySelector('.t-min').classList.toggle('is-part-active', isSel && state.selectedPart === 'min');
       el.querySelector('.t-sec').classList.toggle('is-part-active', isSel && state.selectedPart === 'sec');
+
+      const capEl = $(`time-cap-${idx}`);
+      if (capEl) {
+        capEl.textContent = phase === 'idle' ? 'TIME' : (goal > 0 ? `TARGET ${fmt(goal)}` : 'ELAPSED');
+      }
     });
   }
 
@@ -604,16 +614,21 @@
       });
       if (state.history.length > 20) state.history.length = 20;
       if (completed) {
-        if (state.runPhase[0] === 'running') { state.runPhase[0] = 'done'; state.hadTimer[0] = false; }
-        if (state.runPhase[1] === 'running') { state.runPhase[1] = 'done'; state.hadTimer[1] = false; }
+        if (state.runPhase[0] === 'running') { if (state.timers[0] > 0) state.elapsed[0] = state.timers[0]; state.runPhase[0] = 'done'; state.hadTimer[0] = false; }
+        if (state.runPhase[1] === 'running') { if (state.timers[1] > 0) state.elapsed[1] = state.timers[1]; state.runPhase[1] = 'done'; state.hadTimer[1] = false; }
+        renderTimers();
       }
     }
     if (code === '0002' && state.runPhase[0] === 'idle' && state.runPhase[1] === 'idle') {
+      state.elapsed[0] = 0;
       state.runPhase[0] = 'running';
+      renderTimers();
     }
     if (code === '0003') {
       state.runPhase = ['idle', 'idle'];
+      state.elapsed = [0, 0];
       state.hadTimer = [false, false];
+      renderTimers();
     }
     state.fsmCode = code;
     const map = {
@@ -903,6 +918,7 @@
   document.querySelectorAll('.circle-chevron[data-ch]').forEach(btn => {
     btn.addEventListener('click', () => {
       const ch = Number(btn.dataset.ch), dir = Number(btn.dataset.dir);
+      if (state.runPhase[ch] === 'done') return;
       state.selectedZone = ch;
       const step = state.selectedPart === 'min' ? 60 : 1;
       state.timers[ch] = Math.max(0, Math.min(5999, state.timers[ch] + dir * step));
@@ -960,9 +976,11 @@
         state.hadTimer[idx] = false;
         syncZonePumpsAndFsm();
         sendServiceCmd(0x67, `${zid}0`, `Zone ${zid} Pause (Pumps ${idx === 0 ? '1+2' : '3+4'} OFF, P5 ON)`);
+        renderTimers();
       } else if (state.runPhase[idx] === 'done') {
         state.runPhase[idx] = 'idle';
         state.timers[idx] = 0;
+        state.elapsed[idx] = 0;
         state.hadTimer[idx] = false;
         syncZonePumpsAndFsm();
         if (state.runPhase[other] !== 'running' && state.runPhase[other] !== 'paused') sendBatchTimestamp(0x18);
@@ -970,10 +988,12 @@
         renderTimers();
       } else if (canStartZone()) {
         state.runPhase[idx] = 'running';
+        state.elapsed[idx] = 0;
         state.hadTimer[idx] = state.timers[idx] > 0;
         syncZonePumpsAndFsm();
         sendServiceCmd(0x67, `${zid}1`, `Zone ${zid} Start (Pumps ${idx === 0 ? '1+2' : '3+4'}+5 ON)`);
         sendBatchTimestamp(0x17);
+        renderTimers();
       }
       renderAll();
     });
@@ -982,6 +1002,7 @@
       if (state.runPhase[idx] !== 'paused') return;
       state.runPhase[idx] = 'idle';
       state.timers[idx] = 0;
+      state.elapsed[idx] = 0;
       state.hadTimer[idx] = false;
       syncZonePumpsAndFsm();
       if (state.runPhase[other] !== 'running' && state.runPhase[other] !== 'paused') sendBatchTimestamp(0x18);
@@ -996,6 +1017,7 @@
       state.hadTimer[idx] = state.timers[idx] > 0;
       syncZonePumpsAndFsm();
       sendServiceCmd(0x67, `${zid}1`, `Zone ${zid} Continue (Pumps ${idx === 0 ? '1+2' : '3+4'}+5 ON)`);
+      renderTimers();
       renderAll();
     });
   });
@@ -1172,15 +1194,13 @@
   setInterval(() => {
     for (let idx = 0; idx < 2; idx++) {
       if (state.runPhase[idx] === 'running') {
-        if (state.timers[idx] > 0) {
-          state.hadTimer[idx] = true;
-          state.timers[idx]--;
-        }
-        if (state.hadTimer[idx] && state.timers[idx] === 0) {
+        if (state.elapsed[idx] < 5999) state.elapsed[idx]++;
+        if (state.timers[idx] > 0 && state.elapsed[idx] >= state.timers[idx]) {
+          state.elapsed[idx] = state.timers[idx];
           state.runPhase[idx] = 'done';
           state.hadTimer[idx] = false;
           syncZonePumpsAndFsm();
-          sendServiceCmd(0x67, `${idx === 0 ? 'A' : 'B'}0`, `Zone ${idx === 0 ? 'A' : 'B'} 00:00 Stop`);
+          sendServiceCmd(0x67, `${idx === 0 ? 'A' : 'B'}0`, `Zone ${idx === 0 ? 'A' : 'B'} Target Reached Stop`);
         }
       }
     }

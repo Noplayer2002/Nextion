@@ -59,6 +59,7 @@ const COL_PRESS_RIM = 59262;    // #E5EEF6 lower/right bevel catchlight
 const COL_CARD_BG = 61375;      // #EEF4FA Zone card interior
 const COL_ROW_A = 63455;        // #F6FAFF alternating barcode row A
 const COL_ROW_B = 59262;        // #E5EEF6 alternating barcode row B
+const COL_CAP = 6865;           // #1C5B8C TIME well caption
 
 // Nextion Box Speaker audio (Channel 0 = touch click, Channel 1 = system chimes/alarms)
 const AUDIO_TOUCH = 'play 0,0,0';
@@ -78,11 +79,11 @@ function strVar(name, initial = '', maxLen = 48, global = false) {
   return apply(variable(name), { sta: 1, txt: initial, txt_maxl: maxLen, vscope: global ? 1 : 0 });
 }
 
-function formatTimerLines(globalVarName, textName) {
+function formatTimerLines(globalVarName, textName, prefix = '') {
   return [
     `nMin.val=${H(globalVarName)}/60`,
     `nSec.val=${H(globalVarName)}%60`,
-    `${textName}.txt=""`,
+    `${textName}.txt="${prefix}"`,
     `if(nMin.val<10)`, `{`, `${textName}.txt+="0"`, `}`,
     `cov nMin.val,tmpTime.txt,0`,
     `${textName}.txt+=tmpTime.txt`,
@@ -313,7 +314,7 @@ function renderZonePlayLines(btnName, doneName, contName, stName, runVar) {
 function setZoneBarcodeVisibleLines(zoneTag, show) {
   const prefix = zoneTag === 'A' ? 'bcA' : 'bcB';
   const hdr = `${prefix}Hdr`;
-  const zoneWidgets = [`btnPlay${zoneTag}`, `btnDone${zoneTag}`, `btnCont${zoneTag}`, `stZone${zoneTag}`, `tm${zoneTag}`];
+  const zoneWidgets = [`btnPlay${zoneTag}`, `btnDone${zoneTag}`, `btnCont${zoneTag}`, `stZone${zoneTag}`, `cap${zoneTag}`, `tm${zoneTag}`];
   const overlayWidgets = [hdr, ...Array.from({ length: 8 }, (_, i) => `${prefix}${i}`)];
   if (show) {
     return [
@@ -330,6 +331,7 @@ function setZoneBarcodeVisibleLines(zoneTag, show) {
     `tsw dn${zoneTag},1`,
     `tsw up${zoneTag},1`,
     `vis stZone${zoneTag},1`,
+    `vis cap${zoneTag},1`,
     `vis tm${zoneTag},1`
   ];
 }
@@ -372,6 +374,21 @@ function renderHomeSaveBtnLines() {
   ];
 }
 
+function renderZoneTimeWellLines(runVar, goalVar, elapVar, textName, capName) {
+  return [
+    `if(${H(runVar)}==0)`, `{`,
+    `${capName}.txt="TIME"`,
+    ...formatTimerLines(goalVar, textName),
+    `}else`, `{`,
+    `${capName}.txt="ELAPSED"`,
+    `if(${H(goalVar)}>0)`, `{`,
+    ...formatTimerLines(goalVar, capName, 'TARGET '),
+    `}`,
+    ...formatTimerLines(elapVar, textName),
+    `}`
+  ];
+}
+
 function renderHomeDisplaysLines() {
   return [
     ...renderHeaderLines(),
@@ -406,13 +423,13 @@ function renderHomeDisplaysLines() {
     ...renderHomeSaveBtnLines(),
     // 4. Zone A & Zone B (render Play/Pause/TIME normally, or toggleable barcode list if open)
     `if(bcOpenA.val==0)`, `{`,
-    ...formatTimerLines('gZoneA', 'tmA'),
+    ...renderZoneTimeWellLines('gRunA', 'gZoneA', 'gElapA', 'tmA', 'capA'),
     ...renderZonePlayLines('btnPlayA', 'btnDoneA', 'btnContA', 'stZoneA', 'gRunA'),
     `}else`, `{`,
     ...renderZoneBarcodeOverlayLines('A', 0, 'bcAHdr'),
     `}`,
     `if(bcOpenB.val==0)`, `{`,
-    ...formatTimerLines('gZoneB', 'tmB'),
+    ...renderZoneTimeWellLines('gRunB', 'gZoneB', 'gElapB', 'tmB', 'capB'),
     ...renderZonePlayLines('btnPlayB', 'btnDoneB', 'btnContB', 'stZoneB', 'gRunB'),
     `}else`, `{`,
     ...renderZoneBarcodeOverlayLines('B', 8, 'bcBHdr'),
@@ -900,10 +917,18 @@ function buildUartParserLines(pageRenderLines) {
     if(${H('rxNum')}==0||${H('rxNum')}==4)
     {
     ${HT('hist0')}+="   Completed"
+    if(${H('gRunA')}==1&&${H('gZoneA')}>0)
+    {
+    ${H('gElapA')}=${H('gZoneA')}
+    }
     if(${H('gRunA')}==1)
     {
     ${H('gRunA')}=2
     ${H('gHadTimerA')}=0
+    }
+    if(${H('gRunB')}==1&&${H('gZoneB')}>0)
+    {
+    ${H('gElapB')}=${H('gZoneB')}
     }
     if(${H('gRunB')}==1)
     {
@@ -926,6 +951,7 @@ function buildUartParserLines(pageRenderLines) {
     if(${H('gRun')}==0)
     {
     ${H('gRunA')}=1
+    ${H('gElapA')}=0
     ${H('gRun')}=1
     }
     }
@@ -1224,16 +1250,18 @@ function ageTickLines(pageRenderLines) {
     `}`,
     `}`,
     `if(${H('gRunA')}==1)`, `{`,
-    `if(${H('gZoneA')}>0)`, `{`, `${H('gHadTimerA')}=1`, `${H('gZoneA')}--`, `}`,
-    `if(${H('gHadTimerA')}==1&&${H('gZoneA')}==0)`, `{`,
+    `if(${H('gElapA')}<5999)`, `{`, `${H('gElapA')}++`, `}`,
+    `if(${H('gZoneA')}>0&&${H('gElapA')}>=${H('gZoneA')})`, `{`,
+    `${H('gElapA')}=${H('gZoneA')}`,
     `${H('gRunA')}=2`, `${H('gHadTimerA')}=0`,
     ...txFixed(0x67, 'A0'),
     AUDIO_READY,
     `}`,
     `}`,
     `if(${H('gRunB')}==1)`, `{`,
-    `if(${H('gZoneB')}>0)`, `{`, `${H('gHadTimerB')}=1`, `${H('gZoneB')}--`, `}`,
-    `if(${H('gHadTimerB')}==1&&${H('gZoneB')}==0)`, `{`,
+    `if(${H('gElapB')}<5999)`, `{`, `${H('gElapB')}++`, `}`,
+    `if(${H('gZoneB')}>0&&${H('gElapB')}>=${H('gZoneB')})`, `{`,
+    `${H('gElapB')}=${H('gZoneB')}`,
     `${H('gRunB')}=2`, `${H('gHadTimerB')}=0`,
     ...txFixed(0x67, 'B0'),
     AUDIO_READY,
@@ -1471,7 +1499,7 @@ function rtcSaveLines(kind) {
 }
 
 // ==================== PAGE 0: HOME (pic = 4) ====================
-function buildZonePlayWidget(btnName, x, y, zoneId, runVar, otherRunVar, timerVar, hadTimerVar) {
+function buildZonePlayWidget(btnName, x, y, zoneId, runVar, otherRunVar, timerVar, elapVar, hadTimerVar) {
   const w = apply(picture(PLAY_BASE + 2), {
     objname: btnName, x, y, w: 136, h: 136, endx: x + 135, endy: y + 135, vscope: 0
   });
@@ -1485,6 +1513,7 @@ function buildZonePlayWidget(btnName, x, y, zoneId, runVar, otherRunVar, timerVa
     `if(${H(runVar)}==2)`, `{`,
     `${H(runVar)}=0`,
     `${H(timerVar)}=0`,
+    `${H(elapVar)}=0`,
     `${H(hadTimerVar)}=0`,
     `if(${H(otherRunVar)}!=1&&${H(otherRunVar)}!=3)`, `{`,
     ...buildBatchTimestampTxLines('18', 24),
@@ -1497,6 +1526,7 @@ function buildZonePlayWidget(btnName, x, y, zoneId, runVar, otherRunVar, timerVa
     ...txFixed(0x67, `${zoneId}1`),
     ...buildBatchTimestampTxLines('17', 23),
     `${H(runVar)}=1`,
+    `${H(elapVar)}=0`,
     `${H(hadTimerVar)}=0`,
     `if(${H(timerVar)}>0)`, `{`, `${H(hadTimerVar)}=1`, `}`,
     `}`,
@@ -1508,7 +1538,7 @@ function buildZonePlayWidget(btnName, x, y, zoneId, runVar, otherRunVar, timerVa
   return w;
 }
 
-function buildZoneDoneWidget(btnName, x, y, runVar, otherRunVar, timerVar, hadTimerVar) {
+function buildZoneDoneWidget(btnName, x, y, runVar, otherRunVar, timerVar, elapVar, hadTimerVar) {
   const w = apply(picture(PLAY_BASE + 5), {
     objname: btnName, x, y, w: 112, h: 112, endx: x + 111, endy: y + 111, vscope: 0
   });
@@ -1517,6 +1547,7 @@ function buildZoneDoneWidget(btnName, x, y, runVar, otherRunVar, timerVar, hadTi
     `if(${H(runVar)}==3)`, `{`,
     `${H(runVar)}=0`,
     `${H(timerVar)}=0`,
+    `${H(elapVar)}=0`,
     `${H(hadTimerVar)}=0`,
     `if(${H(otherRunVar)}!=1&&${H(otherRunVar)}!=3)`, `{`,
     ...buildBatchTimestampTxLines('18', 24),
@@ -1565,6 +1596,8 @@ const homeComps = [
   picture(4),
   ...sharedChromeComponents(4),
   number('bcOpenA', 0), number('bcOpenB', 0),
+  apply(text('capA', 84, 306, 154, 18, 'TIME', 4, FONT_18), { sta: 1, bco: COL_ROW_A, pco: COL_CAP, txt_maxl: 16, vscope: 0 }),
+  apply(text('capB', 562, 306, 154, 18, 'TIME', 4, FONT_18), { sta: 1, bco: COL_ROW_A, pco: COL_CAP, txt_maxl: 16, vscope: 0 }),
   apply(text('bagsA', 256, 75, 44, 22, '0/8', 4, FONT_18), { pco: COL_DARK, vscope: 0 }),
   apply(text('bagsB', 500, 75, 44, 22, '0/8', 4, FONT_18), { pco: COL_DARK, vscope: 0 }),
   apply(text('stZoneA', 24, 272, 274, 22, 'Locked (Wait)', 4, FONT_18), { pco: COL_SUB, vscope: 0 }),
@@ -1574,11 +1607,11 @@ const homeComps = [
   apply(text('tempMain', 336, 104, 128, 64, '--', 4, FONT_48), { pco: COL_DARK, vscope: 0 }),
   apply(text('spVal', 336, 296, 128, 56, '--', 4, FONT_32), { pco: COL_DARK, vscope: 0 }),
   apply(text('saveNotice', 326, 372, 148, 24, 'W40 Ready', 4, FONT_18), { pco: COL_SUB, vscope: 0 }),
-  buildZonePlayWidget('btnPlayA', 93, 126, 'A', 'gRunA', 'gRunB', 'gZoneA', 'gHadTimerA'),
-  buildZonePlayWidget('btnPlayB', 571, 126, 'B', 'gRunB', 'gRunA', 'gZoneB', 'gHadTimerB'),
-  buildZoneDoneWidget('btnDoneA', 38, 138, 'gRunA', 'gRunB', 'gZoneA', 'gHadTimerA'),
+  buildZonePlayWidget('btnPlayA', 93, 126, 'A', 'gRunA', 'gRunB', 'gZoneA', 'gElapA', 'gHadTimerA'),
+  buildZonePlayWidget('btnPlayB', 571, 126, 'B', 'gRunB', 'gRunA', 'gZoneB', 'gElapB', 'gHadTimerB'),
+  buildZoneDoneWidget('btnDoneA', 38, 138, 'gRunA', 'gRunB', 'gZoneA', 'gElapA', 'gHadTimerA'),
   buildZoneContinueWidget('btnContA', 172, 138, 'A', 'gRunA', 'gZoneA', 'gHadTimerA'),
-  buildZoneDoneWidget('btnDoneB', 516, 138, 'gRunB', 'gRunA', 'gZoneB', 'gHadTimerB'),
+  buildZoneDoneWidget('btnDoneB', 516, 138, 'gRunB', 'gRunA', 'gZoneB', 'gElapB', 'gHadTimerB'),
   buildZoneContinueWidget('btnContB', 650, 138, 'B', 'gRunB', 'gZoneB', 'gHadTimerB'),
   // Inline toggleable barcode overlay widgets inside Zone A (20..302) and Zone B (498..780)
   apply(text('bcAHdr', 20, 116, 282, 26, 'ZONE A - BAGS', 4, FONT_18), {
@@ -1602,7 +1635,9 @@ const homeComps = [
     })
   ),
   // Shared globals stored on home (vscope=1)
-  number('gZoneA', 0, true), number('gZoneB', 0, true), number('gTarget', 370, true),
+  number('gZoneA', 0, true), number('gZoneB', 0, true),
+  number('gElapA', 0, true), number('gElapB', 0, true),
+  number('gTarget', 370, true),
   number('gRun', 0, true), number('gHadTimer', 0, true),
   number('gRunA', 0, true), number('gRunB', 0, true),
   number('gHadTimerA', 0, true), number('gHadTimerB', 0, true),
@@ -1662,7 +1697,7 @@ const homeComps = [
     `bcOpenA.val=0`,
     `picq 20,114,282,296,4`,
     ...setZoneBarcodeVisibleLines('A', false),
-    ...formatTimerLines('gZoneA', 'tmA'),
+    ...renderZoneTimeWellLines('gRunA', 'gZoneA', 'gElapA', 'tmA', 'capA'),
     ...renderZonePlayLines('btnPlayA', 'btnDoneA', 'btnContA', 'stZoneA', 'gRunA'),
     `}`
   ]),
@@ -1675,25 +1710,33 @@ const homeComps = [
     `bcOpenB.val=0`,
     `picq 498,114,282,296,4`,
     ...setZoneBarcodeVisibleLines('B', false),
-    ...formatTimerLines('gZoneB', 'tmB'),
+    ...renderZoneTimeWellLines('gRunB', 'gZoneB', 'gElapB', 'tmB', 'capB'),
     ...renderZonePlayLines('btnPlayB', 'btnDoneB', 'btnContB', 'stZoneB', 'gRunB'),
     `}`
   ]),
   pressHotspot(4, 'dnA', 22, 324, 52, 52, [
+    `if(${H('gRunA')}!=2)`, `{`,
     `if(${H('gZoneA')}>=60)`, `{`, `${H('gZoneA')}-=60`, `}else`, `{`, `${H('gZoneA')}=0`, `}`,
-    `if(bcOpenA.val==0)`, `{`, ...formatTimerLines('gZoneA', 'tmA'), `}`
+    `if(bcOpenA.val==0)`, `{`, ...renderZoneTimeWellLines('gRunA', 'gZoneA', 'gElapA', 'tmA', 'capA'), `}`,
+    `}`
   ], 'circle'),
   pressHotspot(4, 'upA', 248, 324, 52, 52, [
+    `if(${H('gRunA')}!=2)`, `{`,
     `if(${H('gZoneA')}<5940)`, `{`, `${H('gZoneA')}+=60`, `}`,
-    `if(bcOpenA.val==0)`, `{`, ...formatTimerLines('gZoneA', 'tmA'), `}`
+    `if(bcOpenA.val==0)`, `{`, ...renderZoneTimeWellLines('gRunA', 'gZoneA', 'gElapA', 'tmA', 'capA'), `}`,
+    `}`
   ], 'circle'),
   pressHotspot(4, 'dnB', 500, 324, 52, 52, [
+    `if(${H('gRunB')}!=2)`, `{`,
     `if(${H('gZoneB')}>=60)`, `{`, `${H('gZoneB')}-=60`, `}else`, `{`, `${H('gZoneB')}=0`, `}`,
-    `if(bcOpenB.val==0)`, `{`, ...formatTimerLines('gZoneB', 'tmB'), `}`
+    `if(bcOpenB.val==0)`, `{`, ...renderZoneTimeWellLines('gRunB', 'gZoneB', 'gElapB', 'tmB', 'capB'), `}`,
+    `}`
   ], 'circle'),
   pressHotspot(4, 'upB', 726, 324, 52, 52, [
+    `if(${H('gRunB')}!=2)`, `{`,
     `if(${H('gZoneB')}<5940)`, `{`, `${H('gZoneB')}+=60`, `}`,
-    `if(bcOpenB.val==0)`, `{`, ...formatTimerLines('gZoneB', 'tmB'), `}`
+    `if(bcOpenB.val==0)`, `{`, ...renderZoneTimeWellLines('gRunB', 'gZoneB', 'gElapB', 'tmB', 'capB'), `}`,
+    `}`
   ], 'circle'),
   pressHotspot(4, 'tmpDn', 328, 195, 36, 44, [
     `if(${H('cfgPending')}==0)`, `{`,

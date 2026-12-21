@@ -98,7 +98,7 @@ vm.context.rtc0 = 2026; vm.context.rtc1 = 11; vm.context.rtc2 = 23;
 vm.context.rtc3 = 16; vm.context.rtc4 = 55; vm.context.rtc5 = 0;
 
 function runVm(lines) {
-  const logicLines = lines.filter(l => !/^(?:xpic|picq|fill|draw|line|cir)\s+/.test(String(l).trim()));
+  const logicLines = lines.filter(l => !/^(?:xpic|picq|fill|draw|line|cir|xstr)\s+/.test(String(l).trim()));
   if (logicLines.length) vm.run(logicLines);
 }
 
@@ -256,23 +256,42 @@ runTimer(0, 'tmUart');
 assert.equal(vm.context.btnPlayA.touchEnabled, true);
 assert.equal(vm.context.btnPlayB.touchEnabled, true);
 
-clickHotspot(0, 'upA'); // Zone A -> 01:00 (60s)
+clickHotspot(0, 'upA'); // Zone A target -> 01:00 (60s)
+assert.equal(vm.home.gZoneA.val, 60);
+assert.equal(vm.context.capA.txt, 'TIME');
 assert.equal(vm.context.tmA.txt, '01:00');
+assert.equal(vm.context.tmA.visible, true);
 vm.tx.length = 0;
-clickHotspot(0, 'btnPlayA'); // Start Zone A -> transmits W67 A1 (Pump 1+2 ON) + W17
+clickHotspot(0, 'btnPlayA'); // Start Zone A -> transmits W67 A1 (Pump 1+2 ON) + W17, resets count-up to 00:00
 assert.equal(
   Buffer.from(vm.tx).toString('latin1'),
   proto.encode(0x67, 'A1') + proto.encode(0x17, '20261123165500')
 );
 assert.equal(vm.home.gRunA.val, 1);
+assert.equal(vm.home.gElapA.val, 0, 'Start Zone A must reset elapsed count-up to 0');
+assert.equal(vm.context.capA.txt, 'TARGET 01:00', 'Running Zone A must display target duration in capA');
+assert.equal(vm.context.tmA.txt, '00:00', 'Running Zone A must count up from 00:00');
+assert.equal(vm.context.tmA.visible, true, 'Running Zone A must keep tmA visible (no progress fill)');
 assert.equal(vm.context.btnPlayA.pic, PLAY_BASE + 3, 'Running Zone A must show Stop sprite');
 assert.equal(vm.context.stZoneA.txt, 'Running');
+{
+  const tmClkEv = findComp(0, 'tmClk').events.find(e => e.kind === 'codestimer');
+  assert.equal(tmClkEv.lines.some(l => l.startsWith('fill 84,306,')), false, 'Green progress fill must be removed');
+  assert.equal(tmClkEv.lines.some(l => l.startsWith('xstr 84,324,')), false, 'xstr overlay must be removed');
+}
+clickHotspot(0, 'upA'); // Adjusting target mid-run updates target immediately without resetting elapsed
+assert.equal(vm.home.gZoneA.val, 120);
+assert.equal(vm.context.capA.txt, 'TARGET 02:00', 'Mid-run +1m must update TARGET caption to new target');
+assert.equal(vm.home.gElapA.val, 0);
+clickHotspot(0, 'dnA'); // Back to 01:00 target
+assert.equal(vm.home.gZoneA.val, 60);
+assert.equal(vm.context.capA.txt, 'TARGET 01:00');
 vm.push(proto.encode(0x31, '0002')); // LPC enters RUNNING; Zone B remains unlocked
 runTimer(0, 'tmUart');
 assert.equal(vm.context.btnPlayB.touchEnabled, true, 'Zone B must stay unlocked while LPC is Running');
 assert.equal(vm.context.btnPlayB.pic, PLAY_BASE, 'Idle Zone B must keep Play Ready sprite');
 
-vm.home.gZoneB.val = 1; // 1s on Zone B
+vm.home.gZoneB.val = 2; // 2s target on Zone B
 vm.tx.length = 0;
 clickHotspot(0, 'btnPlayB'); // Start Zone B independently -> transmits W67 B1 (Pump 3+4 ON) + W17
 assert.equal(
@@ -280,14 +299,27 @@ assert.equal(
   proto.encode(0x67, 'B1') + proto.encode(0x17, '20261123165500')
 );
 assert.equal(vm.home.gRunB.val, 1);
+assert.equal(vm.home.gElapB.val, 0);
+assert.equal(vm.context.tmB.txt, '00:00');
 assert.equal(vm.context.btnPlayB.pic, PLAY_BASE + 3);
 
-// Stop -> Paused (Done + blue Continue) -> Continue -> Stop -> Done (with countdown reset to 00:00)
+// Tick 1s -> both zones count UP to 00:01 (midpoint on Zone B)
+vm.context.rtc5 = 54;
+runTimer(0, 'tmClk');
+assert.equal(vm.home.gElapA.val, 1, 'Zone A must count up to 1s');
+assert.equal(vm.context.tmA.txt, '00:01');
+assert.equal(vm.home.gElapB.val, 1, 'Zone B must count up to 1s midpoint');
+assert.equal(vm.context.tmB.txt, '00:01');
+assert.equal(vm.home.gRunB.val, 1, 'Zone B must remain Running at 1/2s');
+
+// Stop -> Paused (Done left + blue Continue right) -> Continue -> Stop -> Done (resets goal & elapsed to 00:00)
 vm.tx.length = 0;
 clickHotspot(0, 'btnPlayA'); // Stop -> Paused on Zone A
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x67, 'A0'));
 assert.equal(vm.home.gRunA.val, 3);
-assert.equal(vm.home.gZoneA.val, 60, 'Stop -> Paused must preserve Zone A countdown');
+assert.equal(vm.home.gZoneA.val, 60, 'Stop -> Paused must preserve Zone A target');
+assert.equal(vm.home.gElapA.val, 1, 'Stop -> Paused must preserve Zone A elapsed time');
+assert.equal(vm.context.tmA.txt, '00:01');
 assert.equal(vm.context.btnPlayA.visible, false, 'btnPlayA must hide while Zone A is Paused');
 assert.equal(vm.context.btnDoneA.visible, true, 'btnDoneA must show while Zone A is Paused');
 assert.equal(vm.context.btnDoneA.pic, PLAY_BASE + 5);
@@ -316,6 +348,7 @@ clickHotspot(0, 'btnContA'); // Continue on Zone A -> sends ONLY W67 A1 (never W
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x67, 'A1'));
 assert.equal(vm.home.gRunA.val, 1);
 assert.equal(vm.home.gZoneA.val, 60);
+assert.equal(vm.home.gElapA.val, 1);
 assert.equal(vm.context.btnDoneA.visible, false);
 assert.equal(vm.context.btnContA.visible, false);
 assert.equal(vm.context.btnPlayA.visible, true);
@@ -329,29 +362,37 @@ assert.equal(vm.home.gRunA.val, 3);
 pressDown(0, 'btnDoneA');
 assert.equal(vm.context.btnDoneA.pic, PLAY_BASE + 6, 'btnDoneA press-down must swap to sunken Done sprite');
 vm.tx.length = 0;
-clickHotspot(0, 'btnDoneA'); // Done on Zone A while Zone B still running -> no W18, resets timer to 00:00
+clickHotspot(0, 'btnDoneA'); // Done on Zone A while Zone B still running -> no W18, resets timer & elapsed to 00:00
 assert.equal(vm.tx.length, 0, 'Done on Zone A must NOT send W18 while Zone B is running');
 assert.equal(vm.home.gRunA.val, 0);
-assert.equal(vm.home.gZoneA.val, 0, 'Done on Zone A must reset countdown to 0');
+assert.equal(vm.home.gZoneA.val, 0, 'Done on Zone A must reset target to 0');
+assert.equal(vm.home.gElapA.val, 0, 'Done on Zone A must reset elapsed to 0');
+assert.equal(vm.context.capA.txt, 'TIME', 'Idle Zone A must reset capA to TIME');
 assert.equal(vm.context.tmA.txt, '00:00');
+assert.equal(vm.context.tmA.visible, true);
 assert.equal(vm.context.btnDoneA.visible, false);
 assert.equal(vm.context.btnContA.visible, false);
 assert.equal(vm.context.btnPlayA.visible, true);
 
-// Tick 1s: Zone B counts down to 00:00 -> transmits W67 B0 (Pump 3+4 OFF) + Done chime + enters Done
+// Tick 1s: Zone B counts up to 00:02 target -> transmits W67 B0 (Pump 3+4 OFF) + Done chime + enters Done
 vm.context.rtc5 = 55;
 vm.tx.length = 0;
 vm.sounds.length = 0;
 runTimer(0, 'tmClk');
-assert.equal(vm.context.tmB.txt, '00:00');
+assert.equal(vm.home.gElapB.val, 2);
+assert.equal(vm.context.tmB.txt, '00:02');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x67, 'B0'));
-assert.equal(vm.home.gRunB.val, 2, 'Zone B reaching 00:00 must enter Done state');
+assert.equal(vm.home.gRunB.val, 2, 'Zone B reaching target must enter Done state');
 assert.equal(vm.context.btnPlayB.pic, PLAY_BASE + 4);
-assert.ok(vm.sounds.some(s => s.ch === 1 && s.id === 1), 'Zone B reaching 00:00 must emit ch1 done chime');
+assert.ok(vm.sounds.some(s => s.ch === 1 && s.id === 1), 'Zone B reaching target must emit ch1 done chime');
 vm.tx.length = 0;
-clickHotspot(0, 'btnPlayB'); // Done on last running zone -> transmits W18
+clickHotspot(0, 'btnPlayB'); // Done on last running zone -> transmits W18 and resets target & elapsed to 00:00
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x18, '20261123165555'));
 assert.equal(vm.home.gRunB.val, 0);
+assert.equal(vm.home.gZoneB.val, 0);
+assert.equal(vm.home.gElapB.val, 0);
+assert.equal(vm.context.tmB.txt, '00:00');
+assert.equal(vm.context.tmB.visible, true);
 assert.equal(vm.home.gRun.val, 0);
 
 // Duplicate W31=0002 while already in gState==2 and gRun==0 must NOT falsely resurrect gRunA
