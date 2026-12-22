@@ -6,10 +6,15 @@ Dự án `Radio-Meter-style` (`NX8048P050_011`, `800×480`) sử dụng giao di�
 
 ## Điểm nổi bật (`ver4.1.2.1`)
 
-- **18 trang (`0.pa` – `17.pa`):** Bổ sung cặp trang khởi động **`16:welcome`** và **`17:startup`** (Boot POST 14 bước có thanh cuộn nhận từ `W5E`).
-- **`home` bố cục 3 cột đối xứng + Overlay Barcode:** Zone A độc lập (`W14`, lệnh `W67` `"A1"`/`"A0"`), cột giữa **Bath Temp (`W12`) + Setpoint (`W40`)**, và Zone B độc lập (`W15`, lệnh `W67` `"B1"`/`"B0"`). Khi quét mã túi máu (`FC01..FC10`), bảng danh sách **8 túi của Zone tự bật overlay trên `home` và tự tắt sau `5 giây`** (không còn trang `barcode` rời).
+- **18 trang (`0.pa` – `17.pa`, `home` `247/250` components, `52` sprites):** Đã có cặp trang khởi động **`16:welcome`** và **`17:startup`** (Boot POST 14 bước rút gọn, có thanh cuộn).
+- **`home` bố cục 3 cột đối xứng + Pause ngang + Đếm xuôi:**
+  - Zone A / Zone B độc lập (`W67`, `W17`/`W18`); khi `Pause` hiển thị cặp nút `Done` và `Continue` (`112×112`) nằm ngang trái–phải.
+  - Cột giữa sắp xếp `PV (C)` → `« Save »` (nháy tick xanh / X đỏ `2s` theo Readback LPC) → `SP (C)`.
+  - Timer đếm xuôi từ `00:00` (`TIME` / `TARGET MM:SS` / `ELAPSED`), không cho giảm Target `<= elapsed` khi đang chạy.
+- **3 mục Barcode (*dumb barcode*) & Nút thẻ nhân viên Operator:** Overlay 8 túi Zone A / Zone B bật/tắt bằng chạm (không tự ẩn). Footer có nút **thẻ nhân viên Operator ID** (`btnOp`); khi chọn mục nào, khung barcode 32 byte kế tiếp (`FC 01..10` hoặc `16`) ghi vào mục đó (`W16` ghi thẳng vào Operator khi không chọn).
+- **Đồng bộ giao diện & RTC:** Header FSM chữ in hoa (`READY`, `INITIALIZING`, `RUNNING`, `ERROR`, `WARM UP`), biểu tượng Wi-Fi tròn đầy 3 cung `100°` (cả header và ô `Network` trong Menu), xóa mọi gợi ý mã `Wxx` khỏi màn hình vận hành, trình chỉnh ngày/giờ RTC có wrap-around (`12 ↔ 1`, `23 ↔ 0`, `59 ↔ 0`, năm nhuận).
 - **Âm thanh Box Speaker (`generate-audio.cjs`):** 3 file WAV 22050 Hz mono 16-bit (`0.wav` bấm nút, `1.wav` hoàn tất/sẵn sàng, `2.wav` cảnh báo), mức âm lượng mặc định `volume=75`.
-- **Thanh header 4 icon đồng bộ:** Bình mực nước (`W1E` + màu nhiệt độ `W12`), `USB 1` & `USB 2` (`W30`), `Wi-Fi / Cloud` (`W20`), và nút **`Data logs`** mở `12:history`.
+- **Thanh header 4 icon đồng bộ:** Bình mực nước (`W1E` + màu nhiệt độ `W12`), `USB 1` (Flash) & `USB 2` (Scanner) (`W30`), `Wi-Fi / Cloud` (`W20`), và nút **`Data logs`** mở `12:history`.
 
 ---
 
@@ -17,7 +22,7 @@ Dự án `Radio-Meter-style` (`NX8048P050_011`, `800×480`) sử dụng giao di�
 
 | Page | Tên trang | Vai trò & Mã giao thức chính |
 | :-: | :--- | :--- |
-| `0` | **`home`** | Màn hình chính 3 cột Zone A / PV+SP / Zone B, điều khiển độc lập `W67` + `W17`/`W18`, overlay barcode 5s (`01..10`) |
+| `0` | **`home`** | Màn hình chính 3 cột Zone A / PV+`« Save »`+SP / Zone B, Pause `Done`/`Continue` ngang, đếm xuôi từ `00:00`, toggle barcode 2 Zone & nút thẻ nhân viên Operator (`FC 01..10`, `W16`) |
 | `1` | **`menu`** | System Menu 2×2 (**Network**, **Date & Time**, **Calibration**, **Service**) |
 | `2` | **`network`** | Wi-Fi IP/Mask (`W1A`, `W1B`), TCP Server (`W1C`, `W1D`), Cloud/TCP status (`W20`) |
 | `3` | **`datetime`** | Đồng hồ RTC `HH:MM:SS` / `YYYY-MM-DD`, chạm để chỉnh |
@@ -50,7 +55,8 @@ node .\hmi\tools\lint-hmi.cjs .\hmi\build\may_ra_dong_v2.HMI
 node .\hmi\tools\verify-hmi.cjs .\hmi\build\may_ra_dong_v2.HMI
 ```
 
-## Tài liệu liên quan
+## Tài liệu giao thức & Kế hoạch Release
 
 - Firmware điều khiển LPC1758 hợp nhất: [`../../May_ra_dong-LPC1758/README.md`](../../May_ra_dong-LPC1758/README.md)
 - Đặc tả giao thức toàn hệ thống (5 project): [`../../SYSTEM_PROTOCOL.md`](../../SYSTEM_PROTOCOL.md)
+- Kế hoạch tính năng, fix xung đột & Release `v1.0.0-GA`: [`../../RELEASE_PLAN.md`](../../RELEASE_PLAN.md)

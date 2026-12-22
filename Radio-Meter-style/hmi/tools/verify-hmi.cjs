@@ -10,15 +10,14 @@ const { readHmi } = require(path.join(toolsRef, 'read-hmi.cjs'));
 const proto = require(path.join(toolsRef, 'protocol.js'));
 const { createMachine, register } = require(path.join(toolsRef, 'nextion-script-vm.cjs'));
 
-const WIFI_BASE = 22;
-const USB_BASE = 26;
-const WL_BASE = 30;
-const START_UP_PIC = 51;
-const START_DOWN_PIC = 52;
-const LED_BASE = 53;
-const CHK_BASE = 57;
-const PLAY_BASE = 62;
-const SAVE_BASE = 72;
+const WIFI_BASE = 21;
+const USB_BASE = 25;
+const WL_BASE = 29;
+const LED_BASE = 50;
+const CHK_BASE = 54;
+const PLAY_BASE = 59;
+const SAVE_BASE = 69;
+const LOGS_BASE = 76;
 
 const defaultPrimary = path.join(v2Root, 'hmi/build/may_ra_dong_v2.HMI');
 const defaultFallback = path.join(v2Root, 'hmi/build/may_ra_dong_v2_updated.HMI');
@@ -33,10 +32,10 @@ const crcRes = crc.validate(raw);
 assert.equal(crcRes.valid, true, 'HMI CRC validation failed: ' + JSON.stringify(crcRes));
 
 const hmi = readHmi(hmiPath);
-assert.equal(hmi.pages.length, 18, 'Expected 18 pages');
+assert.equal(hmi.pages.length, 21, 'Expected 21 pages');
 assert.deepEqual(
   hmi.pages.map(p => p.name),
-  ['home', 'menu', 'network', 'datetime', 'cal_oper', 'cal_sens', 'cal_pid', 'cal_edit', 'rtc_time', 'rtc_date', 'rtc_key', 'info', 'history', 'svc_out', 'svc_sens', 'svc_bus', 'welcome', 'startup']
+  ['home', 'menu', 'network', 'datetime', 'cal_oper', 'cal_sens', 'cal_pid', 'cal_edit', 'rtc_time', 'rtc_date', 'rtc_key', 'info', 'history', 'svc_out', 'svc_sens', 'svc_bus', 'welcome', 'startup', 'disinfect', 'basic_av', 'err_log']
 );
 for (let pg = 0; pg <= 6; pg++) {
   assert.equal(
@@ -73,6 +72,8 @@ for (const wavName of ['0.wav', '1.wav', '2.wav']) {
     `main.HMI refs must include { type: 'wav', name: '${wavName}' }`
   );
 }
+const picRefs = manifestRefs.filter(r => r.type === 'i');
+assert.equal(picRefs.length, 80, 'Expected exactly 80 pictures (0.i..79.i = 21 screens + 59 sprites)');
 const rtcWriters = [];
 for (const p of hmi.pages) {
   for (const c of p.components) {
@@ -94,6 +95,8 @@ const globalDefs = hmi.pages[0].components
 
 const vm = createMachine(globalDefs, {});
 vm.context.recmod = 1;
+vm.context.dim = 100;
+vm.context.volume = 75;
 vm.context.rtc0 = 2026; vm.context.rtc1 = 11; vm.context.rtc2 = 23;
 vm.context.rtc3 = 16; vm.context.rtc4 = 55; vm.context.rtc5 = 0;
 
@@ -177,10 +180,11 @@ assert.equal(vm.context.wifi.pic, WIFI_BASE);
 assert.equal(vm.context.usba.pic, USB_BASE);
 assert.equal(vm.context.wl.pic, WL_BASE);
 
-// Menu must NOT have navInfo, navHist, or navBarc; must have navSvc -> page 14
-assert.equal(findComp(1, 'navInfo'), undefined, 'navInfo must not be on menu');
+// Menu 2x3 must have navNet, navDate, navCal, navSvc, navInfo, navDis (no navHist or navBarc)
+assert.ok(findComp(1, 'navInfo'), 'navInfo must exist on 2x3 menu');
+assert.ok(findComp(1, 'navDis'), 'navDis must exist on 2x3 menu');
 assert.equal(findComp(1, 'navHist'), undefined, 'navHist must not be on menu');
-assert.equal(findComp(1, 'navBarc'), undefined, 'navBarc must be replaced by navSvc on menu');
+assert.equal(findComp(1, 'navBarc'), undefined, 'navBarc must be replaced on menu');
 assert.ok(findComp(1, 'navSvc'), 'navSvc must exist on menu');
 
 vm.push([
@@ -789,9 +793,96 @@ assert.equal(vm.context.page, 12);
 bindPage(12);
 assert.equal(vm.context.hCount.txt, '3 records');
 assert.match(vm.context.log0.txt, /Completed/);
+// Test History filter tabs: initially 3 Completed, 0 Stopped
+clickHotspot(12, 'fltDone');
+assert.equal(vm.context.hFlt.val, 1);
+assert.equal(vm.context.hCount.txt, '3 records');
+assert.match(vm.context.log0.txt, /Completed/);
+clickHotspot(12, 'fltStop');
+assert.equal(vm.context.hFlt.val, 2);
+assert.equal(vm.context.hCount.txt, '0 records');
+assert.match(vm.context.log0.txt, /No runs recorded/);
+// Record 1 Stopped run (W31 0002 -> 0003) and re-check both filter tabs
+vm.push(proto.encode(0x31, '0002') + proto.encode(0x31, '0003'));
+runTimer(12, 'tmUart');
+assert.equal(vm.context.hCount.txt, '1 records');
+assert.match(vm.context.log0.txt, /Stopped/);
+clickHotspot(12, 'fltDone');
+assert.equal(vm.context.hCount.txt, '3 records');
+assert.match(vm.context.log0.txt, /Completed/);
+clickHotspot(12, 'fltAll');
+assert.equal(vm.context.hFlt.val, 0);
+assert.equal(vm.context.hCount.txt, '4 records');
+vm.push(proto.encode(0x31, '0000'));
+runTimer(12, 'tmUart');
+// Test Error Log tab (page 20)
+clickHotspot(12, 'tabErr');
+assert.equal(vm.context.page, 20, 'tabErr must open err_log (page 20)');
+bindPage(20);
+vm.push(proto.encode(0x32, '0000'));
+runTimer(20, 'tmUart');
+assert.equal(vm.context.eCount.txt, '0 errors');
+vm.push(proto.encode(0x31, '0003') + proto.encode(0x32, 'E003'));
+runTimer(20, 'tmUart');
+assert.equal(vm.context.btnLogs.pic, LOGS_BASE + 3, 'Error state on Data logs page must show active alert badge (!)');
+assert.equal(vm.context.eCount.txt, '1 error');
+assert.equal(vm.context.eCode0.txt, 'E003');
+assert.match(vm.context.eDesc0.txt, /Over-temperature/);
+clickHotspot(20, 'tabAll');
+assert.equal(vm.context.page, 12);
+bindPage(12);
+vm.push(proto.encode(0x31, '0000') + proto.encode(0x32, '0000'));
+runTimer(12, 'tmUart');
+assert.equal(vm.context.btnLogs.pic, LOGS_BASE + 2, 'Clearing ERROR must remove active alert badge (!)');
 clickHotspot(12, 'btnClr');
 assert.equal(vm.context.hCount.txt, '0 records');
 assert.match(vm.context.log0.txt, /No runs recorded/);
+
+// Test Menu 2x3 navigation: Information (11), Disinfection (18), Basic Settings (3 <-> 19)
+bindPage(1);
+clickHotspot(1, 'navInfo');
+assert.equal(vm.context.page, 11, 'Menu Information tile must open info (page 11)');
+bindPage(1);
+clickHotspot(1, 'navDis');
+assert.equal(vm.context.page, 18, 'Menu Disinfection tile must open disinfect (page 18)');
+bindPage(18);
+assert.equal(vm.context.disHold.txt, '15 min');
+clickHotspot(18, 'disUp');
+assert.equal(vm.context.disHold.txt, '20 min');
+clickHotspot(18, 'disDn');
+assert.equal(vm.context.disHold.txt, '15 min');
+clickHotspot(18, 'btnDisAct');
+assert.equal(vm.context.disRun.val, 1);
+assert.equal(vm.context.btnDisAct.txt, 'Stop Disinfection');
+clickHotspot(18, 'btnDisAct');
+assert.equal(vm.context.disRun.val, 0);
+
+bindPage(1);
+clickHotspot(1, 'navDate');
+assert.equal(vm.context.page, 3, 'Menu Basic Settings tile must open datetime (page 3)');
+bindPage(3);
+clickHotspot(3, 'tabAv');
+assert.equal(vm.context.page, 19, 'tabAv must open basic_av (page 19)');
+bindPage(19);
+assert.equal(vm.context.dimVal.txt, '100%');
+clickHotspot(19, 'dimDn');
+assert.equal(vm.context.dim, 90);
+assert.equal(vm.context.dimVal.txt, '90%');
+for (let i = 0; i < 12; i++) clickHotspot(19, 'dimDn');
+assert.equal(vm.context.dim, 10, 'dim must clamp at 10%');
+clickHotspot(19, 'dimUp');
+assert.equal(vm.context.dim, 20);
+assert.equal(vm.context.volVal.txt, '75%');
+clickHotspot(19, 'volMute');
+assert.equal(vm.context.volume, 0);
+assert.equal(vm.context.volVal.txt, 'Muted');
+clickHotspot(19, 'volMute');
+assert.equal(vm.context.volume, 75);
+vm.sounds.length = 0;
+clickHotspot(19, 'volTest');
+assert.deepEqual(vm.sounds, [{ ch: 1, id: 1, loop: 0 }], 'volTest must emit ready chime');
+clickHotspot(19, 'tabDt');
+assert.equal(vm.context.page, 3);
 
 // Test Menu -> Service (13..15) and Service Mode RX/TX
 bindPage(1);
@@ -908,8 +999,9 @@ for (const pgIdx of [0, 13, 14, 15, 16, 17]) {
   assert.equal(vm.context.recmod, 1, `codesloadend on page ${pgIdx} must set recmod=1`);
 }
 
-// Page 16: Welcome Splash (W5E pre-buffer + auto-advance to startup page 17 + manual Skip)
+// Page 16: Welcome Splash (expanded logo + name only, no Skip button, auto-advance to startup page 17)
 assert.ok(/\bpage\s+16\b/.test(programTxt), 'Program.s must boot into welcome page 16');
+assert.equal(findComp(16, 'btnNext'), undefined, 'Skip button (btnNext) must be removed from welcome page');
 bindPage(16);
 vm.push(proto.encode(0x5E, '14,100,14079,2304'));
 runTimer(16, 'tmUart');
@@ -919,9 +1011,6 @@ assert.equal(vm.home.bootPass.val, 14079, 'Welcome W5E must store 14-bit pass ma
 assert.equal(vm.home.bootFail.val, 2304, 'Welcome W5E must store Pump 2+5 fail mask');
 for (let t = 0; t < 10; t++) runTimer(16, 'tmWel');
 assert.equal(vm.context.page, 17, 'Welcome splash must advance to startup page 17 after 2.5s');
-bindPage(16);
-clickHotspot(16, 'btnNext');
-assert.equal(vm.context.page, 17, 'btnNext on welcome must jump to startup page 17');
 
 // Page 17: Startup Hardware Self-Check (PC-installer 7-row scrollable viewport + 14 checks)
 bindPage(17);
@@ -1051,6 +1140,7 @@ vm.sounds.length = 0;
 vm.push(proto.encode(0x31, '0003')); // Error
 runTimer(0, 'tmUart');
 assert.deepEqual(vm.sounds, [{ ch: 1, id: 2, loop: 0 }], 'Transition to Error must emit ch1 alarm');
+assert.equal(vm.context.btnLogs.pic, LOGS_BASE + 1, 'ERROR state on Home must show Data logs alert badge (!)');
 
 vm.home.gRun.val = 1;
 vm.home.gRunA.val = 1;

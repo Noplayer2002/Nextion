@@ -1,3 +1,4 @@
+param([switch]$WithPreviews)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
@@ -506,7 +507,7 @@ function Draw-SubBanner($g, [string]$kicker, [string]$title, [string]$note, [str
 }
 
 function Draw-MenuTile($g, [single]$x, [single]$y, [string]$title, [string]$sub, [string]$iconKind) {
-    $w = 368; $h = 142
+    $w = 240; $h = 143
     $shPath = New-RoundedRect ($x + 1) ($y + 2.5) $w $h 12
     $shBrush = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(72, 15, 31, 56))
     $g.FillPath($shBrush, $shPath); $shBrush.Dispose(); $shPath.Dispose()
@@ -523,69 +524,96 @@ function Draw-MenuTile($g, [single]$x, [single]$y, [string]$title, [string]$sub,
     $g.DrawLine($hiPen, $x + 10, $y + 1.5, $x + $w - 10, $y + 1.5)
     $pen.Dispose(); $hiPen.Dispose(); $path.Dispose()
 
-    # Icon badge
-    $ix = $x + 22; $iy = $y + 39; $id = 64
-    $iPath = New-RoundedRect $ix $iy $id $id 12
+    # Compact icon badge (52x52 top-left)
+    $ix = $x + 16; $iy = $y + 16; $id = 52
+    $iPath = New-RoundedRect $ix $iy $id $id 10
     $iBrush = [Drawing.Drawing2D.LinearGradientBrush]::new(
         [Drawing.PointF]::new($ix, $iy), [Drawing.PointF]::new($ix, $iy + $id),
         [Drawing.ColorTranslator]::FromHtml('#D3E0EF'), [Drawing.ColorTranslator]::FromHtml('#B8CAE0')
     )
     $g.FillPath($iBrush, $iPath); $iBrush.Dispose()
-    $iPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#4E6C94'), 1.6)
+    $iPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#4E6C94'), 1.5)
     $g.DrawPath($iPen, $iPath); $iPen.Dispose(); $iPath.Dispose()
 
-    $navyPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#18477C'), 2.8)
+    $navyPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#18477C'), 2.4)
     $navyPen.StartCap = [Drawing.Drawing2D.LineCap]::Round; $navyPen.EndCap = [Drawing.Drawing2D.LineCap]::Round
-    $cx = $ix + 32; $cy = $iy + 32
+    $cx = $ix + 26; $cy = $iy + 26
 
     if ($iconKind -eq 'network') {
-        $wy = $cy + 12.5
-        $wifiPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#18477C'), 3.8)
+        $wy = $cy + 10.5
+        $wifiPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#18477C'), 3.2)
         $wifiPen.StartCap = [Drawing.Drawing2D.LineCap]::Round; $wifiPen.EndCap = [Drawing.Drawing2D.LineCap]::Round
-        $g.DrawArc($wifiPen, $cx - 25.0, $wy - 25.0, 50.0, 50.0, 220, 100)
-        $g.DrawArc($wifiPen, $cx - 17.2, $wy - 17.2, 34.4, 34.4, 220, 100)
-        $g.DrawArc($wifiPen, $cx - 9.8,  $wy - 9.8,  19.6, 19.6, 220, 100)
+        $g.DrawArc($wifiPen, $cx - 20.0, $wy - 20.0, 40.0, 40.0, 220, 100)
+        $g.DrawArc($wifiPen, $cx - 13.8, $wy - 13.8, 27.6, 27.6, 220, 100)
+        $g.DrawArc($wifiPen, $cx - 7.8,  $wy - 7.8,  15.6, 15.6, 220, 100)
         $nb = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#18477C'))
-        $g.FillEllipse($nb, $cx - 3.8, $wy - 3.8, 7.6, 7.6)
+        $g.FillEllipse($nb, $cx - 3.1, $wy - 3.1, 6.2, 6.2)
         $nb.Dispose(); $wifiPen.Dispose()
-    } elseif ($iconKind -eq 'clock') {
-        $g.DrawEllipse($navyPen, $cx - 16, $cy - 16, 32, 32)
-        $g.DrawLine($navyPen, $cx, $cy - 9, $cx, $cy)
-        $g.DrawLine($navyPen, $cx, $cy, $cx + 8, $cy + 4)
-    } elseif ($iconKind -eq 'calib') {
-        $g.DrawLine($navyPen, $cx - 12, $cy - 14, $cx - 12, $cy + 14)
-        $g.DrawLine($navyPen, $cx, $cy - 14, $cx, $cy + 14)
-        $g.DrawLine($navyPen, $cx + 12, $cy - 14, $cx + 12, $cy + 14)
-        $gb = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#1E7D47'))
-        $g.FillRectangle($gb, $cx - 16, $cy - 8, 8, 5)
-        $g.FillRectangle($gb, $cx - 4, $cy + 4, 8, 5)
-        $g.FillRectangle($gb, $cx + 8, $cy - 3, 8, 5)
-        $gb.Dispose()
-    } elseif ($iconKind -eq 'barcode') {
-        foreach ($dx in @(-15, -10, -5, 1, 6, 11, 16)) {
-            $g.DrawLine($navyPen, $cx + $dx, $cy - 13, $cx + $dx, $cy + 13)
+    } elseif ($iconKind -eq 'basic' -or $iconKind -eq 'clock') {
+        # Basic Settings: clock dial + subtle gear teeth ticks
+        $g.DrawEllipse($navyPen, $cx - 12, $cy - 12, 24, 24)
+        $g.DrawLine($navyPen, $cx, $cy - 7, $cx, $cy)
+        $g.DrawLine($navyPen, $cx, $cy, $cx + 6, $cy + 3)
+        foreach ($deg in @(0, 45, 90, 135, 180, 225, 270, 315)) {
+            $rad = $deg * [Math]::PI / 180.0
+            $g.DrawLine($navyPen, $cx + [Math]::Cos($rad) * 13.5, $cy + [Math]::Sin($rad) * 13.5, $cx + [Math]::Cos($rad) * 16.5, $cy + [Math]::Sin($rad) * 16.5)
         }
-    } elseif ($iconKind -eq 'service') {
-        # Wrench / service diagnostic emblem
-        $g.DrawEllipse($navyPen, $cx - 14, $cy - 14, 28, 28)
-        $g.DrawLine($navyPen, $cx - 6, $cy + 6, $cx + 7, $cy - 7)
-        $gb = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#D97706'))
-        $g.FillEllipse($gb, $cx - 9, $cy + 3, 7, 7)
-        $g.FillEllipse($gb, $cx + 2, $cy - 9, 7, 7)
+    } elseif ($iconKind -eq 'calib') {
+        $g.DrawLine($navyPen, $cx - 10, $cy - 12, $cx - 10, $cy + 12)
+        $g.DrawLine($navyPen, $cx, $cy - 12, $cx, $cy + 12)
+        $g.DrawLine($navyPen, $cx + 10, $cy - 12, $cx + 10, $cy + 12)
+        $gb = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#1E7D47'))
+        $g.FillRectangle($gb, $cx - 13.5, $cy - 7, 7, 4.5)
+        $g.FillRectangle($gb, $cx - 3.5, $cy + 3.5, 7, 4.5)
+        $g.FillRectangle($gb, $cx + 6.5, $cy - 2.5, 7, 4.5)
         $gb.Dispose()
+    } elseif ($iconKind -eq 'service') {
+        $g.DrawEllipse($navyPen, $cx - 12, $cy - 12, 24, 24)
+        $g.DrawLine($navyPen, $cx - 5, $cy + 5, $cx + 6, $cy - 6)
+        $gb = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#D97706'))
+        $g.FillEllipse($gb, $cx - 8, $cy + 2, 6.5, 6.5)
+        $g.FillEllipse($gb, $cx + 2, $cy - 8, 6.5, 6.5)
+        $gb.Dispose()
+    } elseif ($iconKind -eq 'info') {
+        $g.DrawEllipse($navyPen, $cx - 13, $cy - 13, 26, 26)
+        $ib = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#18477C'))
+        $g.FillEllipse($ib, $cx - 2.4, $cy - 8.5, 4.8, 4.8)
+        $g.FillRectangle($ib, $cx - 2.0, $cy - 1.5, 4.0, 10.5)
+        $ib.Dispose()
+    } elseif ($iconKind -eq 'disinfect') {
+        # Medical sanitization shield with thermal waves
+        $sPts = @(
+            [Drawing.PointF]::new($cx, $cy - 15),
+            [Drawing.PointF]::new($cx + 12, $cy - 9),
+            [Drawing.PointF]::new($cx + 10, $cy + 4),
+            [Drawing.PointF]::new($cx, $cy + 14),
+            [Drawing.PointF]::new($cx - 10, $cy + 4),
+            [Drawing.PointF]::new($cx - 12, $cy - 9)
+        )
+        $sb = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(46, 217, 119, 6))
+        $g.FillPolygon($sb, $sPts); $sb.Dispose()
+        $sp = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#C25A0A'), 2.2)
+        $sp.LineJoin = [Drawing.Drawing2D.LineJoin]::Round
+        $g.DrawPolygon($sp, $sPts)
+        # Rising heat waves inside shield
+        $sp.StartCap = [Drawing.Drawing2D.LineCap]::Round; $sp.EndCap = [Drawing.Drawing2D.LineCap]::Round
+        foreach ($dx in @(-4.5, 0, 4.5)) {
+            $g.DrawBezier($sp, $cx + $dx, $cy + 5.5, $cx + $dx - 2.2, $cy + 1.5, $cx + $dx + 2.2, $cy - 2.0, $cx + $dx, $cy - 6.0)
+        }
+        $sp.Dispose()
     }
     $navyPen.Dispose()
 
-    $fT = [Drawing.Font]::new('Segoe UI', 21, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-    $fS = [Drawing.Font]::new('Segoe UI', 13, [Drawing.FontStyle]::Regular, [Drawing.GraphicsUnit]::Pixel)
-    $fA = [Drawing.Font]::new('Segoe UI', 28, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $fT = [Drawing.Font]::new('Segoe UI', 18, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $fS = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Regular, [Drawing.GraphicsUnit]::Pixel)
+    $fA = [Drawing.Font]::new('Segoe UI', 24, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
     $bT = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0E1F38'))
     $bS = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#3D587C'))
     $bA = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#476891'))
 
-    $g.DrawString($title, $fT, $bT, $x + 102, $y + 38)
-    $g.DrawString($sub, $fS, $bS, [Drawing.RectangleF]::new($x + 102, $y + 70, 224, 42))
-    $g.DrawString('>', $fA, $bA, $x + 332, $y + 48)
+    $g.DrawString($title, $fT, $bT, [Drawing.RectangleF]::new($x + 16, $y + 78, 208, 26))
+    $g.DrawString($sub,   $fS, $bS, [Drawing.RectangleF]::new($x + 16, $y + 106, 208, 28))
+    $g.DrawString('>',    $fA, $bA, $x + 208, $y + 20)
     $fT.Dispose(); $fS.Dispose(); $fA.Dispose(); $bT.Dispose(); $bS.Dispose(); $bA.Dispose()
 }
 
@@ -731,7 +759,8 @@ function Render-Home([bool]$withSampleText, [string]$outFile) {
         Draw-ChevronCircle $g ($zx + 262) 350 52 'right'
     }
 
-    # Center Vertical Pillar (x=320..480, w=160, h=358): PV | (« Save ») | SP
+    # Center Vertical Pillar (x=320..480, w=160, h=358): Set (°C) | (« Save ») | Temp (°C)
+    $deg = [char]0x00B0
     $pillarPath = New-RoundedRect 320 58 160 358 14
     $pillarBrush = [Drawing.Drawing2D.LinearGradientBrush]::new(
         [Drawing.PointF]::new(320, 58), [Drawing.PointF]::new(320, 416),
@@ -740,19 +769,19 @@ function Render-Home([bool]$withSampleText, [string]$outFile) {
     $g.FillPath($pillarBrush, $pillarPath); $pillarBrush.Dispose()
     $g.DrawPath($cardBorder, $pillarPath); $pillarPath.Dispose()
 
-    # 1) PV (Bath Temp W12 - Read-only)
-    $g.DrawString('PV (C)', $zTitleFont, $capBrush, [Drawing.RectangleF]::new(324, 66, 152, 28), $sfC)
-    Draw-Well $g 332 98 136 76 '#C5D4E6' '#48648B' 8
-    $g.DrawLine($divPen, 332, 185, 468, 185)
+    # 1) Set (Setpoint W40 - Editable)
+    $g.DrawString("Set (${deg}C)", $zTitleFont, $capBrush, [Drawing.RectangleF]::new(324, 66, 152, 26), $sfC)
+    Draw-Well $g 332 96 136 66 '#F6FAFF' '#48648B' 8
+    $g.DrawLine($divPen, 332, 172, 468, 172)
 
-    # 2) Save Control Bar («  Save  ») between PV and SP
-    Draw-MedButton $g 328 195 36 44 '' 'chev_left'
-    Draw-MedButton $g 436 195 36 44 '' 'chev_right'
-    $g.DrawLine($divPen, 332, 249, 468, 249)
+    # 2) Save Control Bar («  Save  ») between Set and Temp
+    Draw-MedButton $g 328 180 36 44 '' 'chev_left'
+    Draw-MedButton $g 436 180 36 44 '' 'chev_right'
+    $g.DrawLine($divPen, 332, 256, 468, 256)
 
-    # 3) SP (Setpoint W40 - Editable)
-    $g.DrawString('SP (C)', $zTitleFont, $capBrush, [Drawing.RectangleF]::new(324, 258, 152, 28), $sfC)
-    Draw-Well $g 332 290 136 68 '#F6FAFF' '#48648B' 8
+    # 3) Temp (Bath Temp W12 - Read-only)
+    $g.DrawString("Temp (${deg}C)", $zTitleFont, $capBrush, [Drawing.RectangleF]::new(324, 264, 152, 26), $sfC)
+    Draw-Well $g 332 296 136 92 '#C5D4E6' '#48648B' 8
 
     if ($withSampleText) {
         $playImg = [Drawing.Image]::FromFile((Join-Path $assetsDir 'icons\zone_play_ready.png'))
@@ -761,7 +790,7 @@ function Render-Home([bool]$withSampleText, [string]$outFile) {
         $playImg.Dispose()
 
         $saveImg = [Drawing.Image]::FromFile((Join-Path $assetsDir 'icons\save_up.png'))
-        $g.DrawImage($saveImg, 368, 195, 64, 44)
+        $g.DrawImage($saveImg, 368, 180, 64, 44)
         $saveImg.Dispose()
 
         $tmFont = [Drawing.Font]::new('Segoe UI', 48, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
@@ -776,11 +805,11 @@ function Render-Home([bool]$withSampleText, [string]$outFile) {
         $g.DrawString('00:00', $tmFont, $tmBrush, [Drawing.RectangleF]::new(84, 324, 154, 62), $sfC)
         $g.DrawString('00:00', $tmFont, $tmBrush, [Drawing.RectangleF]::new(562, 324, 154, 62), $sfC)
 
-        $pvFont = [Drawing.Font]::new('Segoe UI', 44, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-        $g.DrawString('37.1', $pvFont, $ztYellow, [Drawing.RectangleF]::new(336, 104, 128, 64), $sfC)
         $spFont = [Drawing.Font]::new('Segoe UI', 30, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-        $g.DrawString('37.0', $spFont, $tmBrush, [Drawing.RectangleF]::new(336, 296, 128, 56), $sfC)
-        $g.DrawString('Confirmed', $subFont, $subBrush, [Drawing.RectangleF]::new(326, 372, 148, 24), $sfC)
+        $g.DrawString('37.0', $spFont, $tmBrush, [Drawing.RectangleF]::new(336, 101, 128, 56), $sfC)
+        $g.DrawString('Confirmed', $subFont, $subBrush, [Drawing.RectangleF]::new(326, 228, 148, 22), $sfC)
+        $pvFont = [Drawing.Font]::new('Segoe UI', 44, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+        $g.DrawString('37.1', $pvFont, $ztYellow, [Drawing.RectangleF]::new(336, 310, 128, 64), $sfC)
 
         $tmFont.Dispose(); $tmBrush.Dispose(); $ztYellow.Dispose()
         $subFont.Dispose(); $subBrush.Dispose(); $pvFont.Dispose(); $spFont.Dispose()
@@ -796,12 +825,14 @@ function Render-Home([bool]$withSampleText, [string]$outFile) {
 function Render-Menu([bool]$withSampleText, [string]$outFile) {
     $bmp, $g = New-BaseCanvas
     Draw-Chrome $g 'Home' 'back' '' '' $withSampleText
-    Draw-SubBanner $g 'DEVICE / NAVIGATION' 'System Menu' 'Network, RTC, Calibration & Service' ''
+    Draw-SubBanner $g 'DEVICE / NAVIGATION' 'System Menu' 'Settings, Calibration, Disinfection & Info' ''
 
-    Draw-MenuTile $g 22  114 'Network'     'Wi-Fi, IPv4 & TCP/Cloud status' 'network'
-    Draw-MenuTile $g 410 114 'Date & Time' 'Device RTC clock & calendar'    'clock'
-    Draw-MenuTile $g 22  272 'Calibration' 'Operating, Sensors 1-4 & PID'   'calib'
-    Draw-MenuTile $g 410 272 'Service'     'Hardware I/O, sensors & bus tests' 'service'
+    Draw-MenuTile $g 22  114 'Network'        'Wi-Fi, IPv4 & Cloud'            'network'
+    Draw-MenuTile $g 280 114 'Basic Settings' 'Date, Time, Display & Sound'    'basic'
+    Draw-MenuTile $g 538 114 'Calibration'    'Operating, Sensors & PID'       'calib'
+    Draw-MenuTile $g 22  273 'Service'        'Hardware I/O & Bus Tests'       'service'
+    Draw-MenuTile $g 280 273 'Information'    'Device & Firmware Info'         'info'
+    Draw-MenuTile $g 538 273 'Disinfection'   'Thermal Sanitization'           'disinfect'
 
     Save-Canvas $bmp $outFile
     $g.Dispose(); $bmp.Dispose()
@@ -856,14 +887,20 @@ function Render-Network([bool]$withSampleText, [string]$outFile) {
     $g.Dispose(); $bmp.Dispose()
 }
 
+function Draw-BasicTabs($g, [int]$activeIdx) {
+    Draw-MedButton $g 22  106 196 34 'Date & Time'     'center' ($activeIdx -eq 0)
+    Draw-MedButton $g 228 106 216 34 'Display & Sound' 'center' ($activeIdx -eq 1)
+}
+
 function Render-Datetime([bool]$withSampleText, [string]$outFile) {
     $bmp, $g = New-BaseCanvas
     Draw-Chrome $g 'Home' 'back' '' '' $withSampleText
-    Draw-SubBanner $g 'SYSTEM / CLOCK' 'Date & Time' '' 'Back to Menu'
+    Draw-SubBanner $g 'SYSTEM / BASIC SETTINGS' 'Basic Settings' '' 'Back to Menu'
+    Draw-BasicTabs $g 0
 
-    Draw-Card $g 120 120 560 282 'REAL-TIME CLOCK (RTC)'
-    Draw-Well $g 146 146 508 92 '#DDE7F3' '#48648B' 10
-    Draw-Well $g 146 254 508 92 '#DDE7F3' '#48648B' 10
+    Draw-Card $g 120 150 560 264 'REAL-TIME CLOCK (RTC)'
+    Draw-Well $g 146 180 508 80 '#DDE7F3' '#48648B' 10
+    Draw-Well $g 146 274 508 80 '#DDE7F3' '#48648B' 10
 
     $fLbl = [Drawing.Font]::new('Segoe UI', 19, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
     $fArr = [Drawing.Font]::new('Segoe UI', 28, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
@@ -872,21 +909,163 @@ function Render-Datetime([bool]$withSampleText, [string]$outFile) {
     $bA = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#3B5C87'))
     $sfC = [Drawing.StringFormat]::new(); $sfC.Alignment = [Drawing.StringAlignment]::Center; $sfC.LineAlignment = [Drawing.StringAlignment]::Center
 
-    $g.DrawString('Time', $fLbl, $bD, 170, 178)
-    $g.DrawString('Date', $fLbl, $bD, 170, 286)
-    $g.DrawString('>', $fArr, $bA, 616, 172)
-    $g.DrawString('>', $fArr, $bA, 616, 280)
-    $g.DrawString('Tap Time or Date row to adjust device RTC.', $fHnt, $bA, [Drawing.RectangleF]::new(146, 360, 508, 24), $sfC)
+    $g.DrawString('Time', $fLbl, $bD, 170, 207)
+    $g.DrawString('Date', $fLbl, $bD, 170, 301)
+    $g.DrawString('>', $fArr, $bA, 616, 200)
+    $g.DrawString('>', $fArr, $bA, 616, 294)
+    $g.DrawString('Tap Time or Date row to adjust device RTC.', $fHnt, $bA, [Drawing.RectangleF]::new(146, 374, 508, 24), $sfC)
 
     if ($withSampleText) {
         $fBig = [Drawing.Font]::new('Segoe UI', 42, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
         $bInk = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0C192B'))
-        $g.DrawString('16 : 30 : 45', $fBig, $bInk, [Drawing.RectangleF]::new(240, 158, 360, 68), $sfC)
-        $g.DrawString('2026 - 11 - 23', $fBig, $bInk, [Drawing.RectangleF]::new(240, 266, 360, 68), $sfC)
+        $g.DrawString('16 : 30 : 45', $fBig, $bInk, [Drawing.RectangleF]::new(240, 186, 360, 68), $sfC)
+        $g.DrawString('2026 - 11 - 23', $fBig, $bInk, [Drawing.RectangleF]::new(240, 280, 360, 68), $sfC)
         $fBig.Dispose(); $bInk.Dispose()
     }
 
     $fLbl.Dispose(); $fArr.Dispose(); $fHnt.Dispose(); $bD.Dispose(); $bA.Dispose(); $sfC.Dispose()
+    Save-Canvas $bmp $outFile
+    $g.Dispose(); $bmp.Dispose()
+}
+
+function Render-BasicAv([bool]$withSampleText, [string]$outFile) {
+    $bmp, $g = New-BaseCanvas
+    Draw-Chrome $g 'Home' 'back' '' '' $withSampleText
+    Draw-SubBanner $g 'SYSTEM / BASIC SETTINGS' 'Basic Settings' '' 'Back to Menu'
+    Draw-BasicTabs $g 1
+
+    # Card 1: Screen Brightness (dim: 10..100%)
+    Draw-Card $g 22 152 756 124 'SCREEN BRIGHTNESS'
+    # Sun icon
+    $sunPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#B4690E'), 2.2)
+    $sunPen.StartCap = [Drawing.Drawing2D.LineCap]::Round; $sunPen.EndCap = [Drawing.Drawing2D.LineCap]::Round
+    $sb = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#F59E0B'))
+    $g.FillEllipse($sb, 52, 211, 18, 18); $sb.Dispose()
+    $g.DrawEllipse($sunPen, 52, 211, 18, 18)
+    foreach ($deg in @(0, 45, 90, 135, 180, 225, 270, 315)) {
+        $rad = $deg * [Math]::PI / 180.0
+        $g.DrawLine($sunPen, 61 + [Math]::Cos($rad) * 12, 220 + [Math]::Sin($rad) * 12, 61 + [Math]::Cos($rad) * 16, 220 + [Math]::Sin($rad) * 16)
+    }
+    $sunPen.Dispose()
+
+    $fL = [Drawing.Font]::new('Segoe UI', 16, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $fV = [Drawing.Font]::new('Segoe UI', 24, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $bD = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0C1B30'))
+    $sfC = [Drawing.StringFormat]::new(); $sfC.Alignment = [Drawing.StringAlignment]::Center; $sfC.LineAlignment = [Drawing.StringAlignment]::Center
+
+    $g.DrawString('Backlight', $fL, $bD, 90, 209)
+    Draw-MedButton $g 190 198 64 46 '-' 'center'
+    Draw-Well $g 264 206 286 30 '#C8D6E8' '#48648B' 6
+    Draw-MedButton $g 560 198 64 46 '+' 'center'
+    Draw-Well $g 636 198 126 46 '#F6FAFF' '#48648B' 8
+
+    # Card 2: Speaker Volume (volume: 0..100%)
+    Draw-Card $g 22 290 756 124 'SPEAKER VOLUME'
+    # Speaker icon
+    $spkB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#18477C'))
+    $g.FillRectangle($spkB, 42, 353, 8, 12)
+    $g.FillPolygon($spkB, @([Drawing.PointF]::new(48, 353), [Drawing.PointF]::new(58, 345), [Drawing.PointF]::new(58, 373), [Drawing.PointF]::new(48, 365)))
+    $spkB.Dispose()
+    $spkP = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#18477C'), 2.1)
+    $spkP.StartCap = [Drawing.Drawing2D.LineCap]::Round; $spkP.EndCap = [Drawing.Drawing2D.LineCap]::Round
+    $g.DrawArc($spkP, 55, 352, 12, 14, -55, 110)
+    $g.DrawArc($spkP, 56, 347, 18, 24, -55, 110)
+    $spkP.Dispose()
+
+    $g.DrawString('Audio', $fL, $bD, 80, 347)
+    Draw-MedButton $g 142 336 68 46 'Mute' 'center'
+    Draw-MedButton $g 218 336 54 46 '-' 'center'
+    Draw-Well $g 280 344 202 30 '#C8D6E8' '#48648B' 6
+    Draw-MedButton $g 490 336 54 46 '+' 'center'
+    Draw-Well $g 552 336 110 46 '#F6FAFF' '#48648B' 8
+    Draw-MedButton $g 670 336 92 46 'Test' 'center' $true
+
+    if ($withSampleText) {
+        $fBarB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0B5ED7'))
+        $g.FillRectangle($fBarB, 268, 210, 278, 22)
+        $g.FillRectangle($fBarB, 284, 348, 146, 22)
+        $fBarB.Dispose()
+        $g.DrawString('100%', $fV, $bD, [Drawing.RectangleF]::new(636, 198, 126, 46), $sfC)
+        $g.DrawString('75%',  $fV, $bD, [Drawing.RectangleF]::new(552, 336, 110, 46), $sfC)
+    }
+
+    $fL.Dispose(); $fV.Dispose(); $bD.Dispose(); $sfC.Dispose()
+    Save-Canvas $bmp $outFile
+    $g.Dispose(); $bmp.Dispose()
+}
+
+function Render-Disinfect([bool]$withSampleText, [string]$outFile) {
+    $deg = [char]0x00B0
+    $bmp, $g = New-BaseCanvas
+    Draw-Chrome $g 'Home' 'back' 'Menu' 'play' $withSampleText
+    Draw-SubBanner $g 'SYSTEM / THERMAL SANITIZATION' 'Disinfection Mode' '' 'Back to Menu'
+
+    # Left Card: Live Thermal Sanitization Status
+    Draw-Card $g 22 112 368 304 'THERMAL SANITIZATION STATUS'
+    $fK = [Drawing.Font]::new('Segoe UI', 11, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $fL = [Drawing.Font]::new('Segoe UI', 13, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $fV = [Drawing.Font]::new('Segoe UI', 30, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $fT = [Drawing.Font]::new('Segoe UI', 38, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $bK = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#1C5B8C'))
+    $bD = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0C1B30'))
+    $bW = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#7A4100'))
+    $sfC = [Drawing.StringFormat]::new(); $sfC.Alignment = [Drawing.StringAlignment]::Center; $sfC.LineAlignment = [Drawing.StringAlignment]::Center
+
+    $g.DrawString("BATH TEMP (${deg}C)", $fK, $bK, [Drawing.RectangleF]::new(36, 141, 162, 18), $sfC)
+    Draw-Well $g 36 161 162 62 '#C5D4E6' '#48648B' 8
+    $g.DrawString("TARGET (${deg}C)", $fK, $bK, [Drawing.RectangleF]::new(214, 141, 162, 18), $sfC)
+    Draw-Well $g 214 161 162 62 '#FFF1DC' '#B4690E' 8
+
+    Draw-Well $g 36 238 340 96 '#F6FAFF' '#48648B' 8
+    Draw-Well $g 48 312 316 14 '#C8D6E8' '#537096' 4
+    Draw-Well $g 36 348 340 48 '#E0EAF6' '#537096' 8
+
+    # Right Card: Safety Checklist & Cycle Control
+    Draw-Card $g 410 112 368 304 'CYCLE CONTROL & SAFETY'
+    $warnPath = New-RoundedRect 424 148 340 98 8
+    $warnB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#FFF5E6'))
+    $warnP = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#D99B38'), 1.6)
+    $g.FillPath($warnB, $warnPath); $g.DrawPath($warnP, $warnPath)
+    $warnB.Dispose(); $warnP.Dispose(); $warnPath.Dispose()
+
+    $g.DrawString('SAFETY CHECKLIST', $fK, $bW, 438, 158)
+    $fChk = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $g.DrawString('- Remove all plasma bags before starting', $fChk, $bW, 438, 179)
+    $g.DrawString('- Verify water level is at least 2/3 full', $fChk, $bW, 438, 199)
+    $g.DrawString("- High temperature surface caution (>60 ${deg}C)", $fChk, $bW, 438, 219)
+    $fChk.Dispose()
+
+    Draw-Well $g 424 258 340 54 '#E2EBF6' '#48648B' 8
+    $g.DrawString('HOLD TIME', $fL, $bD, 438, 275)
+    Draw-MedButton $g 544 266 56 38 '-5m' 'center'
+    Draw-Well $g 606 266 94 38 '#F6FAFF' '#48648B' 6
+    Draw-MedButton $g 706 266 58 38 '+5m' 'center'
+
+    # Action Button Frame (filled dynamically by btnDisAct)
+    $actPath = New-RoundedRect 424 326 340 68 10
+    $actB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#C8D6E8'))
+    $actP = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#3A608E'), 1.8)
+    $g.FillPath($actB, $actPath); $g.DrawPath($actP, $actPath)
+    $actB.Dispose(); $actP.Dispose(); $actPath.Dispose()
+
+    if ($withSampleText) {
+        $g.DrawString('37.1', $fV, $bD, [Drawing.RectangleF]::new(36, 161, 162, 62), $sfC)
+        $g.DrawString('65.0', $fV, $bW, [Drawing.RectangleF]::new(214, 161, 162, 62), $sfC)
+        $g.DrawString('IDLE - READY', $fK, $bK, [Drawing.RectangleF]::new(44, 244, 324, 18), $sfC)
+        $g.DrawString('00:00', $fT, $bD, [Drawing.RectangleF]::new(44, 260, 324, 48), $sfC)
+        $g.DrawString('Water Level: Ready (3/3)', $fL, $bD, [Drawing.RectangleF]::new(44, 354, 324, 36), $sfC)
+        $g.DrawString('15 min', $fL, $bD, [Drawing.RectangleF]::new(606, 266, 94, 38), $sfC)
+
+        $ap = New-RoundedRect 424 326 340 68 10
+        $ab = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#C25A0A'))
+        $g.FillPath($ab, $ap); $ab.Dispose(); $ap.Dispose()
+        $fBtn = [Drawing.Font]::new('Segoe UI', 20, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+        $g.DrawString('Start Disinfection', $fBtn, [Drawing.Brushes]::White, [Drawing.RectangleF]::new(424, 326, 340, 68), $sfC)
+        $fBtn.Dispose()
+    }
+
+    $fK.Dispose(); $fL.Dispose(); $fV.Dispose(); $fT.Dispose()
+    $bK.Dispose(); $bD.Dispose(); $bW.Dispose(); $sfC.Dispose()
     Save-Canvas $bmp $outFile
     $g.Dispose(); $bmp.Dispose()
 }
@@ -1217,6 +1396,30 @@ function Render-HeaderIcons {
         $tt = $tone
         Save-HeaderSprite 24 24 10 "led_${tone}.png" { param($g) Draw-StatusLed $g 0 0 24 $tt }
     }
+    foreach ($spec in @(
+        @{ file='logs_normal.png';       active=$false; alert=$false },
+        @{ file='logs_alert.png';        active=$false; alert=$true  },
+        @{ file='logs_active.png';       active=$true;  alert=$false },
+        @{ file='logs_active_alert.png'; active=$true;  alert=$true  }
+    )) {
+        $isAct = $spec.active
+        $isAlt = $spec.alert
+        Save-HeaderSprite 118 32 6 $spec.file {
+            param($g)
+            Draw-MedButton $g 0 0 118 32 'Data logs' 'folder' $isAct
+            if ($isAlt) {
+                $eb = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#D92D20'))
+                $ep = [Drawing.Pen]::new([Drawing.Color]::White, 1.5)
+                $g.FillEllipse($eb, 100, 1, 16, 16)
+                $g.DrawEllipse($ep, 100, 1, 16, 16)
+                $eb.Dispose(); $ep.Dispose()
+                $ef = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+                $sf = [Drawing.StringFormat]::new(); $sf.Alignment = [Drawing.StringAlignment]::Center; $sf.LineAlignment = [Drawing.StringAlignment]::Center
+                $g.DrawString('!', $ef, [Drawing.Brushes]::White, [Drawing.RectangleF]::new(100, 0.5, 16, 16.5), $sf)
+                $ef.Dispose(); $sf.Dispose()
+            }
+        }
+    }
 }
 
 function Render-History([bool]$withSampleText, [string]$outFile) {
@@ -1224,10 +1427,13 @@ function Render-History([bool]$withSampleText, [string]$outFile) {
     Draw-Chrome $g 'Home' 'back' 'Menu' 'play' $withSampleText $true
     Draw-SubBanner $g 'DEVICE / DATA LOGS' 'Run History' '' 'Back to Home'
 
-    # Filter bar & record count slot
-    Draw-MedButton $g 22  106 82  30 'All'       'center' $true
-    Draw-MedButton $g 112 106 108 30 'Completed' 'center' $false
-    Draw-MedButton $g 228 106 96  30 'Stopped'   'center' $false
+    # Filter tabs (All / Completed / Stopped rendered dynamically on page 12) + Error Log tab
+    if ($withSampleText) {
+        Draw-MedButton $g 22  106 82  30 'All'       'center' $true
+        Draw-MedButton $g 112 106 114 30 'Completed' 'center' $false
+        Draw-MedButton $g 234 106 100 30 'Stopped'   'center' $false
+    }
+    Draw-MedButton $g 342 106 122 30 'Error Log' 'center' $false
 
     Draw-Card $g 22 144 756 226 ''
     $fH = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
@@ -1262,66 +1468,53 @@ function Render-History([bool]$withSampleText, [string]$outFile) {
     $g.Dispose(); $bmp.Dispose()
 }
 
-function Render-StartButtonSprites {
-    $iconsDir = Join-Path $assetsDir 'icons'
-    New-Item -ItemType Directory -Path $iconsDir -Force | Out-Null
-    foreach ($pressed in @($false, $true)) {
-        $bmp = [Drawing.Bitmap]::new(248, 116)
-        $g = [Drawing.Graphics]::FromImage($bmp)
-        $g.SmoothingMode = [Drawing.Drawing2D.SmoothingMode]::AntiAlias
-        $g.ScaleTransform(2, 2)
+function Render-ErrLog([bool]$withSampleText, [string]$outFile) {
+    $bmp, $g = New-BaseCanvas
+    Draw-Chrome $g 'Home' 'back' 'Menu' 'play' $withSampleText $true
+    Draw-SubBanner $g 'DEVICE / DATA LOGS' 'Error Log' '' 'Back to Home'
 
-        # Seamless pillar background around 338,320 (124x58)
-        $bg = [Drawing.Drawing2D.LinearGradientBrush]::new(
-            [Drawing.PointF]::new(0, 0), [Drawing.PointF]::new(0, 58),
-            [Drawing.ColorTranslator]::FromHtml('#E1EAF4'), [Drawing.ColorTranslator]::FromHtml('#DDE7F3')
-        )
-        $g.FillRectangle($bg, 0, 0, 124, 58); $bg.Dispose()
+    Draw-MedButton $g 22  106 82  30 'All'       'center' $false
+    Draw-MedButton $g 112 106 114 30 'Completed' 'center' $false
+    Draw-MedButton $g 234 106 100 30 'Stopped'   'center' $false
+    Draw-MedButton $g 342 106 122 30 'Error Log' 'center' $true
 
-        if (-not $pressed) {
-            # Raised resting 3D button with crisp bottom ridge & specular bevel
-            $sh = New-RoundedRect 2 4 120 53 8
-            $shB = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(115, 24, 48, 82))
-            $g.FillPath($shB, $sh); $shB.Dispose(); $sh.Dispose()
+    Draw-Card $g 22 144 756 226 ''
+    $fH = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $fR = [Drawing.Font]::new('Consolas', 13, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $fN = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $bK = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#1C5B8C'))
+    $bD = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0C1B30'))
+    $bE = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#C92A2A'))
+    $bM = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#2D4B73'))
+    $linePen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#BDD0E3'), 1.2)
+    $sfR = [Drawing.StringFormat]::new(); $sfR.Alignment = [Drawing.StringAlignment]::Far
 
-            $path = New-RoundedRect 2 1 120 52 8
-            $fill = [Drawing.Drawing2D.LinearGradientBrush]::new(
-                [Drawing.PointF]::new(2, 1), [Drawing.PointF]::new(2, 53),
-                [Drawing.ColorTranslator]::FromHtml('#F4F8FD'), [Drawing.ColorTranslator]::FromHtml('#B7C6D9')
-            )
-            $g.FillPath($fill, $path); $fill.Dispose()
+    $g.DrawString('TIME',        $fH, $bK, 38, 154)
+    $g.DrawString('CODE',        $fH, $bK, 186, 154)
+    $g.DrawString('DESCRIPTION', $fH, $bK, 294, 154)
+    $g.DrawLine($linePen, 34, 176, 766, 176)
 
-            $hi = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#FFFFFF'), 1.6)
-            $g.DrawLine($hi, 9, 2.5, 115, 2.5); $hi.Dispose()
-            $pen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#2E4B73'), 1.8)
-            $g.DrawPath($pen, $path); $pen.Dispose(); $path.Dispose()
-        } else {
-            # Sunken/recessed pressed button: dark inset cavity + shifted body + lower rim highlight
-            $cav = New-RoundedRect 2 2 120 54 8
-            $cavB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#2F496C'))
-            $g.FillPath($cavB, $cav); $cavB.Dispose(); $cav.Dispose()
-
-            $path = New-RoundedRect 3 4 118 51 7.5
-            $fill = [Drawing.Drawing2D.LinearGradientBrush]::new(
-                [Drawing.PointF]::new(3, 4), [Drawing.PointF]::new(3, 55),
-                [Drawing.ColorTranslator]::FromHtml('#9FB1C6'), [Drawing.ColorTranslator]::FromHtml('#C5D3E3')
-            )
-            $g.FillPath($fill, $path); $fill.Dispose()
-
-            $rim = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#E8F0F8'), 1.3)
-            $g.DrawLine($rim, 10, 54, 114, 54); $rim.Dispose()
-            $pen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#10233B'), 1.8)
-            $g.DrawPath($pen, $path); $pen.Dispose(); $path.Dispose()
-        }
-
-        $small = [Drawing.Bitmap]::new(124, 58)
-        $sg = [Drawing.Graphics]::FromImage($small)
-        $sg.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-        $sg.DrawImage($bmp, 0, 0, 124, 58)
-        $name = if ($pressed) { 'start_down.png' } else { 'start_up.png' }
-        $small.Save((Join-Path $iconsDir $name), [Drawing.Imaging.ImageFormat]::Png)
-        $sg.Dispose(); $small.Dispose(); $g.Dispose(); $bmp.Dispose()
+    for ($i = 0; $i -lt 5; $i++) {
+        $ry = 182 + $i * 36
+        $fill = if ($i % 2 -eq 0) { '#DCE6F2' } else { '#CBD8E8' }
+        Draw-Well $g 34 $ry 732 30 $fill '#9AB0C9' 4
+        $g.DrawLine($linePen, 178, $ry + 2, 178, $ry + 28)
+        $g.DrawLine($linePen, 286, $ry + 2, 286, $ry + 28)
     }
+
+    $g.DrawString('System error log (live fault view; full persistence planned).', $fN, $bM, 24, 390)
+    Draw-MedButton $g 664 380 114 34 'Clear' 'center'
+
+    if ($withSampleText) {
+        $g.DrawString('1 error', $fN, $bE, [Drawing.RectangleF]::new(610, 111, 168, 22), $sfR)
+        $g.DrawString('23/11 16:40', $fR, $bD, 40, 189)
+        $g.DrawString('E003',        $fR, $bE, 188, 189)
+        $g.DrawString('Over-temperature alarm (> 42.0 C)', $fN, $bD, 296, 189)
+    }
+
+    $fH.Dispose(); $fR.Dispose(); $fN.Dispose(); $bK.Dispose(); $bD.Dispose(); $bE.Dispose(); $bM.Dispose(); $linePen.Dispose(); $sfR.Dispose()
+    Save-Canvas $bmp $outFile
+    $g.Dispose(); $bmp.Dispose()
 }
 
 function Draw-StopAllButton($g, [single]$x, [single]$y, [single]$w, [single]$h) {
@@ -1594,14 +1787,14 @@ function Render-Welcome([bool]$withSampleText, [string]$outFile) {
     $bmp, $g = New-BaseCanvas
     Draw-SplashChrome $g '+D MEDICAL' 'SYSTEM INITIALIZING'
 
-    # Centered Radiometer Frosted-Glass Brand Hero Card (x: 56, y: 58, w: 688, h: 356)
-    $shPath = New-RoundedRect 58 61 688 356 14
+    # Expanded Frosted-Glass Hero Card (x: 32, y: 58, w: 736, h: 398) — Logo & Device Name ONLY
+    $shPath = New-RoundedRect 34 61 736 398 16
     $shB = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(42, 16, 36, 66))
     $g.FillPath($shB, $shPath); $shB.Dispose(); $shPath.Dispose()
 
-    $heroPath = New-RoundedRect 56 58 688 356 14
+    $heroPath = New-RoundedRect 32 58 736 398 16
     $heroBrush = [Drawing.Drawing2D.LinearGradientBrush]::new(
-        [Drawing.PointF]::new(56, 58), [Drawing.PointF]::new(56, 414),
+        [Drawing.PointF]::new(32, 58), [Drawing.PointF]::new(32, 456),
         [Drawing.ColorTranslator]::FromHtml('#F7FAFE'), [Drawing.ColorTranslator]::FromHtml('#DCE8F6')
     )
     $g.FillPath($heroBrush, $heroPath); $heroBrush.Dispose()
@@ -1609,14 +1802,14 @@ function Render-Welcome([bool]$withSampleText, [string]$outFile) {
     $clipSave = $g.Save()
     $g.SetClip($heroPath)
     $sheenBrush = [Drawing.Drawing2D.LinearGradientBrush]::new(
-        [Drawing.PointF]::new(56, 58), [Drawing.PointF]::new(56, 210),
+        [Drawing.PointF]::new(32, 58), [Drawing.PointF]::new(32, 226),
         [Drawing.Color]::FromArgb(135, 255, 255, 255), [Drawing.Color]::FromArgb(0, 255, 255, 255)
     )
-    $g.FillEllipse($sheenBrush, -40, 12, 880, 195); $sheenBrush.Dispose()
+    $g.FillEllipse($sheenBrush, -40, 10, 880, 220); $sheenBrush.Dispose()
     $g.Restore($clipSave)
 
     $heroInP = [Drawing.Pen]::new([Drawing.Color]::FromArgb(205, 255, 255, 255), 1.5)
-    $heroInPath = New-RoundedRect 57.5 59.5 685 353 13
+    $heroInPath = New-RoundedRect 33.5 59.5 733 395 15
     $g.DrawPath($heroInP, $heroInPath); $heroInP.Dispose(); $heroInPath.Dispose()
     $heroP = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#48658C'), 1.8)
     $g.DrawPath($heroP, $heroPath); $heroP.Dispose(); $heroPath.Dispose()
@@ -1625,36 +1818,21 @@ function Render-Welcome([bool]$withSampleText, [string]$outFile) {
     if (Test-Path $logoPath) {
         $logoImg = [Drawing.Image]::FromFile($logoPath)
         $g.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-        $g.DrawImage($logoImg, 290, 74, 220, 220)
+        $g.DrawImage($logoImg, 272, 86, 256, 256)
         $logoImg.Dispose()
     }
 
-    $divDark = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#B7CBE0'), 1.3)
-    $divHi   = [Drawing.Pen]::new([Drawing.Color]::FromArgb(210, 255, 255, 255), 1.3)
-    $g.DrawLine($divDark, 140, 306, 660, 306)
-    $g.DrawLine($divHi,   140, 307.5, 660, 307.5)
+    $divDark = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#B7CBE0'), 1.4)
+    $divHi   = [Drawing.Pen]::new([Drawing.Color]::FromArgb(210, 255, 255, 255), 1.4)
+    $g.DrawLine($divDark, 150, 360, 650, 360)
+    $g.DrawLine($divHi,   150, 361.5, 650, 361.5)
     $divDark.Dispose(); $divHi.Dispose()
 
     $sfC = [Drawing.StringFormat]::new(); $sfC.Alignment = [Drawing.StringAlignment]::Center; $sfC.LineAlignment = [Drawing.StringAlignment]::Center
-    $fBrand = [Drawing.Font]::new('Segoe UI', 24, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-    $fSub   = [Drawing.Font]::new('Segoe UI', 13, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-    $fMeta  = [Drawing.Font]::new('Segoe UI', 11, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $fBrand = [Drawing.Font]::new('Segoe UI', 28, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
     $bNavy  = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#102B52'))
-    $bMuted = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#47648A'))
-    $bSoft  = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#5D799E'))
-
-    $dot = [char]0x00B7
-    $g.DrawString('PLASMA THAWING BATH', $fBrand, $bNavy, [Drawing.RectangleF]::new(80, 318, 640, 32), $sfC)
-    $g.DrawString("Model v2 $dot LPC1768 Clinical Controller $dot Dual Zone Bath", $fSub, $bMuted, [Drawing.RectangleF]::new(80, 353, 640, 22), $sfC)
-    $g.DrawString("Firmware v3.1 $dot 37.0 C Precision Thermal Control", $fMeta, $bSoft, [Drawing.RectangleF]::new(80, 378, 640, 20), $sfC)
-
-    $fBrand.Dispose(); $fSub.Dispose(); $fMeta.Dispose(); $bNavy.Dispose(); $bMuted.Dispose(); $bSoft.Dispose(); $sfC.Dispose()
-
-    $fSubCap = [Drawing.Font]::new('Segoe UI', 12, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-    $bCap    = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#47648A'))
-    $g.DrawString('Starting hardware diagnostics...', $fSubCap, $bCap, 60, 438)
-    $fSubCap.Dispose(); $bCap.Dispose()
-    Draw-MedButton $g 636 426 108 38 'Skip >' 'center' $true
+    $g.DrawString('PLASMA THAWING BATH', $fBrand, $bNavy, [Drawing.RectangleF]::new(60, 376, 680, 48), $sfC)
+    $fBrand.Dispose(); $bNavy.Dispose(); $sfC.Dispose()
 
     Save-Canvas $bmp $outFile
     $g.Dispose(); $bmp.Dispose()
@@ -2081,28 +2259,53 @@ function Render-SaveButtonSprites {
 }
 
 Render-HeaderIcons
-Render-StartButtonSprites
 Render-ZonePlaySprites
 Render-SaveButtonSprites
 Render-CheckSprites
-Render-Home $false 'home.png';         Render-Home $true 'home-preview.png'
-Render-Menu $false 'menu.png';         Render-Menu $true 'menu-preview.png'
-Render-Network $false 'network.png';   Render-Network $true 'network-preview.png'
-Render-Datetime $false 'datetime.png'; Render-Datetime $true 'datetime-preview.png'
-Render-CalOper $false 'cal_oper.png';  Render-CalOper $true 'cal_oper-preview.png'
-Render-CalSens $false 'cal_sens.png';  Render-CalSens $true 'cal_sens-preview.png'
-Render-CalPid $false 'cal_pid.png';    Render-CalPid $true 'cal_pid-preview.png'
-Render-CalEdit $false 'cal_edit.png';  Render-CalEdit $true 'cal_edit-preview.png'
+Render-Home $false 'home.png'
+Render-Menu $false 'menu.png'
+Render-Network $false 'network.png'
+Render-Datetime $false 'datetime.png'
+Render-CalOper $false 'cal_oper.png'
+Render-CalSens $false 'cal_sens.png'
+Render-CalPid $false 'cal_pid.png'
+Render-CalEdit $false 'cal_edit.png'
 Render-RtcEditor 'Edit Time' @('Hour', 'Minute', 'Second') @('16', '30', '45') $false 'rtc_time.png'
-Render-RtcEditor 'Edit Time' @('Hour', 'Minute', 'Second') @('16', '30', '45') $true  'rtc_time-preview.png'
 Render-RtcEditor 'Edit Date' @('Year', 'Month', 'Day') @('2026', '11', '23') $false 'rtc_date.png'
-Render-RtcEditor 'Edit Date' @('Year', 'Month', 'Day') @('2026', '11', '23') $true  'rtc_date-preview.png'
-Render-RtcKey $false 'rtc_key.png';    Render-RtcKey $true 'rtc_key-preview.png'
-Render-Info $false 'info.png';         Render-Info $true 'info-preview.png'
-Render-History $false 'history.png';   Render-History $true 'history-preview.png'
-Render-SvcOut $false 'svc_out.png';    Render-SvcOut $true 'svc_out-preview.png'
-Render-SvcSens $false 'svc_sens.png';  Render-SvcSens $true 'svc_sens-preview.png'
-Render-SvcBus $false 'svc_bus.png';    Render-SvcBus $true 'svc_bus-preview.png'
-Render-Welcome $false 'welcome.png';   Render-Welcome $true 'welcome-preview.png'
-Render-Startup $false 'startup.png';   Render-Startup $true 'startup-preview.png'
-Write-Output 'Rendered 18 production PNGs + 18 previews + 52 sprites.'
+Render-RtcKey $false 'rtc_key.png'
+Render-Info $false 'info.png'
+Render-History $false 'history.png'
+Render-SvcOut $false 'svc_out.png'
+Render-SvcSens $false 'svc_sens.png'
+Render-SvcBus $false 'svc_bus.png'
+Render-Welcome $false 'welcome.png'
+Render-Startup $false 'startup.png'
+Render-Disinfect $false 'disinfect.png'
+Render-BasicAv $false 'basic_av.png'
+Render-ErrLog $false 'err_log.png'
+if ($WithPreviews) {
+    Render-Home $true 'home-preview.png'
+    Render-Menu $true 'menu-preview.png'
+    Render-Network $true 'network-preview.png'
+    Render-Datetime $true 'datetime-preview.png'
+    Render-CalOper $true 'cal_oper-preview.png'
+    Render-CalSens $true 'cal_sens-preview.png'
+    Render-CalPid $true 'cal_pid-preview.png'
+    Render-CalEdit $true 'cal_edit-preview.png'
+    Render-RtcEditor 'Edit Time' @('Hour', 'Minute', 'Second') @('16', '30', '45') $true 'rtc_time-preview.png'
+    Render-RtcEditor 'Edit Date' @('Year', 'Month', 'Day') @('2026', '11', '23') $true 'rtc_date-preview.png'
+    Render-RtcKey $true 'rtc_key-preview.png'
+    Render-Info $true 'info-preview.png'
+    Render-History $true 'history-preview.png'
+    Render-SvcOut $true 'svc_out-preview.png'
+    Render-SvcSens $true 'svc_sens-preview.png'
+    Render-SvcBus $true 'svc_bus-preview.png'
+    Render-Welcome $true 'welcome-preview.png'
+    Render-Startup $true 'startup-preview.png'
+    Render-Disinfect $true 'disinfect-preview.png'
+    Render-BasicAv $true 'basic_av-preview.png'
+    Render-ErrLog $true 'err_log-preview.png'
+    Write-Output 'Rendered 21 production PNGs + 21 previews + 59 sprites.'
+} else {
+    Write-Output 'Rendered 21 production PNGs + 59 sprites.'
+}

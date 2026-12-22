@@ -23,9 +23,10 @@
         <button type="button" class="studio-tab is-active" data-goto="home">Home</button>
         <button type="button" class="studio-tab" data-goto="menu">Menu</button>
         <button type="button" class="studio-tab" data-goto="network">Network</button>
-        <button type="button" class="studio-tab" data-goto="datetime">Date &amp; Time</button>
+        <button type="button" class="studio-tab" data-goto="datetime">Basic Settings</button>
         <button type="button" class="studio-tab" data-goto="calib">Calibration</button>
         <button type="button" class="studio-tab" data-goto="service">Service</button>
+        <button type="button" class="studio-tab" data-goto="disinfect">Disinfection</button>
         <button type="button" class="studio-tab" data-goto="info">Info</button>
         <button type="button" class="studio-tab" data-goto="history">Data Logs</button>
       </nav>
@@ -42,17 +43,11 @@
               <strong>SYSTEM INITIALIZATION</strong>
               <span>RADIOMETER CLINICAL SERIES</span>
             </div>
-            <div class="welcome-wrap">
-              <div class="welcome-hero">
-                <img src="brand_logo.png" alt="Medical Logo" class="welcome-logo">
+            <div class="welcome-wrap is-clean">
+              <div class="welcome-hero is-expanded">
+                <img src="brand_logo.png" alt="Medical Logo" class="welcome-logo is-large">
                 <div class="startup-hero-div"></div>
-                <div class="startup-hero-title">PLASMA THAWING BATH</div>
-                <div class="startup-hero-sub">Model v2 · LPC1768 Clinical Controller · Dual Zone Bath</div>
-                <div class="welcome-meta">Firmware v3.1 · 37.0 °C Precision Thermal Control</div>
-              </div>
-              <div class="welcome-foot">
-                <span class="welcome-status">Starting hardware diagnostics...</span>
-                <button type="button" class="med-btn is-primary welcome-skip-btn" id="btn-welcome-skip">Skip &gt;</button>
+                <div class="startup-hero-title is-large">PLASMA THAWING BATH</div>
               </div>
             </div>
           </section>
@@ -117,6 +112,7 @@
               <button type="button" class="med-btn header-logs-btn" id="btn-data-logs" data-goto="history" title="Mở lịch sử vận hành (Run History)">
                 <span class="folder-icon">📁</span>
                 <span>Data logs</span>
+                <span class="logs-alert-badge" id="logs-alert-badge" hidden>!</span>
               </button>
               <div class="header-icons">
               <div class="wl-icon-wrap" title="Mức nước &amp; màu theo nhiệt độ bể">
@@ -185,11 +181,11 @@
               </div>
             </div>
 
-            <!-- CENTER PILLAR: PV + « Save » + SP -->
+            <!-- CENTER PILLAR: Set (°C) + « Save » + Temp (°C) -->
             <div class="center-pillar">
-              <div class="pillar-title">PV (°C)</div>
-              <div class="temp-box" id="temp-box" title="Nhiệt độ bể chính (chỉ đọc)">
-                <span id="bath-temp">--</span>
+              <div class="pillar-title">Set (°C)</div>
+              <div class="sp-box" id="sp-box" title="Nhiệt độ đặt">
+                <span id="sp-val">--</span>
               </div>
 
               <div class="pillar-divider"></div>
@@ -203,14 +199,14 @@
                   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 17l5-5-5-5M6 17l5-5-5-5"/></svg>
                 </button>
               </div>
+              <div class="save-notice" id="save-notice">Ready</div>
 
               <div class="pillar-divider"></div>
 
-              <div class="pillar-title">SP (°C)</div>
-              <div class="sp-box" id="sp-box" title="Nhiệt độ đặt">
-                <span id="sp-val">--</span>
+              <div class="pillar-title">Temp (°C)</div>
+              <div class="temp-box" id="temp-box" title="Nhiệt độ bể chính (chỉ đọc)">
+                <span id="bath-temp">--</span>
               </div>
-              <div class="save-notice" id="save-notice">Ready</div>
             </div>
 
             <!-- ZONE B CARD -->
@@ -267,28 +263,28 @@
                 <span class="banner-kicker">DEVICE / NAVIGATION</span>
                 <h2>System Menu</h2>
               </div>
-              <span class="banner-note">Network, RTC, Calibration &amp; Service</span>
+              <span class="banner-note">Settings, Calibration, Disinfection &amp; Info</span>
             </div>
 
-            <div class="menu-grid">
+            <div class="menu-grid menu-grid-3x2">
               <button type="button" class="menu-tile is-linked" data-goto="network">
                 <span class="tile-icon">
                   <svg viewBox="0 0 36 36"><path d="M4.21 16.43 A18 18 0 0 1 31.79 16.43 M8.50 20.03 A12.4 12.4 0 0 1 27.50 20.03 M12.64 23.50 A7 7 0 0 1 23.36 23.50" fill="none" stroke="#18477c" stroke-width="3.2" stroke-linecap="round"/><circle cx="18" cy="28" r="2.8" fill="#18477c"/></svg>
                 </span>
                 <span class="tile-body">
                   <strong>Network</strong>
-                  <small>Wi-Fi, IPv4 &amp; TCP/Cloud status</small>
+                  <small>Wi-Fi, IPv4 &amp; Cloud</small>
                 </span>
                 <span class="tile-arrow">›</span>
               </button>
 
               <button type="button" class="menu-tile is-linked" data-goto="datetime">
                 <span class="tile-icon">
-                  <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="12" fill="none" stroke="#18477c" stroke-width="2.4"/><path d="M18 11 V18 L23 21" fill="none" stroke="#18477c" stroke-width="2.4" stroke-linecap="round"/></svg>
+                  <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="10" fill="none" stroke="#18477c" stroke-width="2.4"/><path d="M18 12 V18 L22.5 20.5 M18 4 V7 M18 29 V32 M4 18 H7 M29 18 H32 M8 8 L10.2 10.2 M25.8 25.8 L28 28 M28 8 L25.8 10.2 M10.2 25.8 L8 28" fill="none" stroke="#18477c" stroke-width="2.2" stroke-linecap="round"/></svg>
                 </span>
                 <span class="tile-body">
-                  <strong>Date &amp; Time</strong>
-                  <small>Device RTC clock &amp; calendar</small>
+                  <strong>Basic Settings</strong>
+                  <small>Date, Time, Display &amp; Sound</small>
                 </span>
                 <span class="tile-arrow">›</span>
               </button>
@@ -299,18 +295,40 @@
                 </span>
                 <span class="tile-body">
                   <strong>Calibration</strong>
-                  <small>Operating, Sensors 1–4 &amp; PID</small>
+                  <small>Operating, Sensors &amp; PID</small>
                 </span>
                 <span class="tile-arrow">›</span>
               </button>
 
               <button type="button" class="menu-tile is-linked" data-goto="service">
                 <span class="tile-icon">
-                  <svg viewBox="0 0 36 36"><path d="M10 10 L18 18 L15 21 L7 13 A6 6 0 0 1 13 7 L20 14 L26 8 L29 11 L23 17 L29 23 A5 5 0 0 1 22 30 L16 24 L11 29 L8 26 L13 21" fill="none" stroke="#18477c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="10.5" fill="none" stroke="#18477c" stroke-width="2.2"/><path d="M13 23 L23 13" stroke="#18477c" stroke-width="2.2" stroke-linecap="round"/><circle cx="12.5" cy="23.5" r="2.8" fill="#d97706"/><circle cx="23.5" cy="12.5" r="2.8" fill="#d97706"/></svg>
                 </span>
                 <span class="tile-body">
                   <strong>Service</strong>
-                  <small>Hardware I/O, sensors &amp; bus tests</small>
+                  <small>Hardware I/O &amp; Bus Tests</small>
+                </span>
+                <span class="tile-arrow">›</span>
+              </button>
+
+              <button type="button" class="menu-tile is-linked" data-goto="info">
+                <span class="tile-icon">
+                  <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="11.5" fill="none" stroke="#18477c" stroke-width="2.4"/><circle cx="18" cy="12" r="2" fill="#18477c"/><rect x="16.4" y="16.5" width="3.2" height="9" rx="1.2" fill="#18477c"/></svg>
+                </span>
+                <span class="tile-body">
+                  <strong>Information</strong>
+                  <small>Device &amp; Firmware Info</small>
+                </span>
+                <span class="tile-arrow">›</span>
+              </button>
+
+              <button type="button" class="menu-tile is-linked" data-goto="disinfect">
+                <span class="tile-icon">
+                  <svg viewBox="0 0 36 36"><path d="M18 5 L28 10 V20 C28 25.5 23 29.5 18 31.5 C13 29.5 8 25.5 8 20 V10 Z" fill="rgba(217,119,6,0.18)" stroke="#c25a0a" stroke-width="2.2" stroke-linejoin="round"/><path d="M14 23 C12.5 20 15.5 18 14 14.5 M18 23 C16.5 20 19.5 18 18 14.5 M22 23 C20.5 20 23.5 18 22 14.5" fill="none" stroke="#c25a0a" stroke-width="2" stroke-linecap="round"/></svg>
+                </span>
+                <span class="tile-body">
+                  <strong>Disinfection</strong>
+                  <small>Thermal Sanitization</small>
                 </span>
                 <span class="tile-arrow">›</span>
               </button>
@@ -360,17 +378,22 @@
             </div>
           </section>
 
-          <!-- ==================== PAGE 3: DATE & TIME ==================== -->
+          <!-- ==================== PAGE 3 / 19: BASIC SETTINGS ==================== -->
           <section class="hmi-workspace page-view subpage-layout" id="page-datetime" hidden>
             <div class="subpage-banner">
               <div class="banner-title-group">
-                <span class="banner-kicker">SYSTEM / CLOCK</span>
-                <h2>Date &amp; Time</h2>
+                <span class="banner-kicker">SYSTEM / BASIC SETTINGS</span>
+                <h2>Basic Settings</h2>
               </div>
               <button type="button" class="med-btn" data-goto="menu">◀ Back to Menu</button>
             </div>
 
-            <div class="panel-card dt-center-card">
+            <div class="cal-tabs">
+              <button type="button" class="med-btn basic-tab is-primary" data-basictab="dt">Date &amp; Time</button>
+              <button type="button" class="med-btn basic-tab" data-basictab="av">Display &amp; Sound</button>
+            </div>
+
+            <div class="panel-card dt-center-card" id="basic-panel-dt">
               <div class="card-kicker">REAL-TIME CLOCK (RTC)</div>
               <button type="button" class="dt-row-btn" id="btn-open-rtc-time">
                 <span class="dt-row-label">Time</span>
@@ -383,6 +406,84 @@
                 <span class="dt-row-arrow">›</span>
               </button>
               <div class="dt-helper">Tap Time or Date row to adjust device RTC (writes rtc0–rtc5 on Save only).</div>
+            </div>
+
+            <div class="basic-av-panel" id="basic-panel-av" hidden>
+              <div class="panel-card av-card">
+                <span class="card-kicker">SCREEN BRIGHTNESS</span>
+                <div class="av-row">
+                  <span class="av-label">☀️ Backlight</span>
+                  <button type="button" class="med-btn av-step-btn" id="btn-dim-dn">−</button>
+                  <div class="av-bar-track"><div class="av-bar-fill" id="dim-bar-fill" style="width:100%"></div></div>
+                  <button type="button" class="med-btn av-step-btn" id="btn-dim-up">+</button>
+                  <div class="av-val-well" id="dim-val-text">100%</div>
+                </div>
+              </div>
+              <div class="panel-card av-card">
+                <span class="card-kicker">SPEAKER VOLUME</span>
+                <div class="av-row">
+                  <span class="av-label">🔊 Audio</span>
+                  <button type="button" class="med-btn av-aux-btn" id="btn-vol-mute">Mute</button>
+                  <button type="button" class="med-btn av-step-btn" id="btn-vol-dn">−</button>
+                  <div class="av-bar-track"><div class="av-bar-fill" id="vol-bar-fill" style="width:75%"></div></div>
+                  <button type="button" class="med-btn av-step-btn" id="btn-vol-up">+</button>
+                  <div class="av-val-well" id="vol-val-text">75%</div>
+                  <button type="button" class="med-btn is-primary av-aux-btn" id="btn-vol-test">Test</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== PAGE 18: DISINFECTION MODE ==================== -->
+          <section class="hmi-workspace page-view subpage-layout" id="page-disinfect" hidden>
+            <div class="subpage-banner">
+              <div class="banner-title-group">
+                <span class="banner-kicker">SYSTEM / THERMAL SANITIZATION</span>
+                <h2>Disinfection Mode</h2>
+              </div>
+              <button type="button" class="med-btn" data-goto="menu">◀ Back to Menu</button>
+            </div>
+            <div class="dis-grid">
+              <div class="panel-card dis-card">
+                <span class="card-kicker">THERMAL SANITIZATION STATUS</span>
+                <div class="dis-temps">
+                  <div class="dis-temp-col">
+                    <small>BATH TEMP (°C)</small>
+                    <div class="dis-temp-well" id="dis-bath-temp">--</div>
+                  </div>
+                  <div class="dis-temp-col">
+                    <small>TARGET (°C)</small>
+                    <div class="dis-temp-well is-target" id="dis-sp-temp">65.0</div>
+                  </div>
+                </div>
+                <div class="dis-timer-well">
+                  <span class="dis-phase" id="dis-phase">IDLE - READY</span>
+                  <strong class="dis-clock" id="dis-clock">00:00</strong>
+                  <div class="dis-prog-track"><div class="dis-prog-fill" id="dis-prog-fill" style="width:0%"></div></div>
+                </div>
+                <div class="dis-water-well" id="dis-water-text">Water Level: Waiting</div>
+              </div>
+
+              <div class="panel-card dis-card">
+                <span class="card-kicker">CYCLE CONTROL &amp; SAFETY</span>
+                <div class="dis-warn-box">
+                  <strong>SAFETY CHECKLIST</strong>
+                  <ul>
+                    <li>Remove all plasma bags before starting</li>
+                    <li>Verify water level is at least 2/3 full</li>
+                    <li>High temperature surface caution (&gt;60 °C)</li>
+                  </ul>
+                </div>
+                <div class="dis-hold-row">
+                  <span>HOLD TIME</span>
+                  <div class="dis-hold-ctrl">
+                    <button type="button" class="med-btn" id="btn-dis-dn">−5m</button>
+                    <strong id="dis-hold-val">15 min</strong>
+                    <button type="button" class="med-btn" id="btn-dis-up">+5m</button>
+                  </div>
+                </div>
+                <button type="button" class="dis-action-btn" id="btn-dis-action">Start Disinfection</button>
+              </div>
             </div>
           </section>
 
@@ -531,12 +632,13 @@
                 <button type="button" class="med-btn hist-flt is-active" data-hflt="all">All</button>
                 <button type="button" class="med-btn hist-flt" data-hflt="completed">Completed</button>
                 <button type="button" class="med-btn hist-flt" data-hflt="stopped">Stopped</button>
+                <button type="button" class="med-btn hist-flt" data-hflt="error">Error Log</button>
               </div>
               <strong class="hist-count" id="hist-count">0 records</strong>
             </div>
 
             <div class="panel-card hist-card">
-              <div class="hist-head">
+              <div class="hist-head" id="hist-head">
                 <span>DATE / TIME</span>
                 <span>BATH TEMP</span>
                 <span>BAGS</span>
@@ -546,7 +648,7 @@
             </div>
 
             <div class="hist-foot">
-              <span>Tự động ghi log khi hoàn thành hoặc dừng.</span>
+              <span id="hist-foot-note">Tự động ghi log khi hoàn thành hoặc dừng.</span>
               <button type="button" class="med-btn" id="btn-hist-clear">Clear logs</button>
             </div>
           </section>

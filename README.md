@@ -23,10 +23,14 @@ Nhánh **`main`** lưu trữ bộ giao diện HMI chính (**`Radio-Meter-style/`
 ## Tính năng chính (`Radio-Meter-style` · `ver4.1.2.1`)
 
 ### 1. Màn hình vận hành & Điều khiển Dual-Zone (18 trang · `0.pa`–`17.pa`)
-- **`home` (`page 0`):** Bố cục 3 cột đối xứng **Zone A (`W14`, `W67` `"A1"`/`"A0"`)**, cột giữa **PV (`W12`) + Setpoint (`W40` chỉnh `-`/`+`/`Save`)**, và **Zone B (`W15`, `W67` `"B1"`/`"B0"`)**. Quét mã vạch tự mở lớp phủ **overlay 8 túi theo Zone ngay trên màn hình `home` và tự ẩn sau 5 giây**; đồng thời vẫn phát `W17` / `W18` cho chu trình mẻ.
-- **Header & Telemetry bền vững:** Các biểu tượng mức nước (`W1E` + màu nhiệt độ `W12`), `USB 1/2` (`W30`), `Wi-Fi / Cloud` (`W20`) và dữ liệu cảm biến giữ nguyên trạng thái đến khi nhận khung mới (quá 8s mất `W31` mới báo timeout).
-- **Khởi động hệ thống (`16:welcome` → `17:startup`):** `Program.s` khởi động ở `welcome`, đặt `baud=115200`, `recmod=1`, `volume=75` rồi tự chuyển vào `startup` hiển thị **checklist 14 bước Boot POST có cuộn (`W5E`)**.
-- **System Menu 2×2 (`page 1`):** **Network** (`page 2`), **Date & Time** (`page 3` + editor `pages 8..10`), **Calibration** (`pages 4..6` + keypad `page 7`), và **Service** (`pages 13..15`).
+- **`home` (`page 0`, `247/250` components, `52` sprites):**
+  - Bố cục 3 cột đối xứng **Zone A**, cột giữa **`PV (C)` → `« Save »` (nháy tick xanh / X đỏ `2s`) → `SP (C)`**, và **Zone B**.
+  - **Pause trái–phải (`Done` / `Continue` `112×112`):** `Done` reset thời gian về `00:00` và gửi `W18` nếu là zone cuối; `Continue` tiếp tục chạy (`W67`).
+  - **Đồng hồ đếm xuôi từ `00:00`:** hiển thị `TIME` khi nghỉ, `TARGET MM:SS` / `ELAPSED` khi chạy; chặn giảm target về `<= elapsed` khi đang chạy.
+  - **3 mục Barcode (*dumb barcode*):** biểu tượng máy quét Zone A (`barA`), Zone B (`barB`, toggle mở/đóng không tự ẩn), và nút **thẻ nhân viên Operator ID** trên Footer (`btnOp`). Khi đang chọn mục nào, khung barcode 32 byte tiếp theo (`FC 01..10` hoặc `16`) sẽ ghi vào mục đó; khi không chọn, `W16` ghi thẳng vào Operator.
+- **Header & Telemetry bền vững:** Các biểu tượng mức nước (`W1E` + màu nhiệt độ `W12`), `USB 1/2` (`W30`), `Wi-Fi / Cloud` tròn đầy 3 cung `100°` (`W20`), nhãn FSM chữ in hoa (`READY`, `INITIALIZING`, `RUNNING`, `ERROR`, `WARM UP`), không hiển thị gợi ý mã protocol trên màn hình vận hành.
+- **Khởi động hệ thống (`16:welcome` → `17:startup`):** `Program.s` khởi động ở `welcome`, đặt `baud=115200`, `recmod=1`, `volume=75` rồi tự chuyển vào `startup` hiển thị **checklist 14 bước Boot POST rút gọn có cuộn (`W5E`)**.
+- **System Menu 2×2 (`page 1`):** **Network** (`page 2`), **Date & Time** (`page 3` + editor `pages 8..10` có wrap-around tháng/ngày/giờ), **Calibration** (`pages 4..6` + keypad `page 7`), và **Service** (`pages 13..15`).
 - **Âm thanh Nextion Box Speaker (`assets/audio/`):** 3 hiệu ứng mono 16-bit PCM WAV 22050 Hz sinh từ `generate-audio.cjs` (`0.wav` touch click, `1.wav` ready chime, `2.wav` alarm).
 
 ### 2. Service Mode (`Menu → Service`, `pages 13..15`)
@@ -61,7 +65,8 @@ node .\hmi\tools\verify-hmi.cjs .\hmi\build\may_ra_dong_v2.HMI
 
 ---
 
-## Tài liệu giao thức liên quan
+## Tài liệu giao thức & Kế hoạch Release
 
 - Đặc tả giao thức toàn hệ thống (5 project): [`../SYSTEM_PROTOCOL.md`](../SYSTEM_PROTOCOL.md)
 - Đặc tả LPC ↔ Nextion ↔ ESP32: [`../May_ra_dong-LPC1758/docs/PROTOCOL.md`](../May_ra_dong-LPC1758/docs/PROTOCOL.md)
+- Kế hoạch tính năng, fix xung đột & Release `v1.0.0-GA`: [`../RELEASE_PLAN.md`](../RELEASE_PLAN.md)

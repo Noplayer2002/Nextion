@@ -20,7 +20,11 @@
   ];
 
   const state = {
-    page: 'welcome', // 'welcome' | 'startup' | 'home' | 'menu' | 'network' | 'datetime' | 'calib' | 'info' | 'history' | 'service'
+    page: 'welcome', // 'welcome' | 'startup' | 'home' | 'menu' | 'network' | 'datetime' | 'calib' | 'info' | 'history' | 'service' | 'disinfect'
+    basicTab: 'dt',
+    dimPct: 100,
+    volPct: 75,
+    disRun: 0, disElap: 0, disGoal: 900,
     welTick: 0,
     bootLive: false, bootTarget: 14, bootStep: 0, bootPass: 0x3FFF, bootFail: 0, bootHold: 0, bootUserScroll: false,
     calTab: 'oper',
@@ -125,7 +129,7 @@
   }
 
   function showPage(name) {
-    const pages = ['welcome', 'startup', 'home', 'menu', 'network', 'datetime', 'calib', 'info', 'history', 'service'];
+    const pages = ['welcome', 'startup', 'home', 'menu', 'network', 'datetime', 'calib', 'info', 'history', 'service', 'disinfect'];
     if (!pages.includes(name)) return;
     state.page = name;
     $('nextion-screen').classList.toggle('is-startup', name === 'welcome' || name === 'startup');
@@ -155,7 +159,7 @@
     if (name === 'home') {
       primBtn.dataset.goto = 'menu'; primIcon.textContent = '▶'; primLabel.textContent = 'Menu';
       secBtn.hidden = true;
-    } else if (name === 'info' || name === 'history' || name === 'service') {
+    } else if (name === 'info' || name === 'history' || name === 'service' || name === 'disinfect') {
       primBtn.dataset.goto = 'home'; primIcon.textContent = '◀'; primLabel.textContent = 'Home';
       secBtn.hidden = false;
       secBtn.dataset.goto = 'menu'; secIcon.textContent = '▶'; secLabel.textContent = 'Menu';
@@ -363,6 +367,8 @@
 
     // Header, Icons & Footer
     renderHeaderIcons(waterFresh, levelFresh, netFresh, usbFresh);
+    const alertBadge = $('logs-alert-badge');
+    if (alertBadge) alertBadge.hidden = state.fsmCode !== '0003';
 
     $('info-board-temp').textContent = boardFresh ? `${(state.boardTenths / 10).toFixed(1)} C` : '--';
 
@@ -413,9 +419,11 @@
     $('pid-ti').textContent = state.calibText[14];
     $('pid-td').textContent = state.calibText[15];
 
-    // Inline Barcodes, History & Service Mode
+    // Inline Barcodes, History, Disinfection, Display/Sound & Service Mode
     renderZoneBarcodeOverlays();
     renderHistory();
+    renderDisinfect();
+    renderBasicAv();
     renderService();
   }
 
@@ -555,11 +563,96 @@
     }
   }
 
+  function renderBasicAv() {
+    const dimFill = $('dim-bar-fill');
+    const dimTxt = $('dim-val-text');
+    const volFill = $('vol-bar-fill');
+    const volTxt = $('vol-val-text');
+    const scr = $('nextion-screen');
+    if (dimFill) dimFill.style.width = `${state.dimPct}%`;
+    if (dimTxt) dimTxt.textContent = `${state.dimPct}%`;
+    if (volFill) volFill.style.width = `${state.volPct}%`;
+    if (volTxt) volTxt.textContent = state.volPct === 0 ? 'Muted' : `${state.volPct}%`;
+    if (scr) scr.style.filter = `brightness(${0.35 + 0.65 * (state.dimPct / 100)})`;
+  }
+
+  function renderDisinfect() {
+    const bath = $('dis-bath-temp');
+    const sp = $('dis-sp-temp');
+    const phase = $('dis-phase');
+    const clk = $('dis-clock');
+    const fill = $('dis-prog-fill');
+    const water = $('dis-water-text');
+    const hold = $('dis-hold-val');
+    const act = $('btn-dis-action');
+    if (!bath) return;
+    bath.textContent = state.waterTenths === null ? '--' : (state.waterTenths / 10).toFixed(1);
+    sp.textContent = state.calibRaw[1] === null ? '65.0' : (state.calibRaw[1] / 10).toFixed(1);
+    water.textContent = state.waterLevel === null
+      ? 'Water Level: Waiting'
+      : `Water Level: ${state.waterLevel}/3 (${state.waterLevel >= 2 ? 'Ready' : 'Too Low'})`;
+    hold.textContent = `${Math.round(state.disGoal / 60)} min`;
+    clk.textContent = `${String(Math.floor(state.disElap / 60)).padStart(2, '0')}:${String(state.disElap % 60).padStart(2, '0')}`;
+    const pct = state.disGoal > 0 ? Math.min(100, (state.disElap / state.disGoal) * 100) : 0;
+    fill.style.width = `${pct}%`;
+    fill.classList.toggle('is-done', state.disRun === 2);
+    act.className = 'dis-action-btn';
+    if (state.disRun === 1) {
+      phase.textContent = 'DISINFECTING...';
+      act.textContent = 'Stop Disinfection';
+      act.classList.add('is-stop');
+    } else if (state.disRun === 2) {
+      phase.textContent = 'CYCLE COMPLETE';
+      act.textContent = 'Reset Cycle';
+      act.classList.add('is-done');
+    } else {
+      phase.textContent = 'IDLE - READY';
+      act.textContent = 'Start Disinfection';
+    }
+  }
+
   function renderHistory() {
-    const list = state.history.filter(r => state.histFilter === 'all' || r.kind === state.histFilter);
-    $('hist-count').textContent = `${list.length} records`;
+    const head = $('hist-head');
+    const note = $('hist-foot-note');
     const wrap = $('hist-rows');
     wrap.innerHTML = '';
+    if (state.histFilter === 'error') {
+      if (head) {
+        head.classList.add('is-err');
+        head.innerHTML = '<span>TIME</span><span>CODE</span><span>DESCRIPTION</span>';
+      }
+      if (note) note.textContent = 'System error log (live fault view; full persistence planned).';
+      const activeErr = state.fsmCode === '0003' || state.errorCode !== '0000';
+      if (!activeErr) {
+        $('hist-count').textContent = '0 errors';
+        wrap.innerHTML = '<div class="hist-empty">No errors recorded.</div>';
+        return;
+      }
+      const descMap = {
+        E001: 'PT1000 temperature sensor fault',
+        E002: 'DS18B20 board sensor fault',
+        E003: 'Over-temperature alarm',
+        E004: 'Low water level / dry boil',
+        E005: 'Communication / safety guard fault'
+      };
+      const d = new Date(Date.now() + state.rtcOffsetMs);
+      const pad = n => String(n).padStart(2, '0');
+      const time = `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      const code = state.errorCode !== '0000' ? state.errorCode : 'ERR';
+      $('hist-count').textContent = '1 error';
+      const row = document.createElement('div');
+      row.className = 'hist-row is-err';
+      row.innerHTML = `<span>${time}</span><span class="res-err">${code}</span><span>${descMap[code] || 'System error state'}</span>`;
+      wrap.appendChild(row);
+      return;
+    }
+    if (head) {
+      head.classList.remove('is-err');
+      head.innerHTML = '<span>DATE / TIME</span><span>BATH TEMP</span><span>BAGS</span><span>RESULT</span>';
+    }
+    if (note) note.textContent = 'Tự động ghi log khi hoàn thành hoặc dừng.';
+    const list = state.history.filter(r => state.histFilter === 'all' || r.kind === state.histFilter);
+    $('hist-count').textContent = `${list.length} records`;
     if (!list.length) {
       wrap.innerHTML = '<div class="hist-empty">No runs recorded yet. Completed or stopped runs appear here.</div>';
       return;
@@ -1210,8 +1303,33 @@
     });
   }
   $('btn-hist-clear').addEventListener('click', () => {
-    state.history = [];
+    if (state.histFilter !== 'error') state.history = [];
     renderHistory();
+  });
+
+  // Basic Settings Tabs (Date & Time | Display & Sound)
+  document.querySelectorAll('.basic-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.basicTab = btn.dataset.basictab;
+      document.querySelectorAll('.basic-tab').forEach(b => b.classList.toggle('is-primary', b === btn));
+      $('basic-panel-dt').hidden = state.basicTab !== 'dt';
+      $('basic-panel-av').hidden = state.basicTab !== 'av';
+    });
+  });
+  $('btn-dim-dn').addEventListener('click', () => { state.dimPct = Math.max(10, state.dimPct - 10); renderBasicAv(); });
+  $('btn-dim-up').addEventListener('click', () => { state.dimPct = Math.min(100, state.dimPct + 10); renderBasicAv(); });
+  $('btn-vol-mute').addEventListener('click', () => { state.volPct = state.volPct > 0 ? 0 : 75; renderBasicAv(); });
+  $('btn-vol-dn').addEventListener('click', () => { state.volPct = Math.max(0, state.volPct - 10); renderBasicAv(); });
+  $('btn-vol-up').addEventListener('click', () => { state.volPct = Math.min(100, state.volPct + 10); renderBasicAv(); });
+  $('btn-vol-test').addEventListener('click', () => { $('uart-log').textContent = `Speaker test chime at volume ${state.volPct}%.`; });
+
+  // Disinfection Mode controls
+  $('btn-dis-dn').addEventListener('click', () => { if (state.disRun === 0 && state.disGoal > 300) { state.disGoal -= 300; renderDisinfect(); } });
+  $('btn-dis-up').addEventListener('click', () => { if (state.disRun === 0 && state.disGoal < 3600) { state.disGoal += 300; renderDisinfect(); } });
+  $('btn-dis-action').addEventListener('click', () => {
+    if (state.disRun === 0) { state.disRun = 1; state.disElap = 0; }
+    else { state.disRun = 0; state.disElap = 0; }
+    renderDisinfect();
   });
   $('btn-svc-stop').addEventListener('click', () => {
     state.svcPumps.fill(false);
@@ -1280,6 +1398,10 @@
         }
       }
     }
+    if (state.disRun === 1) {
+      state.disElap++;
+      if (state.disElap >= state.disGoal) { state.disElap = state.disGoal; state.disRun = 2; }
+    }
     renderTimers();
     updateClock();
     renderAll();
@@ -1297,7 +1419,6 @@
       }
     });
   }
-  $('btn-welcome-skip').addEventListener('click', () => showPage('startup'));
   $('btn-boot-enter').addEventListener('click', () => showPage('home'));
 
   setInterval(() => {
