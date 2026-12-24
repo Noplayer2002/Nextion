@@ -20,15 +20,22 @@ function New-RoundedRect([single]$x, [single]$y, [single]$w, [single]$h, [single
     return $path
 }
 
-function Draw-MedButton($g, [single]$x, [single]$y, [single]$w, [single]$h, [string]$label, [string]$iconType, [bool]$isActive = $false) {
+function Draw-MedButton($g, [single]$x, [single]$y, [single]$w, [single]$h, [string]$label, [string]$iconType, [bool]$isActive = $false, [string]$tone = '') {
     # Raised 3D drop shadow so idle buttons clearly protrude above the surface
     $shPath = New-RoundedRect ($x + 1) ($y + 2) $w $h 4.5
     $shBrush = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(88, 16, 33, 58))
     $g.FillPath($shBrush, $shPath)
     $shBrush.Dispose(); $shPath.Dispose()
 
-    $c1 = if ($isActive) { '#2B5B94' } else { '#D5D8CE' }
-    $c2 = if ($isActive) { '#17375F' } else { '#969A8E' }
+    if ($tone -eq 'green') {
+        $c1 = '#22A060'; $c2 = '#146C43'; $borderCol = '#0C452A'; $hiCol = '#7AE0AD'; $shadeCol = '#0B3E25'; $txtColor = '#FFFFFF'
+    } elseif ($tone -eq 'red') {
+        $c1 = '#E03B48'; $c2 = '#A61E24'; $borderCol = '#680F14'; $hiCol = '#FF9AA2'; $shadeCol = '#660F14'; $txtColor = '#FFFFFF'
+    } elseif ($isActive) {
+        $c1 = '#2B5B94'; $c2 = '#17375F'; $borderCol = '#0E223D'; $hiCol = '#6BA0DB'; $shadeCol = '#0F2542'; $txtColor = '#FFFFFF'
+    } else {
+        $c1 = '#D5D8CE'; $c2 = '#969A8E'; $borderCol = '#333C46'; $hiCol = '#F7F9F2'; $shadeCol = '#6B7066'; $txtColor = '#182230'
+    }
     $bgBrush = [Drawing.Drawing2D.LinearGradientBrush]::new(
         [Drawing.PointF]::new($x, $y),
         [Drawing.PointF]::new($x, $y + $h),
@@ -39,9 +46,6 @@ function Draw-MedButton($g, [single]$x, [single]$y, [single]$w, [single]$h, [str
     $g.FillPath($bgBrush, $path)
     $bgBrush.Dispose()
 
-    $borderCol = if ($isActive) { '#0E223D' } else { '#333C46' }
-    $hiCol = if ($isActive) { '#6BA0DB' } else { '#F7F9F2' }
-    $shadeCol = if ($isActive) { '#0F2542' } else { '#6B7066' }
     $darkPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml($borderCol), 1.3)
     $lightPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml($hiCol), 1.2)
     $shadePen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml($shadeCol), 1.2)
@@ -103,7 +107,6 @@ function Draw-MedButton($g, [single]$x, [single]$y, [single]$w, [single]$h, [str
         $p.Dispose()
     }
 
-    $txtColor = if ($isActive) { '#FFFFFF' } else { '#182230' }
     $font = [Drawing.Font]::new('Segoe UI', 13, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
     $txtBrush = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml($txtColor))
     $sf = [Drawing.StringFormat]::new()
@@ -934,34 +937,28 @@ function Render-BasicAv([bool]$withSampleText, [string]$outFile) {
     Draw-SubBanner $g 'SYSTEM / BASIC SETTINGS' 'Basic Settings' '' 'Back to Menu'
     Draw-BasicTabs $g 1
 
-    # Card 1: Screen Brightness (dim: 10..100%)
+    # Card 1: Screen Brightness (dim: 10..100, clean slider without % readout)
     Draw-Card $g 22 152 756 124 'SCREEN BRIGHTNESS'
-    # Sun icon
     $sunPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#B4690E'), 2.2)
     $sunPen.StartCap = [Drawing.Drawing2D.LineCap]::Round; $sunPen.EndCap = [Drawing.Drawing2D.LineCap]::Round
     $sb = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#F59E0B'))
-    $g.FillEllipse($sb, 52, 211, 18, 18); $sb.Dispose()
-    $g.DrawEllipse($sunPen, 52, 211, 18, 18)
+    $g.FillEllipse($sb, 50, 211, 18, 18); $sb.Dispose()
+    $g.DrawEllipse($sunPen, 50, 211, 18, 18)
     foreach ($deg in @(0, 45, 90, 135, 180, 225, 270, 315)) {
         $rad = $deg * [Math]::PI / 180.0
-        $g.DrawLine($sunPen, 61 + [Math]::Cos($rad) * 12, 220 + [Math]::Sin($rad) * 12, 61 + [Math]::Cos($rad) * 16, 220 + [Math]::Sin($rad) * 16)
+        $g.DrawLine($sunPen, 59 + [Math]::Cos($rad) * 12, 220 + [Math]::Sin($rad) * 12, 59 + [Math]::Cos($rad) * 16, 220 + [Math]::Sin($rad) * 16)
     }
     $sunPen.Dispose()
 
     $fL = [Drawing.Font]::new('Segoe UI', 16, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-    $fV = [Drawing.Font]::new('Segoe UI', 24, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
     $bD = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0C1B30'))
-    $sfC = [Drawing.StringFormat]::new(); $sfC.Alignment = [Drawing.StringAlignment]::Center; $sfC.LineAlignment = [Drawing.StringAlignment]::Center
 
-    $g.DrawString('Backlight', $fL, $bD, 90, 209)
-    Draw-MedButton $g 190 198 64 46 '-' 'center'
-    Draw-Well $g 264 206 286 30 '#C8D6E8' '#48648B' 6
-    Draw-MedButton $g 560 198 64 46 '+' 'center'
-    Draw-Well $g 636 198 126 46 '#F6FAFF' '#48648B' 8
+    $g.DrawString('Backlight', $fL, $bD, 86, 209)
+    Draw-MedButton $g 214 198 54 46 '-' 'center'
+    Draw-MedButton $g 628 198 54 46 '+' 'center'
 
-    # Card 2: Speaker Volume (volume: 0..100%)
+    # Card 2: Speaker Volume (volume: 0..100, clean slider without % readout)
     Draw-Card $g 22 290 756 124 'SPEAKER VOLUME'
-    # Speaker icon
     $spkB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#18477C'))
     $g.FillRectangle($spkB, 42, 353, 8, 12)
     $g.FillPolygon($spkB, @([Drawing.PointF]::new(48, 353), [Drawing.PointF]::new(58, 345), [Drawing.PointF]::new(58, 373), [Drawing.PointF]::new(48, 365)))
@@ -972,24 +969,28 @@ function Render-BasicAv([bool]$withSampleText, [string]$outFile) {
     $g.DrawArc($spkP, 56, 347, 18, 24, -55, 110)
     $spkP.Dispose()
 
-    $g.DrawString('Audio', $fL, $bD, 80, 347)
-    Draw-MedButton $g 142 336 68 46 'Mute' 'center'
-    Draw-MedButton $g 218 336 54 46 '-' 'center'
-    Draw-Well $g 280 344 202 30 '#C8D6E8' '#48648B' 6
-    Draw-MedButton $g 490 336 54 46 '+' 'center'
-    Draw-Well $g 552 336 110 46 '#F6FAFF' '#48648B' 8
-    Draw-MedButton $g 670 336 92 46 'Test' 'center' $true
+    $g.DrawString('Audio', $fL, $bD, 76, 347)
+    Draw-MedButton $g 214 336 54 46 '-' 'center'
+    Draw-MedButton $g 628 336 54 46 '+' 'center'
+    Draw-MedButton $g 692 336 70 46 'Test' 'center' $true
 
     if ($withSampleText) {
-        $fBarB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0B5ED7'))
-        $g.FillRectangle($fBarB, 268, 210, 278, 22)
-        $g.FillRectangle($fBarB, 284, 348, 146, 22)
-        $fBarB.Dispose()
-        $g.DrawString('100%', $fV, $bD, [Drawing.RectangleF]::new(636, 198, 126, 46), $sfC)
-        $g.DrawString('75%',  $fV, $bD, [Drawing.RectangleF]::new(552, 336, 110, 46), $sfC)
+        $iconsDir = Join-Path $assetsDir 'icons'
+        foreach ($pair in @(
+            @('av_bar_10.png', 278, 203),
+            @('av_bar_8.png',  278, 341),
+            @('av_mute_off.png', 138, 336)
+        )) {
+            $p = Join-Path $iconsDir $pair[0]
+            if (Test-Path $p) {
+                $im = [Drawing.Image]::FromFile($p)
+                $g.DrawImage($im, $pair[1], $pair[2])
+                $im.Dispose()
+            }
+        }
     }
 
-    $fL.Dispose(); $fV.Dispose(); $bD.Dispose(); $sfC.Dispose()
+    $fL.Dispose(); $bD.Dispose()
     Save-Canvas $bmp $outFile
     $g.Dispose(); $bmp.Dispose()
 }
@@ -1503,7 +1504,7 @@ function Render-ErrLog([bool]$withSampleText, [string]$outFile) {
     }
 
     $g.DrawString('System error log (live fault view; full persistence planned).', $fN, $bM, 24, 390)
-    Draw-MedButton $g 664 380 114 34 'Clear' 'center'
+    Draw-MedButton $g 664 380 114 34 'Clear logs' 'center'
 
     if ($withSampleText) {
         $g.DrawString('1 error', $fN, $bE, [Drawing.RectangleF]::new(610, 111, 168, 22), $sfR)
@@ -1565,42 +1566,44 @@ function Render-SvcOut([bool]$withSampleText, [string]$outFile) {
     Draw-MedButton $g 38  350 160 46 'All 5 Pumps ON'  'center' $false
     Draw-MedButton $g 214 350 160 46 'All 5 Pumps OFF' 'center' $false
 
-    Draw-Well $g 418 172 346 26 '#C8D6E8' '#48648B' 6
-    $hLabels = @('OFF', '25%', '50%', '75%', '100%', 'Dual')
-    for ($i = 0; $i -lt 6; $i++) {
-        $bx = 418 + $i * 58
-        $bw = if ($i -eq 5) { 55 } else { 53 }
-        Draw-MedButton $g $bx 204 $bw 36 $hLabels[$i] 'center' ($i -eq 0)
-    }
-
+    Draw-Well $g 418 174 346 24 '#EBF2FA' '#8AA6C6' 6
     $bLbl = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#243D61'))
     $g.DrawString('Dual T (Period ms)', $fNote, $bLbl, 418, 244)
     $g.DrawString('Dual Ton (On ms)',   $fNote, $bLbl, 596, 244)
     Draw-MedButton $g 418 260 32 34 '-' 'center' $false
-    Draw-Well $g 453 260 98 34 '#C8D6E8' '#48648B' 5
+    Draw-Well $g 453 260 98 34 '#EBF2FA' '#8AA6C6' 6
     Draw-MedButton $g 554 260 32 34 '+' 'center' $false
     Draw-MedButton $g 596 260 32 34 '-' 'center' $false
-    Draw-Well $g 631 260 98 34 '#C8D6E8' '#48648B' 5
+    Draw-Well $g 631 260 98 34 '#EBF2FA' '#8AA6C6' 6
     Draw-MedButton $g 732 260 32 34 '+' 'center' $false
     $fNote.Dispose(); $bNote.Dispose(); $bLbl.Dispose()
 
     if ($withSampleText) {
+        $iconsDir = Join-Path $assetsDir 'icons'
+        $sampleSprites = @(
+            @('svc_p1_on.png',    38,  184), @('svc_p2_off.png', 153, 184),
+            @('svc_p3_off.png',   268, 184), @('svc_p4_off.png', 95,  248),
+            @('svc_p5_on.png',    211, 248),
+            @('svc_h_off_off.png',418, 204), @('svc_h_25_off.png',476, 204),
+            @('svc_h_50_off.png', 534, 204), @('svc_h_75_off.png',592, 204),
+            @('svc_h_100_off.png',650, 204), @('svc_h_dual_on.png',708, 204),
+            @('svc_fan_on.png',   418, 340), @('svc_drn_off.png', 596, 340),
+            @('svc_ledg_on.png',  418, 378), @('svc_ledr_off.png',596, 378)
+        )
+        foreach ($sp in $sampleSprites) {
+            $p = Join-Path $iconsDir $sp[0]
+            if (Test-Path $p) {
+                $im = [Drawing.Image]::FromFile($p)
+                $g.DrawImage($im, $sp[1], $sp[2])
+                $im.Dispose()
+            }
+        }
         $fB = [Drawing.Font]::new('Segoe UI', 13, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
         $bD = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0C1B30'))
         $sfC = [Drawing.StringFormat]::new(); $sfC.Alignment = [Drawing.StringAlignment]::Center; $sfC.LineAlignment = [Drawing.StringAlignment]::Center
-        $pumpBoxes = @(@(38,184,'P1: OFF'), @(153,184,'P2: OFF'), @(268,184,'P3: OFF'), @(95,248,'P4: OFF'), @(211,248,'P5: OFF'))
-        foreach ($pb in $pumpBoxes) {
-            Draw-Well $g $pb[0] $pb[1] 106 52 '#D2DFEE' '#48648B' 6
-            $g.DrawString($pb[2], $fB, $bD, [Drawing.RectangleF]::new($pb[0], $pb[1], 106, 52), $sfC)
-        }
-        $g.DrawString('Mode: Dual | 50% | 1000/500ms', $fB, $bD, 424, 177)
+        $g.DrawString('Mode: Dual | 50% | 1000/500ms', $fB, $bD, 424, 178)
         $g.DrawString('1000ms', $fB, $bD, [Drawing.RectangleF]::new(453, 260, 98, 34), $sfC)
         $g.DrawString('500ms',  $fB, $bD, [Drawing.RectangleF]::new(631, 260, 98, 34), $sfC)
-        $ioBoxes = @(@(418,340,'Fan P1.29: OFF'), @(596,340,'Drain P1.10: OFF'), @(418,378,'Run LED: OFF'), @(596,378,'Fault LED: OFF'))
-        foreach ($ib in $ioBoxes) {
-            Draw-Well $g $ib[0] $ib[1] 168 32 '#D2DFEE' '#48648B' 6
-            $g.DrawString($ib[2], $fB, $bD, [Drawing.RectangleF]::new($ib[0], $ib[1], 168, 32), $sfC)
-        }
         $fB.Dispose(); $bD.Dispose(); $sfC.Dispose()
     }
 
@@ -1626,22 +1629,22 @@ function Render-SvcSens([bool]$withSampleText, [string]$outFile) {
     for ($i = 0; $i -lt 4; $i++) {
         $ry = 178 + $i * 44
         $g.DrawString($chNames[$i], $fL, $bM, 36, $ry + 9)
-        Draw-Well $g 126 $ry 268 34 '#C8D6E8' '#48648B' 5
+        Draw-Well $g 126 $ry 268 34 '#EBF2FA' '#8AA6C6' 6
         if ($withSampleText) { $g.DrawString($chSample[$i], $fV, $bD, 134, $ry + 9) }
     }
-    Draw-Well $g 36 362 358 38 '#C8D6E8' '#48648B' 5
+    Draw-Well $g 36 362 358 38 '#EBF2FA' '#8AA6C6' 6
     if ($withSampleText) { $g.DrawString('SPI:OK(55/AA) DRDY:OK 62ms', $fV, $bD, 44, 373) }
 
     $g.DrawString('DS18',  $fL, $bM, 436, 184)
     $g.DrawString('Float', $fL, $bM, 436, 230)
-    Draw-Well $g 486 174 276 36 '#C8D6E8' '#48648B' 5
-    Draw-Well $g 486 220 276 36 '#C8D6E8' '#48648B' 5
+    Draw-Well $g 486 174 276 36 '#EBF2FA' '#8AA6C6' 6
+    Draw-Well $g 486 220 276 36 '#EBF2FA' '#8AA6C6' 6
     if ($withSampleText) {
         $g.DrawString('42.5 C | 12bit | CRC:OK', $fV, $bD, 494, 184)
         $g.DrawString('Lv 3 [P2.7:0 P2.8:0 P2.9:0]', $fV, $bD, 494, 230)
     }
 
-    Draw-Well $g 438 320 324 52 '#C8D6E8' '#48648B' 6
+    Draw-Well $g 438 320 324 52 '#EBF2FA' '#8AA6C6' 6
     if ($withSampleText) {
         $sfC = [Drawing.StringFormat]::new(); $sfC.Alignment = [Drawing.StringAlignment]::Center; $sfC.LineAlignment = [Drawing.StringAlignment]::Center
         $g.DrawString('ADC:2048 (1650mV / 1.65V)', $fV, $bD, [Drawing.RectangleF]::new(438, 320, 324, 52), $sfC)
@@ -1667,23 +1670,32 @@ function Render-SvcBus([bool]$withSampleText, [string]$outFile) {
     $bM = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#243D61'))
     $bD = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0C1B30'))
 
-    Draw-Well $g 38 176 354 38 '#C8D6E8' '#48648B' 5
+    Draw-Well $g 38 176 354 38 '#EBF2FA' '#8AA6C6' 6
     if ($withSampleText) { $g.DrawString('0x50 ACK | Bus:1/1 | RW:PASS', $fV, $bD, 46, 187) }
     Draw-MedButton $g 38 224 354 38 'Run Non-Destructive R/W Test' 'center' $true
 
-    Draw-Well $g 38 314 354 38 '#C8D6E8' '#48648B' 5
-    if ($withSampleText) { $g.DrawString('ARM Up L:1/1 IRQ:0 OK', $fV, $bD, 46, 325) }
-    Draw-MedButton $g 38  364 84 38 'Arm'    'center' $true
-    Draw-MedButton $g 128 364 84 38 'Disarm' 'center' $false
+    Draw-Well $g 38 314 354 38 '#EBF2FA' '#8AA6C6' 6
+    if ($withSampleText) {
+        $g.DrawString('ARM Up L:1/1 IRQ:0 OK', $fV, $bD, 46, 325)
+        $iconsDir = Join-Path $assetsDir 'icons'
+        foreach ($sp in @(@('svc_arm_on.png', 38, 364), @('svc_dis_off.png', 128, 364))) {
+            $p = Join-Path $iconsDir $sp[0]
+            if (Test-Path $p) {
+                $im = [Drawing.Image]::FromFile($p)
+                $g.DrawImage($im, $sp[1], $sp[2])
+                $im.Dispose()
+            }
+        }
+    }
     Draw-MedButton $g 218 364 84 38 'Pull'   'center' $false
     Draw-MedButton $g 308 364 84 38 'Clear'  'center' $false
 
     $g.DrawString('UART1 (P0.15/16 HMI)',   $fL, $bM, 438, 178)
-    Draw-Well $g 438 198 324 38 '#C8D6E8' '#48648B' 5
+    Draw-Well $g 438 198 324 38 '#EBF2FA' '#8AA6C6' 6
     if ($withSampleText) { $g.DrawString('TX:128 RX:14 ERR:0 OK', $fV, $bD, 446, 209) }
 
     $g.DrawString('UART2 (P0.10/11 ESP32)', $fL, $bM, 438, 246)
-    Draw-Well $g 438 266 324 38 '#C8D6E8' '#48648B' 5
+    Draw-Well $g 438 266 324 38 '#EBF2FA' '#8AA6C6' 6
     if ($withSampleText) { $g.DrawString('TX:4 RX:0 ERR:0 OK', $fV, $bD, 446, 277) }
 
     $g.DrawString('UART1: HMI link · UART2: ESP32 link', $fL, $bM, 438, 324)
@@ -2258,10 +2270,160 @@ function Render-SaveButtonSprites {
     }
 }
 
+function Lerp-Color([string]$hexA, [string]$hexB, [double]$t) {
+    $t = [Math]::Max(0.0, [Math]::Min(1.0, $t))
+    $a = [Drawing.ColorTranslator]::FromHtml($hexA)
+    $b = [Drawing.ColorTranslator]::FromHtml($hexB)
+    $r = [int][Math]::Round($a.R + ($b.R - $a.R) * $t)
+    $g = [int][Math]::Round($a.G + ($b.G - $a.G) * $t)
+    $bl = [int][Math]::Round($a.B + ($b.B - $a.B) * $t)
+    return [Drawing.Color]::FromArgb(255, $r, $g, $bl)
+}
+
+function Save-UiSprite([int]$w, [int]$h, [single]$hostTopY, [single]$hostH, [single]$sprY, [string]$topHex, [string]$botHex, [string]$fileName, [scriptblock]$drawBlock) {
+    $iconsDir = Join-Path $assetsDir 'icons'
+    New-Item -ItemType Directory -Path $iconsDir -Force | Out-Null
+    $bmp = [Drawing.Bitmap]::new($w, $h)
+    $g = [Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = [Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $g.TextRenderingHint = [Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+    $c0 = Lerp-Color $topHex $botHex (($sprY - $hostTopY) / $hostH)
+    $c1 = Lerp-Color $topHex $botHex (($sprY + $h - $hostTopY) / $hostH)
+    $bg = [Drawing.Drawing2D.LinearGradientBrush]::new(
+        [Drawing.PointF]::new(0, 0), [Drawing.PointF]::new(0, $h), $c0, $c1
+    )
+    $g.FillRectangle($bg, 0, 0, $w, $h); $bg.Dispose()
+    & $drawBlock $g
+    $bmp.Save((Join-Path $iconsDir $fileName), [Drawing.Imaging.ImageFormat]::Png)
+    $g.Dispose(); $bmp.Dispose()
+}
+
+function Render-UiSyncSprites {
+    # 1. Brightness & Volume Slider Sprites (av_bar_0..10, 340x36, centered in 124px card)
+    for ($step = 0; $step -le 10; $step++) {
+        $stVal = $step
+        Save-UiSprite 340 36 152 124 203 '#EEF4FB' '#D7E2EF' "av_bar_${stVal}.png" {
+            param($g)
+            $tx = 14.0; $ty = 11.0; $tw = 312.0; $th = 14.0
+            $cx = 17.0 + $stVal * 30.6
+            $trackPath = New-RoundedRect $tx $ty $tw $th 7.0
+            $trFill = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#C8D6E8'))
+            $g.FillPath($trFill, $trackPath); $trFill.Dispose()
+            if ($stVal -gt 0) {
+                $fillW = [Math]::Max(8.0, $cx - $tx)
+                $fPath = New-RoundedRect ($tx + 0.5) ($ty + 0.5) $fillW ($th - 1.0) 6.5
+                $fBrush = [Drawing.Drawing2D.LinearGradientBrush]::new(
+                    [Drawing.PointF]::new($tx, $ty), [Drawing.PointF]::new($tx + $fillW, $ty),
+                    [Drawing.ColorTranslator]::FromHtml('#2A85FF'), [Drawing.ColorTranslator]::FromHtml('#0B5ED7')
+                )
+                $g.FillPath($fBrush, $fPath); $fBrush.Dispose(); $fPath.Dispose()
+            }
+            $trPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#48648B'), 1.3)
+            $g.DrawPath($trPen, $trackPath); $trPen.Dispose(); $trackPath.Dispose()
+
+            # 3D metallic circular thumb (28x28)
+            $r = 14.0; $kx = $cx - $r; $ky = 18.0 - $r
+            $sh = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(85, 16, 33, 58))
+            $g.FillEllipse($sh, $kx + 1.0, $ky + 2.0, 28.0, 28.0); $sh.Dispose()
+            $bevel = [Drawing.Drawing2D.LinearGradientBrush]::new(
+                [Drawing.PointF]::new($kx, $ky), [Drawing.PointF]::new($kx, $ky + 28.0),
+                [Drawing.ColorTranslator]::FromHtml('#FFFFFF'), [Drawing.ColorTranslator]::FromHtml('#AEBED3')
+            )
+            $g.FillEllipse($bevel, $kx, $ky, 28.0, 28.0); $bevel.Dispose()
+            $kp = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#2A4A75'), 1.5)
+            $g.DrawEllipse($kp, $kx, $ky, 28.0, 28.0); $kp.Dispose()
+            $dotHex = if ($stVal -gt 0) { '#0B5ED7' } else { '#7C92AD' }
+            $dotB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml($dotHex))
+            $g.FillEllipse($dotB, $cx - 4.0, 14.0, 8.0, 8.0); $dotB.Dispose()
+        }
+    }
+
+    # 2. Mute / Muted button sprites (66x46 on Volume card)
+    Save-UiSprite 66 46 290 124 336 '#EEF4FB' '#D7E2EF' 'av_mute_off.png' {
+        param($g) Draw-MedButton $g 0 0 64 43 'Mute' 'center' $false ''
+    }
+    Save-UiSprite 66 46 290 124 336 '#EEF4FB' '#D7E2EF' 'av_mute_on.png' {
+        param($g) Draw-MedButton $g 0 0 64 43 'Muted' 'center' $true 'red'
+    }
+
+    # 3. Data Logs filter tab sprites (workspace gradient y=44..430)
+    foreach ($tab in @(
+        @('dl_all',  82,  'All'),
+        @('dl_done', 114, 'Completed'),
+        @('dl_stop', 100, 'Stopped')
+    )) {
+        $base = $tab[0]; $tw = $tab[1]; $lbl = $tab[2]
+        Save-UiSprite $tw 30 44 386 106 '#9EB0C6' '#8D9FB6' "${base}_off.png" {
+            param($g) Draw-MedButton $g 0 0 ($tw - 2) 27 $lbl 'center' $false ''
+        }
+        Save-UiSprite $tw 30 44 386 106 '#9EB0C6' '#8D9FB6' "${base}_on.png" {
+            param($g) Draw-MedButton $g 0 0 ($tw - 2) 27 $lbl 'center' $true ''
+        }
+    }
+
+    # 4. Service Outputs toggle sprites (18 sprites)
+    foreach ($p in @(
+        @('svc_p1', 184, 'P1'), @('svc_p2', 184, 'P2'), @('svc_p3', 184, 'P3'),
+        @('svc_p4', 248, 'P4'), @('svc_p5', 248, 'P5')
+    )) {
+        $bn = $p[0]; $py = $p[1]; $lbl = $p[2]
+        Save-UiSprite 106 52 146 270 $py '#EEF4FB' '#D7E2EF' "${bn}_off.png" {
+            param($g) Draw-MedButton $g 0 0 104 49 "${lbl}: OFF" 'center' $false ''
+        }
+        Save-UiSprite 106 52 146 270 $py '#EEF4FB' '#D7E2EF' "${bn}_on.png" {
+            param($g) Draw-MedButton $g 0 0 104 49 "${lbl}: ON" 'center' $true 'green'
+        }
+    }
+    foreach ($io in @(
+        @('svc_fan',  340, 'Fan P1.29',   'green'),
+        @('svc_drn',  340, 'Drain P1.10', 'green'),
+        @('svc_ledg', 378, 'Run LED',     'green'),
+        @('svc_ledr', 378, 'Fault LED',   'red')
+    )) {
+        $bn = $io[0]; $iy = $io[1]; $lbl = $io[2]; $tn = $io[3]
+        Save-UiSprite 168 32 312 104 $iy '#EEF4FB' '#D7E2EF' "${bn}_off.png" {
+            param($g) Draw-MedButton $g 0 0 166 29 "${lbl}: OFF" 'center' $false ''
+        }
+        Save-UiSprite 168 32 312 104 $iy '#EEF4FB' '#D7E2EF' "${bn}_on.png" {
+            param($g) Draw-MedButton $g 0 0 166 29 "${lbl}: ON" 'center' $true $tn
+        }
+    }
+
+    # 5. Service Heater preset sprites (12 sprites)
+    foreach ($hp in @(
+        @('svc_h_off',  53, 'OFF'),
+        @('svc_h_25',   53, '25%'),
+        @('svc_h_50',   53, '50%'),
+        @('svc_h_75',   53, '75%'),
+        @('svc_h_100',  53, '100%'),
+        @('svc_h_dual', 55, 'Dual')
+    )) {
+        $bn = $hp[0]; $hw = $hp[1]; $lbl = $hp[2]
+        Save-UiSprite $hw 36 146 158 204 '#EEF4FB' '#D7E2EF' "${bn}_off.png" {
+            param($g) Draw-MedButton $g 0 0 ($hw - 2) 33 $lbl 'center' $false ''
+        }
+        Save-UiSprite $hw 36 146 158 204 '#EEF4FB' '#D7E2EF' "${bn}_on.png" {
+            param($g) Draw-MedButton $g 0 0 ($hw - 2) 33 $lbl 'center' $true ''
+        }
+    }
+
+    # 6. Service P2.5 Arm / Disarm sprites (4 sprites)
+    foreach ($a in @(@('svc_arm', 'Arm'), @('svc_dis', 'Disarm'))) {
+        $bn = $a[0]; $lbl = $a[1]
+        Save-UiSprite 84 38 284 132 364 '#EEF4FB' '#D7E2EF' "${bn}_off.png" {
+            param($g) Draw-MedButton $g 0 0 82 35 $lbl 'center' $false ''
+        }
+        Save-UiSprite 84 38 284 132 364 '#EEF4FB' '#D7E2EF' "${bn}_on.png" {
+            param($g) Draw-MedButton $g 0 0 82 35 $lbl 'center' $true ''
+        }
+    }
+}
+
 Render-HeaderIcons
 Render-ZonePlaySprites
 Render-SaveButtonSprites
 Render-CheckSprites
+Render-UiSyncSprites
 Render-Home $false 'home.png'
 Render-Menu $false 'menu.png'
 Render-Network $false 'network.png'
@@ -2305,7 +2467,7 @@ if ($WithPreviews) {
     Render-Disinfect $true 'disinfect-preview.png'
     Render-BasicAv $true 'basic_av-preview.png'
     Render-ErrLog $true 'err_log-preview.png'
-    Write-Output 'Rendered 21 production PNGs + 21 previews + 59 sprites.'
+    Write-Output 'Rendered 21 production PNGs + 21 previews + 112 sprites.'
 } else {
-    Write-Output 'Rendered 21 production PNGs + 59 sprites.'
+    Write-Output 'Rendered 21 production PNGs + 112 sprites.'
 }

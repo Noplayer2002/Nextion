@@ -464,6 +464,8 @@
     $('svc-p130').textContent = state.svcP130;
     $('svc-eep').textContent = state.svcEep;
     $('svc-p25').textContent = state.svcP25;
+    if ($('svc-p25-arm')) $('svc-p25-arm').classList.toggle('is-primary', state.svcP25A === 1);
+    if ($('svc-p25-dis')) $('svc-p25-dis').classList.toggle('is-primary', state.svcP25A !== 1);
     $('svc-u1').textContent = state.svcU1;
     $('svc-u2').textContent = state.svcU2;
     renderStartup();
@@ -564,15 +566,24 @@
   }
 
   function renderBasicAv() {
-    const dimFill = $('dim-bar-fill');
-    const dimTxt = $('dim-val-text');
-    const volFill = $('vol-bar-fill');
-    const volTxt = $('vol-val-text');
+    const dimSl = $('dim-slider');
+    const volSl = $('vol-slider');
+    const muteBtn = $('btn-vol-mute');
     const scr = $('nextion-screen');
-    if (dimFill) dimFill.style.width = `${state.dimPct}%`;
-    if (dimTxt) dimTxt.textContent = `${state.dimPct}%`;
-    if (volFill) volFill.style.width = `${state.volPct}%`;
-    if (volTxt) volTxt.textContent = state.volPct === 0 ? 'Muted' : `${state.volPct}%`;
+    if (dimSl) {
+      dimSl.value = String(state.dimPct);
+      dimSl.style.setProperty('--pct', `${Math.max(0, Math.min(100, ((state.dimPct - 10) / 90) * 100))}%`);
+      dimSl.style.setProperty('--thumb-dot', '#0b5ed7');
+    }
+    if (volSl) {
+      volSl.value = String(state.volPct);
+      volSl.style.setProperty('--pct', `${state.volPct}%`);
+      volSl.style.setProperty('--thumb-dot', state.volPct === 0 ? '#7c92ad' : '#0b5ed7');
+    }
+    if (muteBtn) {
+      muteBtn.classList.toggle('is-muted', state.volPct === 0);
+      muteBtn.textContent = state.volPct === 0 ? 'Muted' : 'Mute';
+    }
     if (scr) scr.style.filter = `brightness(${0.35 + 0.65 * (state.dimPct / 100)})`;
   }
 
@@ -1318,9 +1329,11 @@
   });
   $('btn-dim-dn').addEventListener('click', () => { state.dimPct = Math.max(10, state.dimPct - 10); renderBasicAv(); });
   $('btn-dim-up').addEventListener('click', () => { state.dimPct = Math.min(100, state.dimPct + 10); renderBasicAv(); });
+  if ($('dim-slider')) $('dim-slider').addEventListener('input', e => { state.dimPct = Number(e.target.value); renderBasicAv(); });
   $('btn-vol-mute').addEventListener('click', () => { state.volPct = state.volPct > 0 ? 0 : 75; renderBasicAv(); });
   $('btn-vol-dn').addEventListener('click', () => { state.volPct = Math.max(0, state.volPct - 10); renderBasicAv(); });
   $('btn-vol-up').addEventListener('click', () => { state.volPct = Math.min(100, state.volPct + 10); renderBasicAv(); });
+  if ($('vol-slider')) $('vol-slider').addEventListener('input', e => { state.volPct = Number(e.target.value); renderBasicAv(); });
   $('btn-vol-test').addEventListener('click', () => { $('uart-log').textContent = `Speaker test chime at volume ${state.volPct}%.`; });
 
   // Disinfection Mode controls

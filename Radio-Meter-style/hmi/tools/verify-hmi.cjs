@@ -18,6 +18,12 @@ const CHK_BASE = 54;
 const PLAY_BASE = 59;
 const SAVE_BASE = 69;
 const LOGS_BASE = 76;
+const AV_BAR_BASE = 80;
+const AV_MUTE_BASE = 91;
+const DL_TAB_BASE = 93;
+const SVC_OUT_BASE = 99;
+const SVC_HEAT_BASE = 117;
+const SVC_P25_BASE = 129;
 
 const defaultPrimary = path.join(v2Root, 'hmi/build/may_ra_dong_v2.HMI');
 const defaultFallback = path.join(v2Root, 'hmi/build/may_ra_dong_v2_updated.HMI');
@@ -73,7 +79,7 @@ for (const wavName of ['0.wav', '1.wav', '2.wav']) {
   );
 }
 const picRefs = manifestRefs.filter(r => r.type === 'i');
-assert.equal(picRefs.length, 80, 'Expected exactly 80 pictures (0.i..79.i = 21 screens + 59 sprites)');
+assert.equal(picRefs.length, 133, 'Expected exactly 133 pictures (0.i..132.i = 21 screens + 112 sprites)');
 const rtcWriters = [];
 for (const p of hmi.pages) {
   for (const c of p.components) {
@@ -95,6 +101,7 @@ const globalDefs = hmi.pages[0].components
 
 const vm = createMachine(globalDefs, {});
 vm.context.recmod = 1;
+vm.context.sys0 = 0;
 vm.context.dim = 100;
 vm.context.volume = 75;
 vm.context.rtc0 = 2026; vm.context.rtc1 = 11; vm.context.rtc2 = 23;
@@ -796,10 +803,13 @@ assert.match(vm.context.log0.txt, /Completed/);
 // Test History filter tabs: initially 3 Completed, 0 Stopped
 clickHotspot(12, 'fltDone');
 assert.equal(vm.context.hFlt.val, 1);
+assert.equal(vm.context.fltDone.pic, DL_TAB_BASE + 3);
+assert.equal(vm.context.fltAll.pic, DL_TAB_BASE);
 assert.equal(vm.context.hCount.txt, '3 records');
 assert.match(vm.context.log0.txt, /Completed/);
 clickHotspot(12, 'fltStop');
 assert.equal(vm.context.hFlt.val, 2);
+assert.equal(vm.context.fltStop.pic, DL_TAB_BASE + 5);
 assert.equal(vm.context.hCount.txt, '0 records');
 assert.match(vm.context.log0.txt, /No runs recorded/);
 // Record 1 Stopped run (W31 0002 -> 0003) and re-check both filter tabs
@@ -812,10 +822,11 @@ assert.equal(vm.context.hCount.txt, '3 records');
 assert.match(vm.context.log0.txt, /Completed/);
 clickHotspot(12, 'fltAll');
 assert.equal(vm.context.hFlt.val, 0);
+assert.equal(vm.context.fltAll.pic, DL_TAB_BASE + 1);
 assert.equal(vm.context.hCount.txt, '4 records');
 vm.push(proto.encode(0x31, '0000'));
 runTimer(12, 'tmUart');
-// Test Error Log tab (page 20)
+// Test Error Log tab (page 20) + sys0 filter jump back to Completed
 clickHotspot(12, 'tabErr');
 assert.equal(vm.context.page, 20, 'tabErr must open err_log (page 20)');
 bindPage(20);
@@ -828,9 +839,13 @@ assert.equal(vm.context.btnLogs.pic, LOGS_BASE + 3, 'Error state on Data logs pa
 assert.equal(vm.context.eCount.txt, '1 error');
 assert.equal(vm.context.eCode0.txt, 'E003');
 assert.match(vm.context.eDesc0.txt, /Over-temperature/);
-clickHotspot(20, 'tabAll');
+clickHotspot(20, 'tabDone');
 assert.equal(vm.context.page, 12);
 bindPage(12);
+assert.equal(vm.context.hFlt.val, 1, 'err_log tabDone must jump into Completed filter via sys0');
+assert.equal(vm.context.fltDone.pic, DL_TAB_BASE + 3);
+assert.equal(vm.context.hCount.txt, '3 records');
+clickHotspot(12, 'fltAll');
 vm.push(proto.encode(0x31, '0000') + proto.encode(0x32, '0000'));
 runTimer(12, 'tmUart');
 assert.equal(vm.context.btnLogs.pic, LOGS_BASE + 2, 'Clearing ERROR must remove active alert badge (!)');
@@ -864,20 +879,34 @@ bindPage(3);
 clickHotspot(3, 'tabAv');
 assert.equal(vm.context.page, 19, 'tabAv must open basic_av (page 19)');
 bindPage(19);
-assert.equal(vm.context.dimVal.txt, '100%');
+assert.equal(findComp(19, 'dimVal'), undefined, 'dimVal % label must be removed');
+assert.equal(findComp(19, 'volVal'), undefined, 'volVal % label must be removed');
+assert.equal(vm.context.dimBar.pic, AV_BAR_BASE + 10);
+assert.equal(vm.context.volBar.pic, AV_BAR_BASE + 8);
+assert.equal(vm.context.volMute.pic, AV_MUTE_BASE);
 clickHotspot(19, 'dimDn');
 assert.equal(vm.context.dim, 90);
-assert.equal(vm.context.dimVal.txt, '90%');
+assert.equal(vm.context.dimBar.pic, AV_BAR_BASE + 9);
 for (let i = 0; i < 12; i++) clickHotspot(19, 'dimDn');
 assert.equal(vm.context.dim, 10, 'dim must clamp at 10%');
+assert.equal(vm.context.dimBar.pic, AV_BAR_BASE + 1);
 clickHotspot(19, 'dimUp');
 assert.equal(vm.context.dim, 20);
-assert.equal(vm.context.volVal.txt, '75%');
+assert.equal(vm.context.dimBar.pic, AV_BAR_BASE + 2);
+clickHotspot(19, 'dS5');
+assert.equal(vm.context.dim, 50);
+assert.equal(vm.context.dimBar.pic, AV_BAR_BASE + 5);
 clickHotspot(19, 'volMute');
 assert.equal(vm.context.volume, 0);
-assert.equal(vm.context.volVal.txt, 'Muted');
+assert.equal(vm.context.volBar.pic, AV_BAR_BASE);
+assert.equal(vm.context.volMute.pic, AV_MUTE_BASE + 1);
 clickHotspot(19, 'volMute');
 assert.equal(vm.context.volume, 75);
+assert.equal(vm.context.volBar.pic, AV_BAR_BASE + 8);
+assert.equal(vm.context.volMute.pic, AV_MUTE_BASE);
+clickHotspot(19, 'vS4');
+assert.equal(vm.context.volume, 40);
+assert.equal(vm.context.volBar.pic, AV_BAR_BASE + 4);
 vm.sounds.length = 0;
 clickHotspot(19, 'volTest');
 assert.deepEqual(vm.sounds, [{ ch: 1, id: 1, loop: 0 }], 'volTest must emit ready chime');
@@ -905,29 +934,36 @@ vm.push([
   proto.encode(0x5C, '4,0,0,1')
 ].join(''));
 for (let i = 0; i < 4; i++) runTimer(13, 'tmUart');
-assert.equal(vm.context.p1Btn.txt, 'P1: ON');
-assert.equal(vm.context.p3Btn.txt, 'P3: ON');
-assert.equal(vm.context.fanBtn.txt, 'Fan P1.29: ON');
-assert.equal(vm.context.ledGBtn.txt, 'Run LED: ON');
+assert.equal(vm.context.p1Btn.pic, SVC_OUT_BASE + 1);
+assert.equal(vm.context.p2Btn.pic, SVC_OUT_BASE + 2);
+assert.equal(vm.context.p3Btn.pic, SVC_OUT_BASE + 5);
+assert.equal(vm.context.fanBtn.pic, SVC_OUT_BASE + 11);
+assert.equal(vm.context.ledGBtn.pic, SVC_OUT_BASE + 15);
+assert.equal(vm.context.h50.pic, SVC_HEAT_BASE + 5);
+assert.equal(vm.context.hOff.pic, SVC_HEAT_BASE);
 assert.equal(vm.context.hStat.txt, 'Mode: Direct PWM | Duty: 50%');
 
 vm.tx.length = 0;
 pressDown(13, 'p2Btn');
 clickHotspot(13, 'p2Btn');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x61, '21'));
-assert.equal(vm.context.p2Btn.txt, 'P2: ON');
+assert.equal(vm.context.p2Btn.pic, SVC_OUT_BASE + 3);
 
 vm.tx.length = 0;
 clickHotspot(13, 'hDual');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x62, '20500100000500'));
+assert.equal(vm.context.hDual.pic, SVC_HEAT_BASE + 11);
+assert.equal(vm.context.h50.pic, SVC_HEAT_BASE + 4);
 assert.match(vm.context.hStat.txt, /Dual/);
 
 vm.tx.length = 0;
 clickHotspot(13, 'btnStop');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x60, '0000'));
-assert.equal(vm.context.p1Btn.txt, 'P1: OFF');
-assert.equal(vm.context.p2Btn.txt, 'P2: OFF');
-assert.equal(vm.context.fanBtn.txt, 'Fan P1.29: OFF');
+assert.equal(vm.context.p1Btn.pic, SVC_OUT_BASE);
+assert.equal(vm.context.p2Btn.pic, SVC_OUT_BASE + 2);
+assert.equal(vm.context.fanBtn.pic, SVC_OUT_BASE + 10);
+assert.equal(vm.context.hOff.pic, SVC_HEAT_BASE + 1);
+assert.equal(vm.context.hDual.pic, SVC_HEAT_BASE + 10);
 assert.equal(vm.context.hStat.txt, 'Mode: OFF | Duty: 0%');
 
 // Test W5D Dual T / Ton RX + hDual + perUp / tonDn / perDn clamp TX
@@ -980,11 +1016,23 @@ assert.equal(vm.context.page, 15);
 bindPage(15);
 assert.equal(vm.context.eepVal.txt, '0x50 ACK | Bus:1/1 | RW:PASS');
 assert.equal(vm.context.p25Val.txt, 'ARM Up L:1/1 IRQ:0 OK');
+assert.equal(vm.context.p25Arm.pic, SVC_P25_BASE + 1);
+assert.equal(vm.context.p25Dis.pic, SVC_P25_BASE + 2);
 assert.equal(vm.context.u1Val.txt, 'TX:128 RX:14 ERR:0 OK');
 assert.equal(vm.context.u2Val.txt, 'TX:4 RX:0 ERR:0 OK');
 vm.tx.length = 0;
 clickHotspot(15, 'eepRun');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x64, '1'));
+vm.tx.length = 0;
+clickHotspot(15, 'p25Dis');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x65, '0'));
+assert.equal(vm.context.p25Arm.pic, SVC_P25_BASE);
+assert.equal(vm.context.p25Dis.pic, SVC_P25_BASE + 3);
+vm.tx.length = 0;
+clickHotspot(15, 'p25Arm');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x65, '1'));
+assert.equal(vm.context.p25Arm.pic, SVC_P25_BASE + 1);
+assert.equal(vm.context.p25Dis.pic, SVC_P25_BASE + 2);
 vm.tx.length = 0;
 clickHotspot(15, 'p25Clr');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x65, '2'));

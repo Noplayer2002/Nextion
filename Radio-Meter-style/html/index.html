@@ -413,10 +413,11 @@
                 <span class="card-kicker">SCREEN BRIGHTNESS</span>
                 <div class="av-row">
                   <span class="av-label">☀️ Backlight</span>
+                  <span class="av-aux-spacer" aria-hidden="true"></span>
                   <button type="button" class="med-btn av-step-btn" id="btn-dim-dn">−</button>
-                  <div class="av-bar-track"><div class="av-bar-fill" id="dim-bar-fill" style="width:100%"></div></div>
+                  <input type="range" class="av-slider" id="dim-slider" min="10" max="100" step="10" value="100" aria-label="Screen brightness">
                   <button type="button" class="med-btn av-step-btn" id="btn-dim-up">+</button>
-                  <div class="av-val-well" id="dim-val-text">100%</div>
+                  <span class="av-aux-spacer-r" aria-hidden="true"></span>
                 </div>
               </div>
               <div class="panel-card av-card">
@@ -425,10 +426,9 @@
                   <span class="av-label">🔊 Audio</span>
                   <button type="button" class="med-btn av-aux-btn" id="btn-vol-mute">Mute</button>
                   <button type="button" class="med-btn av-step-btn" id="btn-vol-dn">−</button>
-                  <div class="av-bar-track"><div class="av-bar-fill" id="vol-bar-fill" style="width:75%"></div></div>
+                  <input type="range" class="av-slider" id="vol-slider" min="0" max="100" step="10" value="75" aria-label="Speaker volume">
                   <button type="button" class="med-btn av-step-btn" id="btn-vol-up">+</button>
-                  <div class="av-val-well" id="vol-val-text">75%</div>
-                  <button type="button" class="med-btn is-primary av-aux-btn" id="btn-vol-test">Test</button>
+                  <button type="button" class="med-btn is-primary av-aux-btn-r" id="btn-vol-test">Test</button>
                 </div>
               </div>
             </div>
@@ -783,7 +783,7 @@
                     <div class="svc-readout-well" id="svc-p25">--</div>
                     <div class="svc-quad-row">
                       <button type="button" class="med-btn is-primary" id="svc-p25-arm" data-svcp25="1">Arm</button>
-                      <button type="button" class="med-btn" data-svcp25="0">Disarm</button>
+                      <button type="button" class="med-btn" id="svc-p25-dis" data-svcp25="0">Disarm</button>
                       <button type="button" class="med-btn" data-svcp25="3">Pull</button>
                       <button type="button" class="med-btn" data-svcp25="2">Clear</button>
                     </div>
