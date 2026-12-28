@@ -940,6 +940,34 @@ body {
 .startup-fill.is-warn { background: #b4690e; }
 .startup-enter-btn { height: 100%; font-size: 14px; font-weight: 800; }
 
+/* FULL-SCREEN DARK SLEEP OVERLAY (tap anywhere to wake) */
+.sleep-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  background: #070c14;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+}
+.sleep-overlay[hidden] { display: none; }
+.sleep-wake-pill {
+  width: 320px;
+  height: 84px;
+  border-radius: 16px;
+  background: #0d1624;
+  border: 1.8px solid #1f3047;
+  color: #5a7394;
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* SHARED BOTTOM ACTION & STATUS BAR (50px) */
 .hmi-footer {
   height: 50px;

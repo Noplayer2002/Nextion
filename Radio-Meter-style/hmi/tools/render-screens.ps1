@@ -1543,6 +1543,32 @@ function Render-ErrLog([bool]$withSampleText, [string]$outFile) {
     $g.Dispose(); $bmp.Dispose()
 }
 
+function Render-Sleep([bool]$withSampleText, [string]$outFile) {
+    $bmp, $g = New-BaseCanvas
+    $bgB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#070C14'))
+    $g.FillRectangle($bgB, 0, 0, 800, 480)
+    $bgB.Dispose()
+
+    # Subtle dark centered WAKE UP pill (entire 800x480 screen is clickable)
+    $pill = New-RoundedRect 240 198 320 84 16
+    $pillBg = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0D1624'))
+    $pillPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#1F3047'), 1.8)
+    $g.FillPath($pillBg, $pill)
+    $g.DrawPath($pillPen, $pill)
+    $pillBg.Dispose(); $pillPen.Dispose(); $pill.Dispose()
+
+    $fWake = [Drawing.Font]::new('Segoe UI', 40, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $bWake = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#5A7394'))
+    $sf = [Drawing.StringFormat]::new()
+    $sf.Alignment = [Drawing.StringAlignment]::Center
+    $sf.LineAlignment = [Drawing.StringAlignment]::Center
+    $g.DrawString('WAKE UP', $fWake, $bWake, [Drawing.RectangleF]::new(240, 198, 320, 84), $sf)
+    $fWake.Dispose(); $bWake.Dispose(); $sf.Dispose()
+
+    Save-Canvas $bmp $outFile
+    $g.Dispose(); $bmp.Dispose()
+}
+
 function Draw-StopAllButton($g, [single]$x, [single]$y, [single]$w, [single]$h) {
     $shPath = New-RoundedRect ($x + 1) ($y + 2) $w $h 4.5
     $shBrush = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(90, 20, 10, 12))
@@ -2478,6 +2504,7 @@ Render-Startup $false 'startup.png'
 Render-Disinfect $false 'disinfect.png'
 Render-BasicAv $false 'basic_av.png'
 Render-ErrLog $false 'err_log.png'
+Render-Sleep $false 'standby.png'
 if ($WithPreviews) {
     Render-Home $true 'home-preview.png'
     Render-Menu $true 'menu-preview.png'
@@ -2500,7 +2527,8 @@ if ($WithPreviews) {
     Render-Disinfect $true 'disinfect-preview.png'
     Render-BasicAv $true 'basic_av-preview.png'
     Render-ErrLog $true 'err_log-preview.png'
-    Write-Output 'Rendered 21 production PNGs + 21 previews + 112 sprites.'
+    Render-Sleep $true 'standby-preview.png'
+    Write-Output 'Rendered 22 production PNGs + 22 previews + 98 sprites.'
 } else {
-    Write-Output 'Rendered 21 production PNGs + 112 sprites.'
+    Write-Output 'Rendered 22 production PNGs + 98 sprites.'
 }

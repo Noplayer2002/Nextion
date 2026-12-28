@@ -600,6 +600,8 @@
       muteBtn.textContent = state.volPct === 0 ? 'Muted' : 'Mute';
     }
     if (scr) scr.style.filter = `brightness(${0.22 + 0.78 * (state.dimPct / 100)})`;
+    const slpOv = $('sleep-overlay');
+    if (slpOv) slpOv.hidden = !state.sleepDimmed;
     const slpEl = $('slp-val');
     if (slpEl) slpEl.textContent = state.sleepMin === 0 ? 'OFF' : `${state.sleepMin} min`;
   }
@@ -608,6 +610,8 @@
     if (state.sleepDimmed) {
       state.dimPct = state.savedDimPct;
       state.sleepDimmed = false;
+      const slpOv = $('sleep-overlay');
+      if (slpOv) slpOv.hidden = true;
       if (updateBasic) renderBasicAv();
     }
     state.idleSec = 0;
@@ -806,7 +810,7 @@
       state.hadTimer = [false, false];
       renderTimers();
     }
-    if (state.fsmCode === '0004' && code !== '0004') {
+    if ((state.fsmCode === '0004' && code !== '0004') || code === '0003') {
       restoreSleepDim(true);
     }
     state.fsmCode = code;
@@ -1410,6 +1414,15 @@
     restoreSleepDim(true);
     $('uart-log').textContent = `Auto-Sleep STANDBY (T1) = ${state.sleepMin} min`;
   });
+  if ($('sleep-overlay')) {
+    $('sleep-overlay').addEventListener('click', () => {
+      restoreSleepDim(true);
+      sendServiceCmd(0x60, '0002', 'WAKE UP (tap sleep screen)');
+      showPage('home');
+      renderAll();
+    });
+  }
+
   if ($('btn-home-stop-all')) {
     $('btn-home-stop-all').addEventListener('click', () => {
       restoreSleepDim(true);

@@ -131,22 +131,22 @@ function applyTempColorLines(globalValName, targetText) {
   ];
 }
 
-// Header icon sprite base picture IDs (placed right after 21 screen PNGs at picId 0..20)
-const WIFI_BASE = 21; // 21..24: wifi_0..3
-const USB_BASE = 25;  // 25..28: usb_unknown, usb_0, usb_1, usb_2
-const WL_BASE = 29;         // 29: unknown; 30..33: wl_0..3_blue (5 sprites total)
-const LED_BASE = 34;        // 34: dim, 35: green, 36: yellow, 37: red
-const CHK_BASE = 38;        // 38: wait, 39: run, 40: ok, 41: err, 42: warn
-const PLAY_BASE = 43;       // 43..52: ready/down/locked/stop/done/done_sm/cont_sm
-const SAVE_BASE = 53;       // 53..59: up/down/wait/ok/ok_dim/err/err_dim
-const LOGS_BASE = 60;       // 60: normal, 61: alert (!), 62: active, 63: active_alert (!)
-const AV_BAR_BASE = 64;     // 64..74: av_bar_0..10 (340x36 slider sprites)
-const AV_MUTE_BASE = 75;    // 75: av_mute_off, 76: av_mute_on (66x42)
-const DL_TAB_BASE = 77;     // 77..82: dl_all/done/stop x off/on
-const SVC_OUT_BASE = 83;    // 83..100: svc_p1..5, fan, drn, ledg, ledr x off/on
-const SVC_HEAT_BASE = 101;  // 101..112: svc_h_off/25/50/75/100/dual x off/on
-const SVC_P25_BASE = 113;   // 113..116: svc_arm/dis x off/on
-const HOME_STOP_BASE = 117; // 117: home_stop_all, 118: home_wake (136x38)
+// Header icon sprite base picture IDs (placed right after 22 screen PNGs at picId 0..21)
+const WIFI_BASE = 22; // 22..25: wifi_0..3
+const USB_BASE = 26;  // 26..29: usb_unknown, usb_0, usb_1, usb_2
+const WL_BASE = 30;         // 30: unknown; 31..34: wl_0..3_blue (5 sprites total)
+const LED_BASE = 35;        // 35: dim, 36: green, 37: yellow, 38: red
+const CHK_BASE = 39;        // 39: wait, 40: run, 41: ok, 42: err, 43: warn
+const PLAY_BASE = 44;       // 44..53: ready/down/locked/stop/done/done_sm/cont_sm
+const SAVE_BASE = 54;       // 54..60: up/down/wait/ok/ok_dim/err/err_dim
+const LOGS_BASE = 61;       // 61: normal, 62: alert (!), 63: active, 64: active_alert (!)
+const AV_BAR_BASE = 65;     // 65..75: av_bar_0..10 (340x36 slider sprites)
+const AV_MUTE_BASE = 76;    // 76: av_mute_off, 77: av_mute_on (66x42)
+const DL_TAB_BASE = 78;     // 78..83: dl_all/done/stop x off/on
+const SVC_OUT_BASE = 84;    // 84..101: svc_p1..5, fan, drn, ledg, ledr x off/on
+const SVC_HEAT_BASE = 102;  // 102..113: svc_h_off/25/50/75/100/dual x off/on
+const SVC_P25_BASE = 114;   // 114..117: svc_arm/dis x off/on
+const HOME_STOP_BASE = 118; // 118: home_stop_all, 119: home_wake (136x38)
 const COL_AMBER = 49857;    // #C25A0A thermal sanitization action button
 
 // gSleep = savedDim10 * 10000000 + sleepMin * 10000 + idleSec (0 = Auto-Sleep OFF)
@@ -1020,6 +1020,10 @@ function buildUartParserLines(pageRenderLines) {
     {
     ${resetIdleLines().join('\n')}
     }
+    if(${H('rxNum')}==3)
+    {
+    ${resetIdleLines().join('\n')}
+    }
     if(${H('gState')}==5&&${H('rxNum')}==0)
     {
     ${AUDIO_READY}
@@ -1371,6 +1375,7 @@ function ageTickLines(pageRenderLines) {
     `${H('gSleep')}=nTmp.val+nSec.val`,
     `dim=15`,
     ...txFixed(0x60, '0000'),
+    `page 21`,
     `}`,
     `}else`, `{`,
     ...clearIdleOnlyLines(),
@@ -3259,7 +3264,29 @@ const errLogComps = [
 ];
 event(errLogComps[0], 'codesloadend', ['recmod=1', ...clockLines, ...renderErrLogLines()]);
 
-// ==================== SERIALIZE & SEAL (21 PAGES + 56 ICON SPRITES) ====================
+// ==================== PAGE 21: FULL-SCREEN STANDBY WAKE (pic = 21) ====================
+const standbyComps = [
+  pageRoot('standby'),
+  (() => {
+    const bgWake = apply(picture(21), { objname: 'btnWake', vscope: 0 });
+    event(bgWake, 'codesdown', [AUDIO_TOUCH]);
+    event(bgWake, 'codesup', [
+      ...resetIdleLines(),
+      ...txFixed(0x60, '0002'),
+      'page 0'
+    ]);
+    return bgWake;
+  })(),
+  number('nTmp', 0), number('nMin', 0), number('nSec', 0),
+  number('rxF0', 0), number('rxF1', 0), number('rxF2', 0), number('rxF3', 0), number('rxF4', 0), number('rxF5', 0),
+  strVar('tmpTime', '', 32), strVar('tmpPay', '', 64), strVar('tmpCh', ' ', 4),
+  timer('tmUart', 50, buildUartParserLines([
+    `if(${H('gSleep')}<10000000)`, `{`, `page 0`, `}`
+  ]))
+];
+event(standbyComps[0], 'codesloadend', ['recmod=1']);
+
+// ==================== SERIALIZE & SEAL (22 PAGES + 98 ICON SPRITES) ====================
 const pageDefs = [
   ['home', homeComps],
   ['menu', menuComps],
@@ -3281,7 +3308,8 @@ const pageDefs = [
   ['startup', startupComps],
   ['disinfect', disinfectComps],
   ['basic_av', basicAvComps],
-  ['err_log', errLogComps]
+  ['err_log', errLogComps],
+  ['standby', standbyComps]
 ];
 
 const pages = pageDefs.map(([pageName, comps], idx) => {

@@ -6,6 +6,12 @@ const hmiPath = process.argv[2] || path.resolve(__dirname, '../build/may_ra_dong
 const hmi = readHmi(hmiPath);
 
 const fontMinHeight = { 3: 18, 4: 24, 5: 32, 6: 72, 7: 88, 8: 48 };
+const reservedNames = new Set([
+  'sleep', 'dim', 'dims', 'baud', 'bauds', 'bkcmd', 'delay', 'dp', 'page',
+  'recmod', 'volume', 'wup', 'thsp', 'thup', 'ussp', 'usup', 'sendxy',
+  'sys0', 'sys1', 'sys2', 'rtc0', 'rtc1', 'rtc2', 'rtc3', 'rtc4', 'rtc5', 'rtc6',
+  'usize', 'rand', 'spax', 'spay', 'thc', 'thdra'
+]);
 let issueCount = 0;
 const report = (tag, comp, kind, idx, line, detail = '') => {
   issueCount++;
@@ -23,11 +29,17 @@ for (const page of hmi.pages) {
   if (!page.name || page.name.length < 1 || page.name.length > 14) {
     report('PAGE_NAME_LEN', page.name || '<empty>', 'page', 0, `len=${(page.name || '').length}`);
   }
+  if (reservedNames.has((page.name || '').toLowerCase())) {
+    report('RESERVED_NAME', page.name, 'page', 0, 'Nextion reserved keyword');
+  }
   const compNames = new Set();
   for (const c of page.components) {
     const n = c.attributes.objname || '';
     if (n.length < 1 || n.length > 14) {
       report('OBJNAME_LEN', n || '<empty>', 'att', 0, `min 1 max 14, got ${n.length}`);
+    }
+    if (c.index > 0 && reservedNames.has(n.toLowerCase())) {
+      report('RESERVED_NAME', `${page.name}.${n}`, 'att', 0, 'Nextion reserved keyword');
     }
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(n)) {
       report('OBJNAME_CHAR', n, 'att', 0, 'invalid identifier chars');
@@ -52,9 +64,9 @@ for (const page of hmi.pages) {
     }
   }
 
-  // Check for identical-bounds overlap (matches Nextion Editor "Component overlap")
+  // Check for identical-bounds overlap (matches Nextion Editor "Component overlap", incl. bg)
   // and full bounding-box intersection on Service pages (svc_out, svc_sens, svc_bus)
-  const visibleComps = page.components.filter(c => c.index > 1 && c.attributes.w !== undefined && c.attributes.h !== undefined);
+  const visibleComps = page.components.filter(c => c.index > 0 && c.attributes.w !== undefined && c.attributes.h !== undefined);
   const checkIntersect = page.name.startsWith('svc_') || page.name === 'startup';
   for (let i = 0; i < visibleComps.length; i++) {
     const a = visibleComps[i].attributes;
@@ -62,7 +74,7 @@ for (const page of hmi.pages) {
       const b = visibleComps[j].attributes;
       if (a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h) {
         report('COMP_OVERLAP', `${page.name}.${a.objname}&${b.objname}`, 'att', 0, `${a.x},${a.y} ${a.w}x${a.h}`);
-      } else if (checkIntersect) {
+      } else if (checkIntersect && visibleComps[i].index > 1 && visibleComps[j].index > 1) {
         const hitX = a.x < b.x + b.w && b.x < a.x + a.w;
         const hitY = a.y < b.y + b.h && b.y < a.y + a.h;
         if (hitX && hitY) {

@@ -10,21 +10,21 @@ const { readHmi } = require(path.join(toolsRef, 'read-hmi.cjs'));
 const proto = require(path.join(toolsRef, 'protocol.js'));
 const { createMachine, register } = require(path.join(toolsRef, 'nextion-script-vm.cjs'));
 
-const WIFI_BASE = 21;
-const USB_BASE = 25;
-const WL_BASE = 29;
-const LED_BASE = 34;
-const CHK_BASE = 38;
-const PLAY_BASE = 43;
-const SAVE_BASE = 53;
-const LOGS_BASE = 60;
-const AV_BAR_BASE = 64;
-const AV_MUTE_BASE = 75;
-const DL_TAB_BASE = 77;
-const SVC_OUT_BASE = 83;
-const SVC_HEAT_BASE = 101;
-const SVC_P25_BASE = 113;
-const HOME_STOP_BASE = 117;
+const WIFI_BASE = 22;
+const USB_BASE = 26;
+const WL_BASE = 30;
+const LED_BASE = 35;
+const CHK_BASE = 39;
+const PLAY_BASE = 44;
+const SAVE_BASE = 54;
+const LOGS_BASE = 61;
+const AV_BAR_BASE = 65;
+const AV_MUTE_BASE = 76;
+const DL_TAB_BASE = 78;
+const SVC_OUT_BASE = 84;
+const SVC_HEAT_BASE = 102;
+const SVC_P25_BASE = 114;
+const HOME_STOP_BASE = 118;
 
 const defaultPrimary = path.join(v2Root, 'hmi/build/may_ra_dong_v2.HMI');
 const defaultFallback = path.join(v2Root, 'hmi/build/may_ra_dong_v2_updated.HMI');
@@ -39,14 +39,14 @@ const crcRes = crc.validate(raw);
 assert.equal(crcRes.valid, true, 'HMI CRC validation failed: ' + JSON.stringify(crcRes));
 
 const hmi = readHmi(hmiPath);
-assert.equal(hmi.pages.length, 21, 'Expected 21 pages');
+assert.equal(hmi.pages.length, 22, 'Expected 22 pages');
 for (const p of hmi.pages) {
   assert.ok(p.components.length <= 250, `Page ${p.name} exceeds 250 components (${p.components.length})`);
 }
 assert.ok(hmi.pages[0].components.length <= 160, `home should stay well below 250 components, got ${hmi.pages[0].components.length}`);
 assert.deepEqual(
   hmi.pages.map(p => p.name),
-  ['home', 'menu', 'network', 'datetime', 'cal_oper', 'cal_sens', 'cal_pid', 'cal_edit', 'rtc_time', 'rtc_date', 'rtc_key', 'info', 'history', 'svc_out', 'svc_sens', 'svc_bus', 'welcome', 'startup', 'disinfect', 'basic_av', 'err_log']
+  ['home', 'menu', 'network', 'datetime', 'cal_oper', 'cal_sens', 'cal_pid', 'cal_edit', 'rtc_time', 'rtc_date', 'rtc_key', 'info', 'history', 'svc_out', 'svc_sens', 'svc_bus', 'welcome', 'startup', 'disinfect', 'basic_av', 'err_log', 'standby']
 );
 for (let pg = 0; pg <= 6; pg++) {
   assert.equal(
@@ -84,7 +84,7 @@ for (const wavName of ['0.wav', '1.wav', '2.wav']) {
   );
 }
 const picRefs = manifestRefs.filter(r => r.type === 'i');
-assert.equal(picRefs.length, 119, 'Expected exactly 119 pictures (0.i..118.i = 21 screens + 98 sprites)');
+assert.equal(picRefs.length, 120, 'Expected exactly 120 pictures (0.i..119.i = 22 screens + 98 sprites)');
 const rtcWriters = [];
 for (const p of hmi.pages) {
   for (const c of p.components) {
@@ -984,19 +984,33 @@ runTimer(19, 'tmClk');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x60, '0000'), 'Auto-Sleep T1 expiry must send W60=0000');
 assert.equal(vm.context.dim, 15, 'Auto-Sleep T1 expiry must dim screen to 15%');
 assert.equal(vm.home.gSleep.val, 80150000, 'Auto-Sleep T1 expiry must pack savedDim10=8 and T1=15');
-// Leaving STANDBY (e.g. Wake button / W31!=0004) must restore brightness
+assert.equal(vm.context.page, 21, 'Auto-Sleep T1 expiry must jump to full-screen sleep page 21');
+// On sleep page 21: W31=0004 keeps sleep dimmed; full-screen btnWake (800x480) wakes & restores brightness
+bindPage(21);
+const wakeComp = findComp(21, 'btnWake');
+assert.ok(wakeComp && wakeComp.attributes.x === 0 && wakeComp.attributes.y === 0 && wakeComp.attributes.w === 800 && wakeComp.attributes.h === 480, 'btnWake must cover entire 800x480 screen');
 vm.push(proto.encode(0x31, '0004'));
-runTimer(19, 'tmUart');
-vm.context.rtc5 = (vm.home.rxSecond.val + 1) % 60;
-runTimer(19, 'tmClk');
-assert.equal(vm.context.dim, 15, 'Dim must remain 15% while staying in STANDBY');
-clickHotspot(19, 'btnHome');
-bindPage(0);
+runTimer(21, 'tmUart');
+assert.equal(vm.context.page, 21, 'W31=0004 must keep device on sleep page 21');
+assert.equal(vm.context.dim, 15, 'Dim must remain 15% while sleeping');
 vm.tx.length = 0;
-clickHotspot(0, 'btnStopAll');
-assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x60, '0002'), 'WAKE UP must send W60=0002');
-assert.equal(vm.context.dim, 80, 'WAKE UP must restore saved brightness 80%');
-assert.equal(vm.home.gSleep.val, 150000, 'WAKE UP must preserve Auto-Sleep T1=15 min');
+pressDown(21, 'btnWake');
+clickHotspot(21, 'btnWake');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x60, '0002'), 'Full-screen tap on sleep must send W60=0002');
+assert.equal(vm.context.dim, 80, 'Full-screen tap on sleep must restore saved brightness 80%');
+assert.equal(vm.home.gSleep.val, 150000, 'Wake from sleep must preserve Auto-Sleep T1=15 min');
+assert.equal(vm.context.page, 0, 'Wake from sleep must return to Home (page 0)');
+// Verify incoming fatal ERROR (W31=0003) auto-wakes sleep page 21 back to Home
+vm.home.gSleep.val = 80150000;
+vm.context.dim = 15;
+bindPage(21);
+vm.push(proto.encode(0x31, '0003'));
+runTimer(21, 'tmUart');
+assert.equal(vm.context.dim, 80, 'Fatal ERROR during sleep must restore brightness');
+assert.equal(vm.context.page, 0, 'Fatal ERROR during sleep must wake back to Home (page 0)');
+bindPage(0);
+vm.push(proto.encode(0x31, '0000'));
+runTimer(0, 'tmUart');
 clickHotspot(0, 'btnMenu');
 bindPage(1);
 clickHotspot(1, 'navDate');
@@ -1141,7 +1155,7 @@ clickHotspot(15, 'uPing');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x66, '1'));
 
 // Robustness checks: codesloadend recmod=1, garbage + bad-LRC + split-frame recovery, CSV edge cases, W33 mask
-for (const pgIdx of [0, 13, 14, 15, 16, 17]) {
+for (const pgIdx of [0, 13, 14, 15, 16, 17, 21]) {
   vm.context.recmod = 0;
   bindPage(pgIdx);
   assert.equal(vm.context.recmod, 1, `codesloadend on page ${pgIdx} must set recmod=1`);
