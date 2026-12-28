@@ -327,10 +327,22 @@ body {
 .pillar-title {
   font-size: 18px; font-weight: 800; color: #1c5b8c; margin-bottom: 4px;
 }
-.pillar-divider { width: 136px; height: 1px; background: #b5c6da; margin: 10px 0; }
+.pillar-divider { width: 136px; height: 1px; background: #b5c6da; margin: 7px 0; }
 .temp-box {
-  width: 136px; height: 92px; background: #c5d4e6; border: 1.5px solid #48648b; border-radius: 8px;
-  display: grid; place-items: center; font-size: 44px; font-weight: 700; color: #0b192e; font-variant-numeric: tabular-nums;
+  width: 136px; height: 74px; background: #c5d4e6; border: 1.5px solid #48648b; border-radius: 8px;
+  display: grid; place-items: center; font-size: 40px; font-weight: 700; color: #0b192e; font-variant-numeric: tabular-nums;
+}
+.home-stop-btn {
+  width: 136px; height: 34px; margin-top: 8px; font-size: 13px; font-weight: 800; padding: 0;
+  border-radius: 6px; letter-spacing: 0.4px;
+}
+.home-stop-btn.is-stop {
+  background: linear-gradient(180deg, #e03b48, #a61e24);
+  border-color: #680f14; color: #fff;
+}
+.home-stop-btn.is-wake {
+  background: linear-gradient(180deg, #24a159, #147a3e);
+  border-color: #0e522a; color: #fff;
 }
 .temp-box.temp-blue span { color: #0b5ed7; }
 .temp-box.temp-green span { color: #198754; }
@@ -665,14 +677,20 @@ body {
 
 /* BASIC SETTINGS: DISPLAY & SOUND + DISINFECTION MODE */
 .basic-tab { min-width: 196px; height: 32px; }
-.basic-av-panel { flex: 1; display: flex; flex-direction: column; gap: 14px; }
+.basic-av-panel { flex: 1; display: flex; flex-direction: column; gap: 8px; }
 .basic-av-panel[hidden], .dt-center-card[hidden] { display: none; }
-.av-card { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 14px 20px; }
+.av-card { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 8px 18px; }
 .av-row { display: flex; align-items: center; gap: 10px; }
 .av-label { font-size: 16px; font-weight: 800; color: #0c1b30; width: 102px; flex-shrink: 0; }
-.av-step-btn { width: 54px; height: 44px; font-size: 20px; padding: 0; flex-shrink: 0; }
-.av-aux-btn, .av-aux-spacer { width: 68px; height: 44px; font-size: 13px; padding: 0; flex-shrink: 0; }
-.av-aux-btn-r, .av-aux-spacer-r { width: 72px; height: 44px; font-size: 13px; padding: 0; flex-shrink: 0; }
+.av-step-btn { width: 54px; height: 38px; font-size: 20px; padding: 0; flex-shrink: 0; }
+.av-aux-btn, .av-aux-spacer { width: 68px; height: 38px; font-size: 13px; padding: 0; flex-shrink: 0; }
+.av-aux-btn-r, .av-aux-spacer-r { width: 72px; height: 38px; font-size: 13px; padding: 0; flex-shrink: 0; }
+.av-sleep-row { justify-content: space-between; }
+.av-slp-btn { flex: 1; height: 38px; font-size: 13px; font-weight: 700; padding: 0; }
+.av-slp-btn.is-active {
+  background: linear-gradient(180deg, #1d5796, #0f3864);
+  border-color: #09213c; color: #fff;
+}
 .av-aux-btn.is-muted {
   background: linear-gradient(180deg, #e03b48, #a61e24);
   border-color: #680f14; color: #fff;

@@ -135,8 +135,15 @@ const AV_MUTE_BASE = 91;  // 91: av_mute_off, 92: av_mute_on (66x46)
 const DL_TAB_BASE = 93;   // 93..98: dl_all/done/stop x off/on
 const SVC_OUT_BASE = 99;  // 99..116: svc_p1..5, fan, drn, ledg, ledr x off/on
 const SVC_HEAT_BASE = 117;// 117..128: svc_h_off/25/50/75/100/dual x off/on
-const SVC_P25_BASE = 129; // 129..132: svc_arm/dis x off/on
-const COL_AMBER = 49857; // #C25A0A thermal sanitization action button
+const SVC_P25_BASE = 129;   // 129..132: svc_arm/dis x off/on
+const HOME_STOP_BASE = 133; // 133: home_stop_all, 134: home_wake (136x38)
+const SLEEP_BASE = 135;     // 135..144: slp_off/15/30/60/120 x 0/1 (96x42)
+const COL_AMBER = 49857;    // #C25A0A thermal sanitization action button
+
+const resetIdleLines = () => [
+  `nTmp.val=${H('gSleep')}/100000`,
+  `${H('gSleep')}=nTmp.val*100000`
+];
 
 const txFixed = (fc, pay) => [
   `${HT('cfgTx')}="${proto.encode(fc, pay).slice(0, -2)}"`,
@@ -186,7 +193,7 @@ function ledColorPicLines() {
   return [
     `stLed.pic=${LED_BASE + 3}`,
     `if(${H('gState')}==0||${H('gState')}==2)`, `{`, `stLed.pic=${LED_BASE + 1}`, `}`,
-    `if(${H('gState')}==4)`, `{`, `stLed.pic=${LED_BASE + 1}`, `}`,
+    `if(${H('gState')}==4)`, `{`, `stLed.pic=${LED_BASE}`, `}`,
     `if(${H('gState')}==1||${H('gState')}==5)`, `{`, `stLed.pic=${LED_BASE + 2}`, `}`,
     `if(${H('gState')}==6)`, `{`, `stLed.pic=${LED_BASE + 2}`, `}`
   ];
@@ -195,7 +202,8 @@ function ledColorPicLines() {
 function renderHeaderLines(isLogsPage = false) {
   return [
     `stDev.txt="ERROR"`,
-    `if(${H('gState')}==0||${H('gState')}==4)`, `{`, `stDev.txt="READY"`, `}`,
+    `if(${H('gState')}==0)`, `{`, `stDev.txt="READY"`, `}`,
+    `if(${H('gState')}==4)`, `{`, `stDev.txt="STANDBY"`, `}`,
     `if(${H('gState')}==1)`, `{`, `stDev.txt="INITIALIZING"`, `}`,
     `if(${H('gState')}==2)`, `{`, `stDev.txt="RUNNING"`, `}`,
     `if(${H('gState')}==5)`, `{`, `stDev.txt="WARM UP"`, `}`,
@@ -450,6 +458,8 @@ function renderHomeDisplaysLines() {
     `if(${H('cfgResult')}==3)`, `{`, `saveNotice.txt="Out of range"`, `}`,
     `if(${H('cfgResult')}==4)`, `{`, `saveNotice.txt="Adjust SP first"`, `}`,
     ...renderHomeSaveBtnLines(),
+    `btnStopAll.pic=${HOME_STOP_BASE}`,
+    `if(${H('gState')}==4)`, `{`, `btnStopAll.pic=${HOME_STOP_BASE + 1}`, `}`,
     ...renderOpChipLines(),
     // 4. Zone A & Zone B (render Play/Pause/TIME normally, or toggleable barcode list if open)
     `if(bcOpenA.val==0)`, `{`,
@@ -945,7 +955,7 @@ function buildUartParserLines(pageRenderLines) {
     {
     ${HT('hist0')}+="--"
     }
-    if(${H('rxNum')}==0||${H('rxNum')}==4)
+    if(${H('rxNum')}==0||${H('rxNum')}==6)
     {
     ${HT('hist0')}+="   Completed"
     ${H('histKind')}=${H('histKind')}*2
@@ -991,7 +1001,7 @@ function buildUartParserLines(pageRenderLines) {
     ${H('gRun')}=1
     }
     }
-    if(${H('rxNum')}==3)
+    if(${H('rxNum')}==3||${H('rxNum')}==4)
     {
     ${H('gRunA')}=0
     ${H('gRunB')}=0
@@ -1001,10 +1011,6 @@ function buildUartParserLines(pageRenderLines) {
     ${H('gHadTimer')}=0
     }
     if(${H('gState')}==5&&${H('rxNum')}==0)
-    {
-    ${AUDIO_READY}
-    }
-    if(${H('gState')}!=4&&${H('rxNum')}==4)
     {
     ${AUDIO_READY}
     }
@@ -1334,6 +1340,24 @@ function ageTickLines(pageRenderLines) {
     `}`,
     `}`,
     ...syncGlobalRunLines(),
+    // Auto-Sleep STANDBY (T1): gSleep = sleepMin * 100000 + idleSec
+    `if(${H('gSleep')}>=100000)`, `{`,
+    `nMin.val=0`,
+    `if(${H('gState')}==0||${H('gState')}==6)`, `{`, `nMin.val=1`, `}`,
+    `if(${H('gRun')}>0)`, `{`, `nMin.val=0`, `}`,
+    `if(nMin.val==1)`, `{`,
+    `${H('gSleep')}++`,
+    `nTmp.val=${H('gSleep')}/100000`,
+    `nTmp.val*=60`,
+    `nSec.val=${H('gSleep')}%100000`,
+    `if(nSec.val>=nTmp.val)`, `{`,
+    ...resetIdleLines(),
+    ...txFixed(0x60, '0000'),
+    `}`,
+    `}else`, `{`,
+    ...resetIdleLines(),
+    `}`,
+    `}`,
     ...pageRenderLines,
     `}`
   ];
@@ -1678,7 +1702,26 @@ const homeComps = [
   apply(text('tmB', 562, 324, 154, 62, '00:00', 0, FONT_48), { pco: COL_DARK, vscope: 0 }),
   apply(text('spVal', 336, 101, 128, 56, '--', 0, FONT_32), { pco: COL_DARK, vscope: 0 }),
   apply(text('saveNotice', 326, 228, 148, 22, 'Ready', 0, FONT_18), { pco: COL_SUB, vscope: 0 }),
-  apply(text('tempMain', 336, 310, 128, 64, '--', 0, FONT_48), { pco: COL_DARK, vscope: 0 }),
+  apply(text('tempMain', 336, 293, 128, 64, '--', 0, FONT_48), { pco: COL_DARK, vscope: 0 }),
+  (() => {
+    const sw = apply(picture(HOME_STOP_BASE), {
+      objname: 'btnStopAll', x: 332, y: 372, w: 136, h: 38, endx: 467, endy: 409, vscope: 0
+    });
+    event(sw, 'codesdown', [AUDIO_TOUCH]);
+    event(sw, 'codesup', [
+      ...resetIdleLines(),
+      `if(${H('gState')}==4)`, `{`,
+      ...txFixed(0x60, '0002'),
+      `}else`, `{`,
+      ...txFixed(0x60, '0000'),
+      `${H('gRunA')}=0`, `${H('gRunB')}=0`,
+      `${H('gHadTimerA')}=0`, `${H('gHadTimerB')}=0`,
+      `${H('gRun')}=0`, `${H('gHadTimer')}=0`,
+      `}`,
+      ...renderHomeDisplaysLines()
+    ]);
+    return sw;
+  })(),
   apply(text('opTxt', 178, 442, 234, 26, 'Operator: --', 0, FONT_18), {
     sta: 1, bco: COL_OP_IDLE, pco: COL_OP_MUTED, xcen: 0, txt_maxl: 36, vscope: 0
   }),
@@ -1723,6 +1766,7 @@ const homeComps = [
   number('waterLevel', -1, true),
   number('rxMask', 0, true), number('seenMask', 0, true),
   number('gEditing', 0, true), number('gState', -1, true), number('errCode', 0, true),
+  number('gSleep', 0, true), // sleepMin * 100000 + idleSec (0 = Auto-Sleep OFF)
   strVar('errHex', '0000', 8, true),
   number('rxSecond', -1, true),
   // Network & USB globals
@@ -1873,7 +1917,7 @@ const homeComps = [
     `if(${H('bcTarget')}==3)`, `{`, `${H('bcTarget')}=0`, `}else`, `{`, `${H('bcTarget')}=3`, `}`,
     ...renderHomeDisplaysLines()
   ], 'frame'),
-  pressHotspot(0, 'btnMenu', 12, 438, 112, 34, ['page 1']),
+  pressHotspot(0, 'btnMenu', 12, 438, 112, 34, [...resetIdleLines(), 'page 1']),
   buildLedTimer([
     `if(${H('saveFlashSec')}>0)`, `{`,
     `if(${H('saveFlashBlk')}==0)`, `{`, `${H('saveFlashBlk')}=1`, `}else`, `{`, `${H('saveFlashBlk')}=0`, `}`,
@@ -1906,7 +1950,7 @@ const menuComps = [
   pressHotspot(1, 'navNet',  22,  114, 240, 143, ['page 2']),
   pressHotspot(1, 'navDate', 280, 114, 240, 143, ['page 3']),
   pressHotspot(1, 'navCal',  538, 114, 240, 143, ['page 4']),
-  pressHotspot(1, 'navSvc',  22,  273, 240, 143, ['page 13']),
+  pressHotspot(1, 'navSvc',  22,  273, 240, 143, [...txFixed(0x60, '0001'), 'page 13']),
   pressHotspot(1, 'navInfo', 280, 273, 240, 143, ['page 11']),
   pressHotspot(1, 'navDis',  538, 273, 240, 143, ['page 18']),
   pressHotspot(1, 'btnHome', 12, 438, 112, 34, ['page 0']),
@@ -2560,9 +2604,9 @@ const svcOutComps = [
   pressHotspot(13, 'tabSens', 214, 106, 184, 32, ['page 14']),
   pressHotspot(13, 'tabBus',  406, 106, 184, 32, ['page 15']),
   pressHotspot(13, 'btnStop', 636, 106, 142, 32, buildStopAllLines(renderSvcOutLines)),
-  pressHotspot(13, 'btnBack', 636, 64, 140, 30, ['page 1']),
-  pressHotspot(13, 'btnHome', 12, 438, 112, 34, ['page 0']),
-  pressHotspot(13, 'btnMenu', 134, 438, 112, 34, ['page 1']),
+  pressHotspot(13, 'btnBack', 636, 64, 140, 30, [...buildStopAllLines(() => []), 'page 1']),
+  pressHotspot(13, 'btnHome', 12, 438, 112, 34, [...buildStopAllLines(() => []), 'page 0']),
+  pressHotspot(13, 'btnMenu', 134, 438, 112, 34, [...buildStopAllLines(() => []), 'page 1']),
   buildLedTimer(),
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderSvcOutLines())]),
   timer('tmUart', 50, buildUartParserLines(renderSvcOutLines()))
@@ -2597,9 +2641,9 @@ const svcSensComps = [
   pressHotspot(14, 'tabOut',  22,  106, 184, 32, ['page 13']),
   pressHotspot(14, 'tabBus',  406, 106, 184, 32, ['page 15']),
   pressHotspot(14, 'btnStop', 636, 106, 142, 32, buildStopAllLines(renderSvcSensLines)),
-  pressHotspot(14, 'btnBack', 636, 64, 140, 30, ['page 1']),
-  pressHotspot(14, 'btnHome', 12, 438, 112, 34, ['page 0']),
-  pressHotspot(14, 'btnMenu', 134, 438, 112, 34, ['page 1']),
+  pressHotspot(14, 'btnBack', 636, 64, 140, 30, [...buildStopAllLines(() => []), 'page 1']),
+  pressHotspot(14, 'btnHome', 12, 438, 112, 34, [...buildStopAllLines(() => []), 'page 0']),
+  pressHotspot(14, 'btnMenu', 134, 438, 112, 34, [...buildStopAllLines(() => []), 'page 1']),
   buildLedTimer(),
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderSvcSensLines())]),
   timer('tmUart', 50, buildUartParserLines(renderSvcSensLines()))
@@ -2650,9 +2694,9 @@ const svcBusComps = [
   pressHotspot(15, 'tabOut',  22,  106, 184, 32, ['page 13']),
   pressHotspot(15, 'tabSens', 214, 106, 184, 32, ['page 14']),
   pressHotspot(15, 'btnStop', 636, 106, 142, 32, buildStopAllLines(renderSvcBusLines)),
-  pressHotspot(15, 'btnBack', 636, 64, 140, 30, ['page 1']),
-  pressHotspot(15, 'btnHome', 12, 438, 112, 34, ['page 0']),
-  pressHotspot(15, 'btnMenu', 134, 438, 112, 34, ['page 1']),
+  pressHotspot(15, 'btnBack', 636, 64, 140, 30, [...buildStopAllLines(() => []), 'page 1']),
+  pressHotspot(15, 'btnHome', 12, 438, 112, 34, [...buildStopAllLines(() => []), 'page 0']),
+  pressHotspot(15, 'btnMenu', 134, 438, 112, 34, [...buildStopAllLines(() => []), 'page 1']),
   buildLedTimer(),
   timer('tmClk', 1000, [...clockLines, ...ageTickLines(renderSvcBusLines())]),
   timer('tmUart', 50, buildUartParserLines(renderSvcBusLines()))
@@ -2974,7 +3018,15 @@ const disinfectComps = [
 ];
 event(disinfectComps[0], 'codesloadend', ['recmod=1', ...clockLines, ...renderDisinfectLines()]);
 
-// ==================== PAGE 19: BASIC SETTINGS — DISPLAY & SOUND (pic = 19) ====================
+// ==================== PAGE 19: BASIC SETTINGS — DISPLAY, SOUND & AUTO-SLEEP (pic = 19) ====================
+const SLEEP_PRESETS = [
+  ['slp0',   0,   214],
+  ['slp15',  15,  322],
+  ['slp30',  30,  430],
+  ['slp60',  60,  538],
+  ['slp120', 120, 646]
+];
+
 function renderBasicAvLines() {
   return [
     ...renderHeaderLines(),
@@ -2989,7 +3041,12 @@ function renderBasicAvLines() {
     `if(nTmp.val>10)`, `{`, `nTmp.val=10`, `}`,
     `volBar.pic=nTmp.val+${AV_BAR_BASE}`,
     `volMute.pic=${AV_MUTE_BASE}`,
-    `if(volume==0)`, `{`, `volMute.pic=${AV_MUTE_BASE + 1}`, `}`
+    `if(volume==0)`, `{`, `volMute.pic=${AV_MUTE_BASE + 1}`, `}`,
+    `nTmp.val=${H('gSleep')}/100000`,
+    ...SLEEP_PRESETS.flatMap(([name, mins], idx) => [
+      `${name}.pic=${SLEEP_BASE + idx * 2}`,
+      `if(nTmp.val==${mins})`, `{`, `${name}.pic=${SLEEP_BASE + idx * 2 + 1}`, `}`
+    ])
   ];
 }
 
@@ -3003,8 +3060,17 @@ function buildSliderSegments(prefix, y, targetVar, renderFn) {
   });
 }
 
+function buildSleepBtn(name, mins, x, idx) {
+  const c = apply(picture(SLEEP_BASE + idx * 2 + (mins === 0 ? 1 : 0)), {
+    objname: name, x, y: 366, w: 96, h: 42, endx: x + 95, endy: 407, vscope: 0
+  });
+  event(c, 'codesdown', [AUDIO_TOUCH]);
+  event(c, 'codesup', [`${H('gSleep')}=${mins * 100000}`, ...renderBasicAvLines()]);
+  return c;
+}
+
 const volMuteBtn = apply(picture(AV_MUTE_BASE), {
-  objname: 'volMute', x: 138, y: 336, w: 66, h: 46, endx: 203, endy: 381, vscope: 0
+  objname: 'volMute', x: 138, y: 274, w: 66, h: 42, endx: 203, endy: 315, vscope: 0
 });
 event(volMuteBtn, 'codesdown', [AUDIO_TOUCH]);
 event(volMuteBtn, 'codesup', [
@@ -3016,32 +3082,33 @@ const basicAvComps = [
   pageRoot('basic_av'),
   picture(19),
   ...sharedChromeComponents(19),
-  apply(picture(AV_BAR_BASE + 10), { objname: 'dimBar', x: 278, y: 203, w: 340, h: 36, endx: 617, endy: 238, vscope: 0 }),
-  apply(picture(AV_BAR_BASE + 10), { objname: 'volBar', x: 278, y: 341, w: 340, h: 36, endx: 617, endy: 376, vscope: 0 }),
+  apply(picture(AV_BAR_BASE + 10), { objname: 'dimBar', x: 278, y: 185, w: 340, h: 36, endx: 617, endy: 220, vscope: 0 }),
+  apply(picture(AV_BAR_BASE + 10), { objname: 'volBar', x: 278, y: 277, w: 340, h: 36, endx: 617, endy: 312, vscope: 0 }),
   volMuteBtn,
-  ...buildSliderSegments('dS', 203, 'dim', renderBasicAvLines),
-  ...buildSliderSegments('vS', 341, 'volume', renderBasicAvLines),
+  ...buildSliderSegments('dS', 185, 'dim', renderBasicAvLines),
+  ...buildSliderSegments('vS', 277, 'volume', renderBasicAvLines),
+  ...SLEEP_PRESETS.map(([name, mins, x], idx) => buildSleepBtn(name, mins, x, idx)),
   pressHotspot(19, 'tabDt', 22, 106, 196, 34, ['page 3']),
-  pressHotspot(19, 'dimDn', 214, 198, 54, 46, [
+  pressHotspot(19, 'dimDn', 214, 182, 54, 42, [
     `if(dim>10)`, `{`, `dim-=10`, `}`,
     `if(dim<10)`, `{`, `dim=10`, `}`,
     ...renderBasicAvLines()
   ]),
-  pressHotspot(19, 'dimUp', 628, 198, 54, 46, [
+  pressHotspot(19, 'dimUp', 628, 182, 54, 42, [
     `dim+=10`,
     `if(dim>100)`, `{`, `dim=100`, `}`,
     ...renderBasicAvLines()
   ]),
-  pressHotspot(19, 'volDn', 214, 336, 54, 46, [
+  pressHotspot(19, 'volDn', 214, 274, 54, 42, [
     `if(volume>=10)`, `{`, `volume-=10`, `}else`, `{`, `volume=0`, `}`,
     ...renderBasicAvLines()
   ]),
-  pressHotspot(19, 'volUp', 628, 336, 54, 46, [
+  pressHotspot(19, 'volUp', 628, 274, 54, 42, [
     `volume+=10`,
     `if(volume>100)`, `{`, `volume=100`, `}`,
     ...renderBasicAvLines()
   ]),
-  pressHotspot(19, 'volTest', 692, 336, 70, 46, [AUDIO_READY, ...renderBasicAvLines()]),
+  pressHotspot(19, 'volTest', 692, 274, 70, 42, [AUDIO_READY, ...renderBasicAvLines()]),
   pressHotspot(19, 'btnBack', 636, 64, 140, 30, ['page 1']),
   pressHotspot(19, 'btnHome', 12, 438, 112, 34, ['page 0']),
   buildLedTimer(),
@@ -3206,7 +3273,9 @@ const iconFiles = [
   ...['dl_all', 'dl_done', 'dl_stop'].flatMap(n => [`${n}_off.png`, `${n}_on.png`]),
   ...['svc_p1', 'svc_p2', 'svc_p3', 'svc_p4', 'svc_p5', 'svc_fan', 'svc_drn', 'svc_ledg', 'svc_ledr'].flatMap(n => [`${n}_off.png`, `${n}_on.png`]),
   ...['svc_h_off', 'svc_h_25', 'svc_h_50', 'svc_h_75', 'svc_h_100', 'svc_h_dual'].flatMap(n => [`${n}_off.png`, `${n}_on.png`]),
-  'svc_arm_off.png', 'svc_arm_on.png', 'svc_dis_off.png', 'svc_dis_on.png'
+  'svc_arm_off.png', 'svc_arm_on.png', 'svc_dis_off.png', 'svc_dis_on.png',
+  'home_stop_all.png', 'home_wake.png',
+  ...['slp_off', 'slp_15', 'slp_30', 'slp_60', 'slp_120'].flatMap(n => [`${n}_0.png`, `${n}_1.png`])
 ];
 const iconAssets = iconFiles.map((f, idx) => ({
   picId: WIFI_BASE + idx,

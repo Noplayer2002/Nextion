@@ -24,6 +24,8 @@
     basicTab: 'dt',
     dimPct: 100,
     volPct: 100,
+    sleepMin: 0,
+    idleSec: 0,
     disRun: 0, disElap: 0, disGoal: 900,
     welTick: 0,
     bootLive: false, bootTarget: 14, bootStep: 0, bootPass: 0x3FFF, bootFail: 0, bootHold: 0, bootUserScroll: false,
@@ -131,7 +133,17 @@
   function showPage(name) {
     const pages = ['welcome', 'startup', 'home', 'menu', 'network', 'datetime', 'calib', 'info', 'history', 'service', 'disinfect'];
     if (!pages.includes(name)) return;
+    const prevPage = state.page;
     state.page = name;
+    state.idleSec = 0;
+    if (name === 'service' && prevPage !== 'service') {
+      sendServiceCmd(0x60, '0001', 'Enter Service Mode (STANDBY freeze & takeover)');
+    } else if (prevPage === 'service' && name !== 'service') {
+      state.svcPumps.fill(false);
+      state.svcFan = false; state.svcDrn = false; state.svcLedG = false; state.svcLedR = false;
+      state.svcHMode = 0; state.svcHDuty = 0;
+      sendServiceCmd(0x60, '0000', 'Exit Service Mode (STOP ALL, stay STANDBY)');
+    }
     $('nextion-screen').classList.toggle('is-startup', name === 'welcome' || name === 'startup');
     pages.forEach(p => { $(`page-${p}`).hidden = p !== name; });
     document.querySelectorAll('.studio-tab').forEach(tab => {
@@ -367,6 +379,13 @@
 
     // Header, Icons & Footer
     renderHeaderIcons(waterFresh, levelFresh, netFresh, usbFresh);
+    const homeStopBtn = $('btn-home-stop-all');
+    if (homeStopBtn) {
+      const isStby = state.fsmCode === '0004';
+      homeStopBtn.textContent = isStby ? 'WAKE UP' : 'STOP ALL';
+      homeStopBtn.classList.toggle('is-wake', isStby);
+      homeStopBtn.classList.toggle('is-stop', !isStby);
+    }
     const alertBadge = $('logs-alert-badge');
     const errRaw = parseInt(state.errorCode, 16) || 0;
     if (alertBadge) {
@@ -588,6 +607,9 @@
       muteBtn.textContent = state.volPct === 0 ? 'Muted' : 'Mute';
     }
     if (scr) scr.style.filter = `brightness(${0.35 + 0.65 * (state.dimPct / 100)})`;
+    document.querySelectorAll('.av-slp-btn').forEach(b => {
+      b.classList.toggle('is-active', Number(b.dataset.sleep) === state.sleepMin);
+    });
   }
 
   function renderDisinfect() {
@@ -759,7 +781,7 @@
       const temp = state.waterTenths === null ? '--' : `${(state.waterTenths / 10).toFixed(1)} °C`;
       const cntA = state.barcodes.slice(0, 8).filter(Boolean).length;
       const cntB = state.barcodes.slice(8, 16).filter(Boolean).length;
-      const completed = code === '0000' || code === '0004';
+      const completed = code === '0000' || code === '0006';
       state.history.unshift({
         time, temp, bags: `A:${cntA} / B:${cntB}`,
         kind: completed ? 'completed' : 'stopped',
@@ -777,7 +799,7 @@
       state.runPhase[0] = 'running';
       renderTimers();
     }
-    if (code === '0003') {
+    if (code === '0003' || code === '0004') {
       state.runPhase = ['idle', 'idle'];
       state.elapsed = [0, 0];
       state.hadTimer = [false, false];
@@ -789,7 +811,7 @@
       '0001': ['warming', 'INITIALIZING'],
       '0002': ['ready', 'RUNNING'],
       '0003': ['error', 'ERROR'],
-      '0004': ['ready', 'READY'],
+      '0004': ['idle', 'STANDBY'],
       '0005': ['warming', 'WARM UP'],
       '0006': ['warming', 'WARNING']
     };
@@ -1374,6 +1396,27 @@
   $('btn-vol-up').addEventListener('click', () => { state.volPct = Math.min(100, state.volPct + 10); renderBasicAv(); });
   if ($('vol-slider')) $('vol-slider').addEventListener('input', e => { state.volPct = Number(e.target.value); renderBasicAv(); });
   $('btn-vol-test').addEventListener('click', () => { $('uart-log').textContent = `Speaker test chime at volume ${state.volPct}%.`; });
+  document.querySelectorAll('.av-slp-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.sleepMin = Number(btn.dataset.sleep) || 0;
+      state.idleSec = 0;
+      renderBasicAv();
+      $('uart-log').textContent = `Auto-Sleep STANDBY (T1) = ${state.sleepMin === 0 ? 'OFF' : `${state.sleepMin} min`}`;
+    });
+  });
+  if ($('btn-home-stop-all')) {
+    $('btn-home-stop-all').addEventListener('click', () => {
+      state.idleSec = 0;
+      if (state.fsmCode === '0004') {
+        sendServiceCmd(0x60, '0002', 'WAKE UP (exit STANDBY)');
+      } else {
+        state.runPhase = ['idle', 'idle'];
+        state.hadTimer = [false, false];
+        sendServiceCmd(0x60, '0000', 'STOP ALL (enter STANDBY)');
+      }
+      renderAll();
+    });
+  }
 
   // Disinfection Mode controls
   $('btn-dis-dn').addEventListener('click', () => { if (state.disRun === 0 && state.disGoal > 300) { state.disGoal -= 300; renderDisinfect(); } });
@@ -1453,6 +1496,17 @@
     if (state.disRun === 1) {
       state.disElap++;
       if (state.disElap >= state.disGoal) { state.disElap = state.disGoal; state.disRun = 2; }
+    }
+    const isIdleReady = (state.fsmCode === '0000' || state.fsmCode === '0006')
+      && state.runPhase[0] === 'idle' && state.runPhase[1] === 'idle';
+    if (state.sleepMin > 0 && isIdleReady) {
+      state.idleSec++;
+      if (state.idleSec >= state.sleepMin * 60) {
+        state.idleSec = 0;
+        sendServiceCmd(0x60, '0000', `Auto-Sleep T1 (${state.sleepMin} min) -> STANDBY`);
+      }
+    } else {
+      state.idleSec = 0;
     }
     renderTimers();
     updateClock();

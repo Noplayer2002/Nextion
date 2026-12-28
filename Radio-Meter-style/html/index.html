@@ -207,6 +207,7 @@
               <div class="temp-box" id="temp-box" title="Nhiệt độ bể chính (chỉ đọc)">
                 <span id="bath-temp">--</span>
               </div>
+              <button type="button" class="med-btn home-stop-btn is-stop" id="btn-home-stop-all">STOP ALL</button>
             </div>
 
             <!-- ZONE B CARD -->
@@ -429,6 +430,17 @@
                   <input type="range" class="av-slider" id="vol-slider" min="0" max="100" step="10" value="100" aria-label="Speaker volume">
                   <button type="button" class="med-btn av-step-btn" id="btn-vol-up">+</button>
                   <button type="button" class="med-btn is-primary av-aux-btn-r" id="btn-vol-test">Test</button>
+                </div>
+              </div>
+              <div class="panel-card av-card">
+                <span class="card-kicker">AUTO-SLEEP STANDBY (T1)</span>
+                <div class="av-row av-sleep-row">
+                  <span class="av-label">🌙 Timeout</span>
+                  <button type="button" class="med-btn av-slp-btn is-active" data-sleep="0">OFF</button>
+                  <button type="button" class="med-btn av-slp-btn" data-sleep="15">15 min</button>
+                  <button type="button" class="med-btn av-slp-btn" data-sleep="30">30 min</button>
+                  <button type="button" class="med-btn av-slp-btn" data-sleep="60">60 min</button>
+                  <button type="button" class="med-btn av-slp-btn" data-sleep="120">120 min</button>
                 </div>
               </div>
             </div>
@@ -890,6 +902,7 @@
               <button type="button" class="preset-btn" data-rx=":W31040000B4">W31 Ready</button>
               <button type="button" class="preset-btn" data-rx=":W31040002B2">W31 Running</button>
               <button type="button" class="preset-btn" data-rx=":W31040003B1">W31 Error</button>
+              <button type="button" class="preset-btn" data-rx=":W31040004B0">W31 Standby</button>
               <button type="button" class="preset-btn" data-rx=":W31040005AF">W31 Warming</button>
               <button type="button" class="preset-btn" data-rx=":W31040006AE">W31 Warning</button>
               <button type="button" class="preset-btn" data-rx=":W1203371F9">W12 Bể 37.1°C</button>

@@ -24,6 +24,8 @@ const DL_TAB_BASE = 93;
 const SVC_OUT_BASE = 99;
 const SVC_HEAT_BASE = 117;
 const SVC_P25_BASE = 129;
+const HOME_STOP_BASE = 133;
+const SLEEP_BASE = 135;
 
 const defaultPrimary = path.join(v2Root, 'hmi/build/may_ra_dong_v2.HMI');
 const defaultFallback = path.join(v2Root, 'hmi/build/may_ra_dong_v2_updated.HMI');
@@ -79,7 +81,7 @@ for (const wavName of ['0.wav', '1.wav', '2.wav']) {
   );
 }
 const picRefs = manifestRefs.filter(r => r.type === 'i');
-assert.equal(picRefs.length, 133, 'Expected exactly 133 pictures (0.i..132.i = 21 screens + 112 sprites)');
+assert.equal(picRefs.length, 145, 'Expected exactly 145 pictures (0.i..144.i = 21 screens + 124 sprites)');
 const rtcWriters = [];
 for (const p of hmi.pages) {
   for (const c of p.components) {
@@ -782,19 +784,35 @@ clickHotspot(9, 'save');
 assert.equal(vm.context.page, 3);
 assert.equal(vm.context.rtc0, 2024);
 
-// Test Data logs / History auto-recording (W31 Running -> End -> Done W18) & Clear logs
+// Test Data logs / History auto-recording (W31 Running -> Ready Completed -> Done W18) & STANDBY (0004)
 bindPage(0);
-vm.push(proto.encode(0x31, '0002') + proto.encode(0x31, '0004'));
+vm.push(proto.encode(0x31, '0002') + proto.encode(0x31, '0000'));
 runTimer(0, 'tmUart');
-assert.equal(vm.home.gRun.val, 2, 'W31 0002->0004 must transition Running -> Done');
+assert.equal(vm.home.gRun.val, 2, 'W31 0002->0000 must transition Running -> Done');
 assert.equal(vm.context.btnPlayA.pic, PLAY_BASE + 4);
-assert.equal(vm.context.btnPlayA.touchEnabled, true, 'Done must stay clickable even while W31==0004');
+assert.equal(vm.context.btnPlayA.touchEnabled, true, 'Done must stay clickable on READY');
 vm.tx.length = 0;
 clickHotspot(0, 'btnPlayA');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x18, '20240229165515'));
 assert.equal(vm.home.gRun.val, 0);
-assert.equal(vm.context.btnPlayA.pic, PLAY_BASE + 2);
-assert.equal(vm.context.btnPlayA.touchEnabled, false, 'After Done on W31==0004, Play locks until W31==0000');
+assert.equal(vm.context.btnPlayA.pic, PLAY_BASE);
+assert.equal(vm.context.btnPlayA.touchEnabled, true, 'After Done on W31==0000 (READY), Play is unlocked');
+// Test Home STOP ALL -> W60 0000 -> STANDBY (0004) -> WAKE UP -> W60 0002
+assert.equal(vm.context.btnStopAll.pic, HOME_STOP_BASE, 'Ready state must show red STOP ALL button');
+vm.tx.length = 0;
+clickHotspot(0, 'btnStopAll');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x60, '0000'), 'STOP ALL must transmit W60=0000');
+vm.push(proto.encode(0x31, '0004'));
+runTimer(0, 'tmUart');
+assert.equal(vm.context.stDev.txt, 'STANDBY', 'W31=0004 must display STANDBY');
+assert.equal(vm.context.stLed.pic, LED_BASE, 'W31=0004 must show dim/neutral LED');
+assert.equal(vm.context.btnStopAll.pic, HOME_STOP_BASE + 1, 'STANDBY must show green WAKE UP button');
+assert.equal(vm.context.btnPlayA.touchEnabled, false, 'STANDBY (0004) must lock Start button');
+vm.tx.length = 0;
+clickHotspot(0, 'btnStopAll');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x60, '0002'), 'WAKE UP must transmit W60=0002');
+vm.push(proto.encode(0x31, '0000'));
+runTimer(0, 'tmUart');
 clickHotspot(0, 'btnLogs');
 assert.equal(vm.context.page, 12);
 bindPage(12);
@@ -938,12 +956,31 @@ assert.equal(vm.context.volBar.pic, AV_BAR_BASE + 4);
 vm.sounds.length = 0;
 clickHotspot(19, 'volTest');
 assert.deepEqual(vm.sounds, [{ ch: 1, id: 1, loop: 0 }], 'volTest must emit ready chime');
+// Test Auto-Sleep (T1) preset selection & idle countdown triggering W60=0000
+assert.equal(vm.context.slp0.pic, SLEEP_BASE + 1);
+clickHotspot(19, 'slp15');
+assert.equal(vm.home.gSleep.val, 1500000, 'slp15 must set Auto-Sleep T1 to 15 min');
+assert.equal(vm.context.slp15.pic, SLEEP_BASE + 3);
+assert.equal(vm.context.slp0.pic, SLEEP_BASE);
+vm.push(proto.encode(0x31, '0000'));
+runTimer(19, 'tmUart');
+vm.home.gRun.val = 0;
+vm.home.gSleep.val = 1500000 + 899;
+vm.context.rtc5 = (vm.home.rxSecond.val + 1) % 60;
+vm.tx.length = 0;
+runTimer(19, 'tmClk');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x60, '0000'), 'Auto-Sleep T1 expiry must send W60=0000');
+assert.equal(vm.home.gSleep.val, 1500000, 'Auto-Sleep T1 expiry must reset idleSec while preserving T1');
+clickHotspot(19, 'slp0');
+assert.equal(vm.home.gSleep.val, 0);
 clickHotspot(19, 'tabDt');
 assert.equal(vm.context.page, 3);
 
-// Test Menu -> Service (13..15) and Service Mode RX/TX
+// Test Menu -> Service (13..15) and Service Mode RX/TX + W60 0001 / 0000 takeover
 bindPage(1);
+vm.tx.length = 0;
 clickHotspot(1, 'navSvc');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x60, '0001'), 'Entering Service must transmit W60=0001');
 assert.equal(vm.context.page, 13, 'Menu Service tile must open svc_out (page 13)');
 bindPage(13);
 vm.push([
@@ -1208,9 +1245,10 @@ runTimer(0, 'tmUart');
 assert.deepEqual(vm.sounds, [{ ch: 1, id: 1, loop: 0 }], 'Warming->Ready must emit ch1 ready chime');
 
 vm.sounds.length = 0;
-vm.push(proto.encode(0x31, '0004')); // End
+vm.push(proto.encode(0x31, '0004')); // STANDBY must NOT play completion chime
 runTimer(0, 'tmUart');
-assert.deepEqual(vm.sounds, [{ ch: 1, id: 1, loop: 0 }], 'Transition to End must emit ch1 chime');
+assert.deepEqual(vm.sounds, [], 'Transition to STANDBY (0004) must stay silent');
+assert.equal(vm.context.stDev.txt, 'STANDBY');
 
 vm.sounds.length = 0;
 vm.push(proto.encode(0x31, '0003')); // Error

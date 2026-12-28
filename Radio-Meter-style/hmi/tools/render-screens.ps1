@@ -782,9 +782,9 @@ function Render-Home([bool]$withSampleText, [string]$outFile) {
     Draw-MedButton $g 436 180 36 44 '' 'chev_right'
     $g.DrawLine($divPen, 332, 256, 468, 256)
 
-    # 3) Temp (Bath Temp W12 - Read-only)
-    $g.DrawString("Temp (${deg}C)", $zTitleFont, $capBrush, [Drawing.RectangleF]::new(324, 264, 152, 26), $sfC)
-    Draw-Well $g 332 296 136 92 '#C5D4E6' '#48648B' 8
+    # 3) Temp (Bath Temp W12 - Read-only) + Home STOP ALL / WAKE UP button
+    $g.DrawString("Temp (${deg}C)", $zTitleFont, $capBrush, [Drawing.RectangleF]::new(324, 260, 152, 24), $sfC)
+    Draw-Well $g 332 286 136 78 '#C5D4E6' '#48648B' 8
 
     if ($withSampleText) {
         $playImg = [Drawing.Image]::FromFile((Join-Path $assetsDir 'icons\zone_play_ready.png'))
@@ -795,6 +795,13 @@ function Render-Home([bool]$withSampleText, [string]$outFile) {
         $saveImg = [Drawing.Image]::FromFile((Join-Path $assetsDir 'icons\save_up.png'))
         $g.DrawImage($saveImg, 368, 180, 64, 44)
         $saveImg.Dispose()
+
+        $stopPath = Join-Path $assetsDir 'icons\home_stop_all.png'
+        if (Test-Path $stopPath) {
+            $stopImg = [Drawing.Image]::FromFile($stopPath)
+            $g.DrawImage($stopImg, 332, 372, 136, 38)
+            $stopImg.Dispose()
+        }
 
         $tmFont = [Drawing.Font]::new('Segoe UI', 48, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
         $tmBrush = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0C192B'))
@@ -812,7 +819,7 @@ function Render-Home([bool]$withSampleText, [string]$outFile) {
         $g.DrawString('37.0', $spFont, $tmBrush, [Drawing.RectangleF]::new(336, 101, 128, 56), $sfC)
         $g.DrawString('Confirmed', $subFont, $subBrush, [Drawing.RectangleF]::new(326, 228, 148, 22), $sfC)
         $pvFont = [Drawing.Font]::new('Segoe UI', 44, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-        $g.DrawString('37.1', $pvFont, $ztYellow, [Drawing.RectangleF]::new(336, 310, 128, 64), $sfC)
+        $g.DrawString('37.1', $pvFont, $ztYellow, [Drawing.RectangleF]::new(336, 293, 128, 64), $sfC)
 
         $tmFont.Dispose(); $tmBrush.Dispose(); $ztYellow.Dispose()
         $subFont.Dispose(); $subBrush.Dispose(); $pvFont.Dispose(); $spFont.Dispose()
@@ -938,48 +945,66 @@ function Render-BasicAv([bool]$withSampleText, [string]$outFile) {
     Draw-BasicTabs $g 1
 
     # Card 1: Screen Brightness (dim: 10..100, clean slider without % readout)
-    Draw-Card $g 22 152 756 124 'SCREEN BRIGHTNESS'
-    $sunPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#B4690E'), 2.2)
+    Draw-Card $g 22 150 756 84 'SCREEN BRIGHTNESS'
+    $sunPen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#B4690E'), 2.1)
     $sunPen.StartCap = [Drawing.Drawing2D.LineCap]::Round; $sunPen.EndCap = [Drawing.Drawing2D.LineCap]::Round
     $sb = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#F59E0B'))
-    $g.FillEllipse($sb, 50, 211, 18, 18); $sb.Dispose()
-    $g.DrawEllipse($sunPen, 50, 211, 18, 18)
+    $g.FillEllipse($sb, 50, 194, 16, 16); $sb.Dispose()
+    $g.DrawEllipse($sunPen, 50, 194, 16, 16)
     foreach ($deg in @(0, 45, 90, 135, 180, 225, 270, 315)) {
         $rad = $deg * [Math]::PI / 180.0
-        $g.DrawLine($sunPen, 59 + [Math]::Cos($rad) * 12, 220 + [Math]::Sin($rad) * 12, 59 + [Math]::Cos($rad) * 16, 220 + [Math]::Sin($rad) * 16)
+        $g.DrawLine($sunPen, 58 + [Math]::Cos($rad) * 11, 202 + [Math]::Sin($rad) * 11, 58 + [Math]::Cos($rad) * 14.5, 202 + [Math]::Sin($rad) * 14.5)
     }
     $sunPen.Dispose()
 
     $fL = [Drawing.Font]::new('Segoe UI', 16, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
     $bD = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#0C1B30'))
 
-    $g.DrawString('Backlight', $fL, $bD, 86, 209)
-    Draw-MedButton $g 214 198 54 46 '-' 'center'
-    Draw-MedButton $g 628 198 54 46 '+' 'center'
+    $g.DrawString('Backlight', $fL, $bD, 84, 191)
+    Draw-MedButton $g 214 182 54 42 '-' 'center'
+    Draw-MedButton $g 628 182 54 42 '+' 'center'
 
     # Card 2: Speaker Volume (volume: 0..100, clean slider without % readout)
-    Draw-Card $g 22 290 756 124 'SPEAKER VOLUME'
+    Draw-Card $g 22 242 756 84 'SPEAKER VOLUME'
     $spkB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#18477C'))
-    $g.FillRectangle($spkB, 42, 353, 8, 12)
-    $g.FillPolygon($spkB, @([Drawing.PointF]::new(48, 353), [Drawing.PointF]::new(58, 345), [Drawing.PointF]::new(58, 373), [Drawing.PointF]::new(48, 365)))
+    $g.FillRectangle($spkB, 42, 289, 8, 12)
+    $g.FillPolygon($spkB, @([Drawing.PointF]::new(48, 289), [Drawing.PointF]::new(58, 281), [Drawing.PointF]::new(58, 309), [Drawing.PointF]::new(48, 301)))
     $spkB.Dispose()
     $spkP = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#18477C'), 2.1)
     $spkP.StartCap = [Drawing.Drawing2D.LineCap]::Round; $spkP.EndCap = [Drawing.Drawing2D.LineCap]::Round
-    $g.DrawArc($spkP, 55, 352, 12, 14, -55, 110)
-    $g.DrawArc($spkP, 56, 347, 18, 24, -55, 110)
+    $g.DrawArc($spkP, 55, 288, 12, 14, -55, 110)
+    $g.DrawArc($spkP, 56, 283, 18, 24, -55, 110)
     $spkP.Dispose()
 
-    $g.DrawString('Audio', $fL, $bD, 76, 347)
-    Draw-MedButton $g 214 336 54 46 '-' 'center'
-    Draw-MedButton $g 628 336 54 46 '+' 'center'
-    Draw-MedButton $g 692 336 70 46 'Test' 'center' $true
+    $g.DrawString('Audio', $fL, $bD, 84, 283)
+    Draw-MedButton $g 214 274 54 42 '-' 'center'
+    Draw-MedButton $g 628 274 54 42 '+' 'center'
+    Draw-MedButton $g 692 274 70 42 'Test' 'center' $true
+
+    # Card 3: Auto-Sleep Standby Timeout (T1)
+    Draw-Card $g 22 334 756 84 'AUTO-SLEEP STANDBY (T1)'
+    $moonPath = [Drawing.Drawing2D.GraphicsPath]::new()
+    $moonPath.AddEllipse(44, 374, 22, 22)
+    $moonCut = [Drawing.Drawing2D.GraphicsPath]::new()
+    $moonCut.AddEllipse(52, 371, 20, 20)
+    $moonReg = [Drawing.Region]::new($moonPath)
+    $moonReg.Exclude($moonCut)
+    $moonB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#18477C'))
+    $g.FillRegion($moonB, $moonReg)
+    $moonB.Dispose(); $moonReg.Dispose(); $moonPath.Dispose(); $moonCut.Dispose()
+    $g.DrawString('Timeout', $fL, $bD, 82, 375)
 
     if ($withSampleText) {
         $iconsDir = Join-Path $assetsDir 'icons'
         foreach ($pair in @(
-            @('av_bar_10.png', 278, 203),
-            @('av_bar_10.png', 278, 341),
-            @('av_mute_off.png', 138, 336)
+            @('av_bar_10.png', 278, 185),
+            @('av_bar_10.png', 278, 277),
+            @('av_mute_off.png', 138, 274),
+            @('slp_off_1.png', 214, 366),
+            @('slp_15_0.png',  322, 366),
+            @('slp_30_0.png',  430, 366),
+            @('slp_60_0.png',  538, 366),
+            @('slp_120_0.png', 646, 366)
         )) {
             $p = Join-Path $iconsDir $pair[0]
             if (Test-Path $p) {
@@ -2299,10 +2324,10 @@ function Save-UiSprite([int]$w, [int]$h, [single]$hostTopY, [single]$hostH, [sin
 }
 
 function Render-UiSyncSprites {
-    # 1. Brightness & Volume Slider Sprites (av_bar_0..10, 340x36, centered in 124px card)
+    # 1. Brightness & Volume Slider Sprites (av_bar_0..10, 340x36, centered in 84px card)
     for ($step = 0; $step -le 10; $step++) {
         $stVal = $step
-        Save-UiSprite 340 36 152 124 203 '#EEF4FB' '#D7E2EF' "av_bar_${stVal}.png" {
+        Save-UiSprite 340 36 150 84 185 '#EEF4FB' '#D7E2EF' "av_bar_${stVal}.png" {
             param($g)
             $tx = 14.0; $ty = 11.0; $tw = 312.0; $th = 14.0
             $cx = 17.0 + $stVal * 30.6
@@ -2338,12 +2363,12 @@ function Render-UiSyncSprites {
         }
     }
 
-    # 2. Mute / Muted button sprites (66x46 on Volume card)
-    Save-UiSprite 66 46 290 124 336 '#EEF4FB' '#D7E2EF' 'av_mute_off.png' {
-        param($g) Draw-MedButton $g 0 0 64 43 'Mute' 'center' $false ''
+    # 2. Mute / Muted button sprites (66x42 on Volume card)
+    Save-UiSprite 66 42 242 84 274 '#EEF4FB' '#D7E2EF' 'av_mute_off.png' {
+        param($g) Draw-MedButton $g 0 0 64 39 'Mute' 'center' $false ''
     }
-    Save-UiSprite 66 46 290 124 336 '#EEF4FB' '#D7E2EF' 'av_mute_on.png' {
-        param($g) Draw-MedButton $g 0 0 64 43 'Muted' 'center' $true 'red'
+    Save-UiSprite 66 42 242 84 274 '#EEF4FB' '#D7E2EF' 'av_mute_on.png' {
+        param($g) Draw-MedButton $g 0 0 64 39 'Muted' 'center' $true 'red'
     }
 
     # 3. Data Logs filter tab sprites (workspace gradient y=44..430)
@@ -2415,6 +2440,31 @@ function Render-UiSyncSprites {
         }
         Save-UiSprite 84 38 284 132 364 '#EEF4FB' '#D7E2EF' "${bn}_on.png" {
             param($g) Draw-MedButton $g 0 0 82 35 $lbl 'center' $true ''
+        }
+    }
+
+    # 7. Home Center Pillar STOP ALL / WAKE UP sprites (136x38)
+    Save-UiSprite 136 38 58 358 372 '#EEF4FA' '#DCE6F2' 'home_stop_all.png' {
+        param($g) Draw-MedButton $g 0 0 134 35 'STOP ALL' 'center' $true 'red'
+    }
+    Save-UiSprite 136 38 58 358 372 '#EEF4FA' '#DCE6F2' 'home_wake.png' {
+        param($g) Draw-MedButton $g 0 0 134 35 'WAKE UP' 'center' $true 'green'
+    }
+
+    # 8. Basic Settings Auto-Sleep (T1) preset sprites (96x42, 10 sprites)
+    foreach ($sl in @(
+        @('slp_off', 'OFF'),
+        @('slp_15',  '15 min'),
+        @('slp_30',  '30 min'),
+        @('slp_60',  '60 min'),
+        @('slp_120', '120 min')
+    )) {
+        $bn = $sl[0]; $lbl = $sl[1]
+        Save-UiSprite 96 42 334 84 366 '#EEF4FB' '#D7E2EF' "${bn}_0.png" {
+            param($g) Draw-MedButton $g 0 0 94 39 $lbl 'center' $false ''
+        }
+        Save-UiSprite 96 42 334 84 366 '#EEF4FB' '#D7E2EF' "${bn}_1.png" {
+            param($g) Draw-MedButton $g 0 0 94 39 $lbl 'center' $true ''
         }
     }
 }
