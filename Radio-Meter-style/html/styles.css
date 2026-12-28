@@ -685,11 +685,10 @@ body {
 .av-step-btn { width: 54px; height: 38px; font-size: 20px; padding: 0; flex-shrink: 0; }
 .av-aux-btn, .av-aux-spacer { width: 68px; height: 38px; font-size: 13px; padding: 0; flex-shrink: 0; }
 .av-aux-btn-r, .av-aux-spacer-r { width: 72px; height: 38px; font-size: 13px; padding: 0; flex-shrink: 0; }
-.av-sleep-row { justify-content: space-between; }
-.av-slp-btn { flex: 1; height: 38px; font-size: 13px; font-weight: 700; padding: 0; }
-.av-slp-btn.is-active {
-  background: linear-gradient(180deg, #1d5796, #0f3864);
-  border-color: #09213c; color: #fff;
+.av-slp-well {
+  flex: 1; height: 38px; background: #ebf2fa; border: 1.5px solid #8aa6c6; border-radius: 8px;
+  display: grid; place-items: center; font-size: 18px; font-weight: 800; color: #0c1b30;
+  font-variant-numeric: tabular-nums;
 }
 .av-aux-btn.is-muted {
   background: linear-gradient(180deg, #e03b48, #a61e24);

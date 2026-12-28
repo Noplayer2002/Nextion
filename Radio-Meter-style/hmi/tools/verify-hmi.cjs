@@ -13,19 +13,18 @@ const { createMachine, register } = require(path.join(toolsRef, 'nextion-script-
 const WIFI_BASE = 21;
 const USB_BASE = 25;
 const WL_BASE = 29;
-const LED_BASE = 50;
-const CHK_BASE = 54;
-const PLAY_BASE = 59;
-const SAVE_BASE = 69;
-const LOGS_BASE = 76;
-const AV_BAR_BASE = 80;
-const AV_MUTE_BASE = 91;
-const DL_TAB_BASE = 93;
-const SVC_OUT_BASE = 99;
-const SVC_HEAT_BASE = 117;
-const SVC_P25_BASE = 129;
-const HOME_STOP_BASE = 133;
-const SLEEP_BASE = 135;
+const LED_BASE = 34;
+const CHK_BASE = 38;
+const PLAY_BASE = 43;
+const SAVE_BASE = 53;
+const LOGS_BASE = 60;
+const AV_BAR_BASE = 64;
+const AV_MUTE_BASE = 75;
+const DL_TAB_BASE = 77;
+const SVC_OUT_BASE = 83;
+const SVC_HEAT_BASE = 101;
+const SVC_P25_BASE = 113;
+const HOME_STOP_BASE = 117;
 
 const defaultPrimary = path.join(v2Root, 'hmi/build/may_ra_dong_v2.HMI');
 const defaultFallback = path.join(v2Root, 'hmi/build/may_ra_dong_v2_updated.HMI');
@@ -81,7 +80,7 @@ for (const wavName of ['0.wav', '1.wav', '2.wav']) {
   );
 }
 const picRefs = manifestRefs.filter(r => r.type === 'i');
-assert.equal(picRefs.length, 145, 'Expected exactly 145 pictures (0.i..144.i = 21 screens + 124 sprites)');
+assert.equal(picRefs.length, 119, 'Expected exactly 119 pictures (0.i..118.i = 21 screens + 98 sprites)');
 const rtcWriters = [];
 for (const p of hmi.pages) {
   for (const c of p.components) {
@@ -235,7 +234,7 @@ assert.equal(vm.context.stDev.txt, 'READY', 'Header status for W31=0000 must be 
 assert.equal(vm.context.wifi.pic, WIFI_BASE + 3, 'Wi-Fi sprite should be Online');
 assert.equal(vm.context.usba.pic, USB_BASE + 2, 'USB 1 sprite should be Flash (usb_1)');
 assert.equal(vm.context.usbb.pic, USB_BASE + 3, 'USB 2 sprite should be Scanner (usb_2)');
-assert.equal(vm.context.wl.pic, WL_BASE + 9 + 3, 'Water level 3 @ 36.8C should use green lvl 3 sprite');
+assert.equal(vm.context.wl.pic, WL_BASE + 1 + 3, 'Water level 3 should always use blue lvl 3 sprite');
 assert.equal(vm.context.stLed.pic, LED_BASE + 1, 'Ready (W31=0000) must show green status LED');
 runTimer(0, 'tmLed');
 assert.equal(vm.context.stLed.pic, LED_BASE + 1);
@@ -663,7 +662,7 @@ assert.equal(vm.home.rxMask.val, 3);
 // Test Water Level red >40C sprite (W12 = 415 -> 41.5C)
 vm.push(proto.encode(0x12, '415'));
 runTimer(11, 'tmUart');
-assert.equal(vm.context.wl.pic, WL_BASE + 17 + 3, 'Water level 3 @ 41.5C should use red lvl 3 sprite');
+assert.equal(vm.context.wl.pic, WL_BASE + 1 + 3, 'Water level 3 should always use blue lvl 3 sprite regardless of temp');
 
 // Test Menu -> Network + telemetry persistence across >8s without timeout reset
 bindPage(1);
@@ -686,7 +685,7 @@ assert.equal(vm.context.fNet.txt, 'Cloud: Online');
 assert.equal(vm.context.wifi.pic, WIFI_BASE + 3, 'Wi-Fi sprite must persist without timeout');
 assert.equal(vm.context.usba.pic, USB_BASE + 2, 'USB 1 sprite must persist without timeout');
 assert.equal(vm.context.usbb.pic, USB_BASE + 3, 'USB 2 sprite must persist without timeout');
-assert.equal(vm.context.wl.pic, WL_BASE + 17 + 3, 'Water Level sprite must persist without timeout');
+assert.equal(vm.context.wl.pic, WL_BASE + 1 + 3, 'Water Level sprite must persist without timeout');
 
 // Confirm home & info telemetry persist after 15s and updating one FC preserves all others
 bindPage(0);
@@ -956,23 +955,53 @@ assert.equal(vm.context.volBar.pic, AV_BAR_BASE + 4);
 vm.sounds.length = 0;
 clickHotspot(19, 'volTest');
 assert.deepEqual(vm.sounds, [{ ch: 1, id: 1, loop: 0 }], 'volTest must emit ready chime');
-// Test Auto-Sleep (T1) preset selection & idle countdown triggering W60=0000
-assert.equal(vm.context.slp0.pic, SLEEP_BASE + 1);
-clickHotspot(19, 'slp15');
-assert.equal(vm.home.gSleep.val, 1500000, 'slp15 must set Auto-Sleep T1 to 15 min');
-assert.equal(vm.context.slp15.pic, SLEEP_BASE + 3);
-assert.equal(vm.context.slp0.pic, SLEEP_BASE);
+// Test Auto-Sleep (T1) "- xxx +" stepping, auto-dim on expiry, & dim restore on wake
+assert.equal(vm.context.slpVal.txt, 'OFF');
+clickHotspot(19, 'slpUp');
+assert.equal(vm.context.slpVal.txt, '5 min');
+clickHotspot(19, 'slpUp');
+clickHotspot(19, 'slpUp');
+assert.equal(vm.home.gSleep.val, 150000, '3x slpUp must set Auto-Sleep T1 to 15 min');
+assert.equal(vm.context.slpVal.txt, '15 min');
+clickHotspot(19, 'slpDn');
+assert.equal(vm.context.slpVal.txt, '10 min');
+clickHotspot(19, 'slpUp');
+assert.equal(vm.context.slpVal.txt, '15 min');
+vm.context.dim = 80;
 vm.push(proto.encode(0x31, '0000'));
 runTimer(19, 'tmUart');
 vm.home.gRun.val = 0;
-vm.home.gSleep.val = 1500000 + 899;
+vm.home.gSleep.val = 150000 + 899;
 vm.context.rtc5 = (vm.home.rxSecond.val + 1) % 60;
 vm.tx.length = 0;
 runTimer(19, 'tmClk');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x60, '0000'), 'Auto-Sleep T1 expiry must send W60=0000');
-assert.equal(vm.home.gSleep.val, 1500000, 'Auto-Sleep T1 expiry must reset idleSec while preserving T1');
-clickHotspot(19, 'slp0');
+assert.equal(vm.context.dim, 15, 'Auto-Sleep T1 expiry must dim screen to 15%');
+assert.equal(vm.home.gSleep.val, 80150000, 'Auto-Sleep T1 expiry must pack savedDim10=8 and T1=15');
+// Leaving STANDBY (e.g. Wake button / W31!=0004) must restore brightness
+vm.push(proto.encode(0x31, '0004'));
+runTimer(19, 'tmUart');
+vm.context.rtc5 = (vm.home.rxSecond.val + 1) % 60;
+runTimer(19, 'tmClk');
+assert.equal(vm.context.dim, 15, 'Dim must remain 15% while staying in STANDBY');
+clickHotspot(19, 'btnHome');
+bindPage(0);
+vm.tx.length = 0;
+clickHotspot(0, 'btnStopAll');
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x60, '0002'), 'WAKE UP must send W60=0002');
+assert.equal(vm.context.dim, 80, 'WAKE UP must restore saved brightness 80%');
+assert.equal(vm.home.gSleep.val, 150000, 'WAKE UP must preserve Auto-Sleep T1=15 min');
+clickHotspot(0, 'btnMenu');
+bindPage(1);
+clickHotspot(1, 'navDate');
+bindPage(3);
+clickHotspot(3, 'tabAv');
+bindPage(19);
+clickHotspot(19, 'slpDn');
+clickHotspot(19, 'slpDn');
+clickHotspot(19, 'slpDn');
 assert.equal(vm.home.gSleep.val, 0);
+assert.equal(vm.context.slpVal.txt, 'OFF');
 clickHotspot(19, 'tabDt');
 assert.equal(vm.context.page, 3);
 

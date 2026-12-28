@@ -26,6 +26,8 @@
     volPct: 100,
     sleepMin: 0,
     idleSec: 0,
+    sleepDimmed: false,
+    savedDimPct: 100,
     disRun: 0, disElap: 0, disGoal: 900,
     welTick: 0,
     bootLive: false, bootTarget: 14, bootStep: 0, bootPass: 0x3FFF, bootFail: 0, bootHold: 0, bootUserScroll: false,
@@ -203,22 +205,13 @@
   }
 
   function renderHeaderIcons(waterFresh, levelFresh, netFresh, usbFresh) {
-    // 1. Water Level SVG beaker (neutral / blue / green / yellow / red)
+    // 1. Water Level SVG beaker (W1E only, blue fill)
     const known = levelFresh && state.waterLevel >= 0;
     const lvl = known ? state.waterLevel : 0;
-    let tone = 'neutral';
-    if (known && waterFresh) {
-      if (state.waterTenths < 350) tone = 'blue';
-      else if (state.waterTenths < 370) tone = 'green';
-      else if (state.waterTenths <= 400) tone = 'yellow';
-      else tone = 'red';
-    }
+    const tone = known ? 'blue' : 'neutral';
     const pal = {
       neutral: ['#718D9F', '#A4B7C2', '#819DAE'],
-      blue:    ['#279EFA', '#8CD8FF', '#54BAFF'],
-      green:   ['#26C878', '#9AF4C3', '#52DF9B'],
-      yellow:  ['#E9B426', '#FFF0A0', '#FFCF52'],
-      red:     ['#E64D60', '#FFACB4', '#FF6570']
+      blue:    ['#279EFA', '#8CD8FF', '#54BAFF']
     }[tone];
     const stroke = known ? '#BDF7FF' : '#7E98AE';
     let wlSvg = '';
@@ -606,10 +599,18 @@
       muteBtn.classList.toggle('is-muted', state.volPct === 0);
       muteBtn.textContent = state.volPct === 0 ? 'Muted' : 'Mute';
     }
-    if (scr) scr.style.filter = `brightness(${0.35 + 0.65 * (state.dimPct / 100)})`;
-    document.querySelectorAll('.av-slp-btn').forEach(b => {
-      b.classList.toggle('is-active', Number(b.dataset.sleep) === state.sleepMin);
-    });
+    if (scr) scr.style.filter = `brightness(${0.22 + 0.78 * (state.dimPct / 100)})`;
+    const slpEl = $('slp-val');
+    if (slpEl) slpEl.textContent = state.sleepMin === 0 ? 'OFF' : `${state.sleepMin} min`;
+  }
+
+  function restoreSleepDim(updateBasic = true) {
+    if (state.sleepDimmed) {
+      state.dimPct = state.savedDimPct;
+      state.sleepDimmed = false;
+      if (updateBasic) renderBasicAv();
+    }
+    state.idleSec = 0;
   }
 
   function renderDisinfect() {
@@ -804,6 +805,9 @@
       state.elapsed = [0, 0];
       state.hadTimer = [false, false];
       renderTimers();
+    }
+    if (state.fsmCode === '0004' && code !== '0004') {
+      restoreSleepDim(true);
     }
     state.fsmCode = code;
     const map = {
@@ -1388,25 +1392,27 @@
       $('basic-panel-av').hidden = state.basicTab !== 'av';
     });
   });
-  $('btn-dim-dn').addEventListener('click', () => { state.dimPct = Math.max(10, state.dimPct - 10); renderBasicAv(); });
-  $('btn-dim-up').addEventListener('click', () => { state.dimPct = Math.min(100, state.dimPct + 10); renderBasicAv(); });
-  if ($('dim-slider')) $('dim-slider').addEventListener('input', e => { state.dimPct = Number(e.target.value); renderBasicAv(); });
+  $('btn-dim-dn').addEventListener('click', () => { state.sleepDimmed = false; state.dimPct = Math.max(10, state.dimPct - 10); renderBasicAv(); });
+  $('btn-dim-up').addEventListener('click', () => { state.sleepDimmed = false; state.dimPct = Math.min(100, state.dimPct + 10); renderBasicAv(); });
+  if ($('dim-slider')) $('dim-slider').addEventListener('input', e => { state.sleepDimmed = false; state.dimPct = Number(e.target.value); renderBasicAv(); });
   $('btn-vol-mute').addEventListener('click', () => { state.volPct = state.volPct > 0 ? 0 : 100; renderBasicAv(); });
   $('btn-vol-dn').addEventListener('click', () => { state.volPct = Math.max(0, state.volPct - 10); renderBasicAv(); });
   $('btn-vol-up').addEventListener('click', () => { state.volPct = Math.min(100, state.volPct + 10); renderBasicAv(); });
   if ($('vol-slider')) $('vol-slider').addEventListener('input', e => { state.volPct = Number(e.target.value); renderBasicAv(); });
   $('btn-vol-test').addEventListener('click', () => { $('uart-log').textContent = `Speaker test chime at volume ${state.volPct}%.`; });
-  document.querySelectorAll('.av-slp-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      state.sleepMin = Number(btn.dataset.sleep) || 0;
-      state.idleSec = 0;
-      renderBasicAv();
-      $('uart-log').textContent = `Auto-Sleep STANDBY (T1) = ${state.sleepMin === 0 ? 'OFF' : `${state.sleepMin} min`}`;
-    });
+  if ($('btn-slp-dn')) $('btn-slp-dn').addEventListener('click', () => {
+    state.sleepMin = Math.max(0, state.sleepMin - 5);
+    restoreSleepDim(true);
+    $('uart-log').textContent = `Auto-Sleep STANDBY (T1) = ${state.sleepMin === 0 ? 'OFF' : `${state.sleepMin} min`}`;
+  });
+  if ($('btn-slp-up')) $('btn-slp-up').addEventListener('click', () => {
+    state.sleepMin = Math.min(120, state.sleepMin + 5);
+    restoreSleepDim(true);
+    $('uart-log').textContent = `Auto-Sleep STANDBY (T1) = ${state.sleepMin} min`;
   });
   if ($('btn-home-stop-all')) {
     $('btn-home-stop-all').addEventListener('click', () => {
-      state.idleSec = 0;
+      restoreSleepDim(true);
       if (state.fsmCode === '0004') {
         sendServiceCmd(0x60, '0002', 'WAKE UP (exit STANDBY)');
       } else {
@@ -1499,13 +1505,17 @@
     }
     const isIdleReady = (state.fsmCode === '0000' || state.fsmCode === '0006')
       && state.runPhase[0] === 'idle' && state.runPhase[1] === 'idle';
-    if (state.sleepMin > 0 && isIdleReady) {
+    if (state.sleepMin > 0 && !state.sleepDimmed && isIdleReady) {
       state.idleSec++;
       if (state.idleSec >= state.sleepMin * 60) {
+        state.savedDimPct = state.dimPct;
+        state.dimPct = 15;
+        state.sleepDimmed = true;
         state.idleSec = 0;
-        sendServiceCmd(0x60, '0000', `Auto-Sleep T1 (${state.sleepMin} min) -> STANDBY`);
+        renderBasicAv();
+        sendServiceCmd(0x60, '0000', `Auto-Sleep T1 (${state.sleepMin} min) -> STANDBY + dim 15%`);
       }
-    } else {
+    } else if (!state.sleepDimmed) {
       state.idleSec = 0;
     }
     renderTimers();

@@ -124,25 +124,35 @@ function applyTempColorLines(globalValName, targetText) {
 // Header icon sprite base picture IDs (placed right after 21 screen PNGs at picId 0..20)
 const WIFI_BASE = 21; // 21..24: wifi_0..3
 const USB_BASE = 25;  // 25..28: usb_unknown, usb_0, usb_1, usb_2
-const WL_BASE = 29;   // 29: unknown; 30..33 neutral; 34..37 blue; 38..41 green; 42..45 yellow; 46..49 red
-const LED_BASE = 50;  // 50: dim, 51: green, 52: yellow, 53: red
-const CHK_BASE = 54;  // 54: wait, 55: run, 56: ok, 57: err, 58: warn
-const PLAY_BASE = 59; // 59..68: ready/down/locked/stop/done/done_sm/cont_sm
-const SAVE_BASE = 69; // 69..75: up/down/wait/ok/ok_dim/err/err_dim
-const LOGS_BASE = 76;     // 76: normal, 77: alert (!), 78: active, 79: active_alert (!)
-const AV_BAR_BASE = 80;   // 80..90: av_bar_0..10 (340x36 slider sprites)
-const AV_MUTE_BASE = 91;  // 91: av_mute_off, 92: av_mute_on (66x46)
-const DL_TAB_BASE = 93;   // 93..98: dl_all/done/stop x off/on
-const SVC_OUT_BASE = 99;  // 99..116: svc_p1..5, fan, drn, ledg, ledr x off/on
-const SVC_HEAT_BASE = 117;// 117..128: svc_h_off/25/50/75/100/dual x off/on
-const SVC_P25_BASE = 129;   // 129..132: svc_arm/dis x off/on
-const HOME_STOP_BASE = 133; // 133: home_stop_all, 134: home_wake (136x38)
-const SLEEP_BASE = 135;     // 135..144: slp_off/15/30/60/120 x 0/1 (96x42)
+const WL_BASE = 29;         // 29: unknown; 30..33: wl_0..3_blue (5 sprites total)
+const LED_BASE = 34;        // 34: dim, 35: green, 36: yellow, 37: red
+const CHK_BASE = 38;        // 38: wait, 39: run, 40: ok, 41: err, 42: warn
+const PLAY_BASE = 43;       // 43..52: ready/down/locked/stop/done/done_sm/cont_sm
+const SAVE_BASE = 53;       // 53..59: up/down/wait/ok/ok_dim/err/err_dim
+const LOGS_BASE = 60;       // 60: normal, 61: alert (!), 62: active, 63: active_alert (!)
+const AV_BAR_BASE = 64;     // 64..74: av_bar_0..10 (340x36 slider sprites)
+const AV_MUTE_BASE = 75;    // 75: av_mute_off, 76: av_mute_on (66x42)
+const DL_TAB_BASE = 77;     // 77..82: dl_all/done/stop x off/on
+const SVC_OUT_BASE = 83;    // 83..100: svc_p1..5, fan, drn, ledg, ledr x off/on
+const SVC_HEAT_BASE = 101;  // 101..112: svc_h_off/25/50/75/100/dual x off/on
+const SVC_P25_BASE = 113;   // 113..116: svc_arm/dis x off/on
+const HOME_STOP_BASE = 117; // 117: home_stop_all, 118: home_wake (136x38)
 const COL_AMBER = 49857;    // #C25A0A thermal sanitization action button
 
+// gSleep = savedDim10 * 10000000 + sleepMin * 10000 + idleSec (0 = Auto-Sleep OFF)
+const clearIdleOnlyLines = () => [
+  `nTmp.val=${H('gSleep')}/10000`,
+  `${H('gSleep')}=nTmp.val*10000`
+];
+
 const resetIdleLines = () => [
-  `nTmp.val=${H('gSleep')}/100000`,
-  `${H('gSleep')}=nTmp.val*100000`
+  `if(${H('gSleep')}>=10000000)`, `{`,
+  `nTmp.val=${H('gSleep')}/10000000`,
+  `dim=nTmp.val*10`,
+  `${H('gSleep')}=${H('gSleep')}%10000000`,
+  `}`,
+  `nTmp.val=${H('gSleep')}/10000`,
+  `${H('gSleep')}=nTmp.val*10000`
 ];
 
 const txFixed = (fc, pay) => [
@@ -228,22 +238,10 @@ function renderHeaderLines(isLogsPage = false) {
     ...[0, 1, 2].flatMap(v => [`if(${H('usbNat')}==${v})`, `{`, `usba.pic=${USB_BASE + 1 + v}`, `}`]),
     ...[0, 1, 2].flatMap(v => [`if(${H('usbCh376')}==${v})`, `{`, `usbb.pic=${USB_BASE + 1 + v}`, `}`]),
     `}`,
-    // Water Level beaker sprite (W1E + W12 4-band temp color, persisted once received)
+    // Water Level beaker sprite (W1E only, blue fill, persisted once received)
     `wl.pic=${WL_BASE}`,
     `if(${H('waterLevel')}>=0)`, `{`,
     ...[0, 1, 2, 3].flatMap(v => [`if(${H('waterLevel')}==${v})`, `{`, `wl.pic=${WL_BASE + 1 + v}`, `}`]),
-    `if(${H('seenWater')}==1)`, `{`,
-    ...[
-      [`${H('tempWater')}<350`, WL_BASE + 5],
-      [`${H('tempWater')}>=350&&${H('tempWater')}<370`, WL_BASE + 9],
-      [`${H('tempWater')}>=370&&${H('tempWater')}<=400`, WL_BASE + 13],
-      [`${H('tempWater')}>400`, WL_BASE + 17]
-    ].flatMap(([cond, bandBase]) => [
-      `if(${cond})`, `{`,
-      ...[0, 1, 2, 3].flatMap(v => [`if(${H('waterLevel')}==${v})`, `{`, `wl.pic=${bandBase + v}`, `}`]),
-      `}`
-    ]),
-    `}`,
     `}`
   ];
 }
@@ -980,7 +978,6 @@ function buildUartParserLines(pageRenderLines) {
     ${H('gHadTimerB')}=0
     }
     ${syncGlobalRunLines().join('\n')}
-    ${H('gHadTimer')}=0
     }else
     {
     ${HT('hist0')}+="   Stopped"
@@ -1008,7 +1005,10 @@ function buildUartParserLines(pageRenderLines) {
     ${H('gHadTimerA')}=0
     ${H('gHadTimerB')}=0
     ${H('gRun')}=0
-    ${H('gHadTimer')}=0
+    }
+    if(${H('gState')}==4&&${H('rxNum')}!=4)
+    {
+    ${resetIdleLines().join('\n')}
     }
     if(${H('gState')}==5&&${H('rxNum')}==0)
     {
@@ -1340,22 +1340,30 @@ function ageTickLines(pageRenderLines) {
     `}`,
     `}`,
     ...syncGlobalRunLines(),
-    // Auto-Sleep STANDBY (T1): gSleep = sleepMin * 100000 + idleSec
-    `if(${H('gSleep')}>=100000)`, `{`,
+    // Auto-Sleep STANDBY (T1): gSleep = savedDim10 * 10000000 + sleepMin * 10000 + idleSec
+    `if(${H('gSleep')}>=10000&&${H('gSleep')}<10000000)`, `{`,
     `nMin.val=0`,
     `if(${H('gState')}==0||${H('gState')}==6)`, `{`, `nMin.val=1`, `}`,
     `if(${H('gRun')}>0)`, `{`, `nMin.val=0`, `}`,
     `if(nMin.val==1)`, `{`,
     `${H('gSleep')}++`,
-    `nTmp.val=${H('gSleep')}/100000`,
+    `nTmp.val=${H('gSleep')}/10000`,
     `nTmp.val*=60`,
-    `nSec.val=${H('gSleep')}%100000`,
+    `nSec.val=${H('gSleep')}%10000`,
     `if(nSec.val>=nTmp.val)`, `{`,
-    ...resetIdleLines(),
+    `nTmp.val=dim+5`,
+    `nTmp.val=nTmp.val/10`,
+    `if(nTmp.val<1)`, `{`, `nTmp.val=1`, `}`,
+    `if(nTmp.val>10)`, `{`, `nTmp.val=10`, `}`,
+    `nTmp.val*=10000000`,
+    `nSec.val=${H('gSleep')}/10000`,
+    `nSec.val*=10000`,
+    `${H('gSleep')}=nTmp.val+nSec.val`,
+    `dim=15`,
     ...txFixed(0x60, '0000'),
     `}`,
     `}else`, `{`,
-    ...resetIdleLines(),
+    ...clearIdleOnlyLines(),
     `}`,
     `}`,
     ...pageRenderLines,
@@ -1716,7 +1724,7 @@ const homeComps = [
       ...txFixed(0x60, '0000'),
       `${H('gRunA')}=0`, `${H('gRunB')}=0`,
       `${H('gHadTimerA')}=0`, `${H('gHadTimerB')}=0`,
-      `${H('gRun')}=0`, `${H('gHadTimer')}=0`,
+      `${H('gRun')}=0`,
       `}`,
       ...renderHomeDisplaysLines()
     ]);
@@ -1756,7 +1764,7 @@ const homeComps = [
   number('gZoneA', 0, true), number('gZoneB', 0, true),
   number('gElapA', 0, true), number('gElapB', 0, true),
   number('gTarget', 370, true),
-  number('gRun', 0, true), number('gHadTimer', 0, true),
+  number('gRun', 0, true),
   number('gRunA', 0, true), number('gRunB', 0, true),
   number('gHadTimerA', 0, true), number('gHadTimerB', 0, true),
   number('tempWater', 0, true), number('seenWater', 0, true),
@@ -1766,7 +1774,7 @@ const homeComps = [
   number('waterLevel', -1, true),
   number('rxMask', 0, true), number('seenMask', 0, true),
   number('gEditing', 0, true), number('gState', -1, true), number('errCode', 0, true),
-  number('gSleep', 0, true), // sleepMin * 100000 + idleSec (0 = Auto-Sleep OFF)
+  number('gSleep', 0, true), // savedDim10 * 10000000 + sleepMin * 10000 + idleSec (0 = OFF)
   strVar('errHex', '0000', 8, true),
   number('rxSecond', -1, true),
   // Network & USB globals
@@ -3019,14 +3027,6 @@ const disinfectComps = [
 event(disinfectComps[0], 'codesloadend', ['recmod=1', ...clockLines, ...renderDisinfectLines()]);
 
 // ==================== PAGE 19: BASIC SETTINGS — DISPLAY, SOUND & AUTO-SLEEP (pic = 19) ====================
-const SLEEP_PRESETS = [
-  ['slp0',   0,   214],
-  ['slp15',  15,  322],
-  ['slp30',  30,  430],
-  ['slp60',  60,  538],
-  ['slp120', 120, 646]
-];
-
 function renderBasicAvLines() {
   return [
     ...renderHeaderLines(),
@@ -3042,11 +3042,15 @@ function renderBasicAvLines() {
     `volBar.pic=nTmp.val+${AV_BAR_BASE}`,
     `volMute.pic=${AV_MUTE_BASE}`,
     `if(volume==0)`, `{`, `volMute.pic=${AV_MUTE_BASE + 1}`, `}`,
-    `nTmp.val=${H('gSleep')}/100000`,
-    ...SLEEP_PRESETS.flatMap(([name, mins], idx) => [
-      `${name}.pic=${SLEEP_BASE + idx * 2}`,
-      `if(nTmp.val==${mins})`, `{`, `${name}.pic=${SLEEP_BASE + idx * 2 + 1}`, `}`
-    ])
+    `nTmp.val=${H('gSleep')}/10000`,
+    `nTmp.val=nTmp.val%1000`,
+    `if(nTmp.val==0)`, `{`,
+    `slpVal.txt="OFF"`,
+    `}else`, `{`,
+    `cov nTmp.val,tmpTime.txt,0`,
+    `slpVal.txt=tmpTime.txt`,
+    `slpVal.txt+=" min"`,
+    `}`
   ];
 }
 
@@ -3054,19 +3058,11 @@ function buildSliderSegments(prefix, y, targetVar, renderFn) {
   return Array.from({ length: 10 }, (_, idx) => {
     const val = (idx + 1) * 10;
     const x = 278 + idx * 34;
-    const c = hotspot(`${prefix}${idx + 1}`, x, y, 34, 36, [`${targetVar}=${val}`, ...renderFn()]);
+    const clearSaved = targetVar === 'dim' ? [`if(${H('gSleep')}>=10000000)`, `{`, `${H('gSleep')}=${H('gSleep')}%10000000`, `}`] : [];
+    const c = hotspot(`${prefix}${idx + 1}`, x, y, 34, 36, [...clearSaved, `${targetVar}=${val}`, ...renderFn()]);
     event(c, 'codesdown', [AUDIO_TOUCH]);
     return c;
   });
-}
-
-function buildSleepBtn(name, mins, x, idx) {
-  const c = apply(picture(SLEEP_BASE + idx * 2 + (mins === 0 ? 1 : 0)), {
-    objname: name, x, y: 366, w: 96, h: 42, endx: x + 95, endy: 407, vscope: 0
-  });
-  event(c, 'codesdown', [AUDIO_TOUCH]);
-  event(c, 'codesup', [`${H('gSleep')}=${mins * 100000}`, ...renderBasicAvLines()]);
-  return c;
 }
 
 const volMuteBtn = apply(picture(AV_MUTE_BASE), {
@@ -3084,17 +3080,19 @@ const basicAvComps = [
   ...sharedChromeComponents(19),
   apply(picture(AV_BAR_BASE + 10), { objname: 'dimBar', x: 278, y: 185, w: 340, h: 36, endx: 617, endy: 220, vscope: 0 }),
   apply(picture(AV_BAR_BASE + 10), { objname: 'volBar', x: 278, y: 277, w: 340, h: 36, endx: 617, endy: 312, vscope: 0 }),
+  apply(text('slpVal', 284, 372, 328, 30, 'OFF', 19, FONT_24), { xcen: 1, pco: COL_DARK, txt_maxl: 12, vscope: 0 }),
   volMuteBtn,
   ...buildSliderSegments('dS', 185, 'dim', renderBasicAvLines),
   ...buildSliderSegments('vS', 277, 'volume', renderBasicAvLines),
-  ...SLEEP_PRESETS.map(([name, mins, x], idx) => buildSleepBtn(name, mins, x, idx)),
   pressHotspot(19, 'tabDt', 22, 106, 196, 34, ['page 3']),
   pressHotspot(19, 'dimDn', 214, 182, 54, 42, [
+    `if(${H('gSleep')}>=10000000)`, `{`, `${H('gSleep')}=${H('gSleep')}%10000000`, `}`,
     `if(dim>10)`, `{`, `dim-=10`, `}`,
     `if(dim<10)`, `{`, `dim=10`, `}`,
     ...renderBasicAvLines()
   ]),
   pressHotspot(19, 'dimUp', 628, 182, 54, 42, [
+    `if(${H('gSleep')}>=10000000)`, `{`, `${H('gSleep')}=${H('gSleep')}%10000000`, `}`,
     `dim+=10`,
     `if(dim>100)`, `{`, `dim=100`, `}`,
     ...renderBasicAvLines()
@@ -3109,6 +3107,21 @@ const basicAvComps = [
     ...renderBasicAvLines()
   ]),
   pressHotspot(19, 'volTest', 692, 274, 70, 42, [AUDIO_READY, ...renderBasicAvLines()]),
+  pressHotspot(19, 'slpDn', 214, 366, 54, 42, [
+    `nTmp.val=${H('gSleep')}/10000`,
+    `nTmp.val=nTmp.val%1000`,
+    `if(nTmp.val>=5)`, `{`, `nTmp.val-=5`, `}else`, `{`, `nTmp.val=0`, `}`,
+    `${H('gSleep')}=nTmp.val*10000`,
+    ...renderBasicAvLines()
+  ]),
+  pressHotspot(19, 'slpUp', 628, 366, 54, 42, [
+    `nTmp.val=${H('gSleep')}/10000`,
+    `nTmp.val=nTmp.val%1000`,
+    `nTmp.val+=5`,
+    `if(nTmp.val>120)`, `{`, `nTmp.val=120`, `}`,
+    `${H('gSleep')}=nTmp.val*10000`,
+    ...renderBasicAvLines()
+  ]),
   pressHotspot(19, 'btnBack', 636, 64, 140, 30, ['page 1']),
   pressHotspot(19, 'btnHome', 12, 438, 112, 34, ['page 0']),
   buildLedTimer(),
@@ -3258,10 +3271,7 @@ const screenAssets = pageDefs.map(([pageName], idx) => ({
 const iconFiles = [
   ...[0, 1, 2, 3].map(s => `wifi_${s}.png`),
   'usb_unknown.png', 'usb_0.png', 'usb_1.png', 'usb_2.png',
-  'wl_unknown.png',
-  ...['neutral', 'blue', 'green', 'yellow', 'red'].flatMap(tone =>
-    [0, 1, 2, 3].map(lvl => `wl_${lvl}_${tone}.png`)
-  ),
+  'wl_unknown.png', 'wl_0_blue.png', 'wl_1_blue.png', 'wl_2_blue.png', 'wl_3_blue.png',
   'led_dim.png', 'led_green.png', 'led_yellow.png', 'led_red.png',
   'chk_wait.png', 'chk_run.png', 'chk_ok.png', 'chk_err.png', 'chk_warn.png',
   'zone_play_ready.png', 'zone_play_down.png', 'zone_play_locked.png', 'zone_stop_up.png', 'zone_done_up.png',
@@ -3274,8 +3284,7 @@ const iconFiles = [
   ...['svc_p1', 'svc_p2', 'svc_p3', 'svc_p4', 'svc_p5', 'svc_fan', 'svc_drn', 'svc_ledg', 'svc_ledr'].flatMap(n => [`${n}_off.png`, `${n}_on.png`]),
   ...['svc_h_off', 'svc_h_25', 'svc_h_50', 'svc_h_75', 'svc_h_100', 'svc_h_dual'].flatMap(n => [`${n}_off.png`, `${n}_on.png`]),
   'svc_arm_off.png', 'svc_arm_on.png', 'svc_dis_off.png', 'svc_dis_on.png',
-  'home_stop_all.png', 'home_wake.png',
-  ...['slp_off', 'slp_15', 'slp_30', 'slp_60', 'slp_120'].flatMap(n => [`${n}_0.png`, `${n}_1.png`])
+  'home_stop_all.png', 'home_wake.png'
 ];
 const iconAssets = iconFiles.map((f, idx) => ({
   picId: WIFI_BASE + idx,

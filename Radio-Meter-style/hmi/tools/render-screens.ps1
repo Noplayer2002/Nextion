@@ -393,7 +393,7 @@ function Draw-Chrome($g, [string]$footPrimLabel, [string]$footPrimIcon, [string]
         $stFont.Dispose()
 
         # Sample header icons (Water Level beaker, USB 1 flash, USB 2 scanner, Wi-Fi online)
-        Draw-WaterLevelIcon $g 598 7 36 30 '3' 'green'
+        Draw-WaterLevelIcon $g 598 7 36 30 '3' 'blue'
         $mFont = [Drawing.Font]::new('Segoe UI', 14, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
         $mBrush = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#DDE8F7'))
         Draw-UsbIcon $g 652 4 34 26 '1'
@@ -981,7 +981,7 @@ function Render-BasicAv([bool]$withSampleText, [string]$outFile) {
     Draw-MedButton $g 628 274 54 42 '+' 'center'
     Draw-MedButton $g 692 274 70 42 'Test' 'center' $true
 
-    # Card 3: Auto-Sleep Standby Timeout (T1)
+    # Card 3: Auto-Sleep Standby Timeout (T1) — aligned "- xxx +" row
     Draw-Card $g 22 334 756 84 'AUTO-SLEEP STANDBY (T1)'
     $moonPath = [Drawing.Drawing2D.GraphicsPath]::new()
     $moonPath.AddEllipse(44, 374, 22, 22)
@@ -992,19 +992,17 @@ function Render-BasicAv([bool]$withSampleText, [string]$outFile) {
     $moonB = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#18477C'))
     $g.FillRegion($moonB, $moonReg)
     $moonB.Dispose(); $moonReg.Dispose(); $moonPath.Dispose(); $moonCut.Dispose()
-    $g.DrawString('Timeout', $fL, $bD, 82, 375)
+    $g.DrawString('Timeout', $fL, $bD, 84, 375)
+    Draw-MedButton $g 214 366 54 42 '-' 'center'
+    Draw-Well $g 278 366 340 42 '#EBF2FA' '#8AA6C6' 8
+    Draw-MedButton $g 628 366 54 42 '+' 'center'
 
     if ($withSampleText) {
         $iconsDir = Join-Path $assetsDir 'icons'
         foreach ($pair in @(
             @('av_bar_10.png', 278, 185),
             @('av_bar_10.png', 278, 277),
-            @('av_mute_off.png', 138, 274),
-            @('slp_off_1.png', 214, 366),
-            @('slp_15_0.png',  322, 366),
-            @('slp_30_0.png',  430, 366),
-            @('slp_60_0.png',  538, 366),
-            @('slp_120_0.png', 646, 366)
+            @('av_mute_off.png', 138, 274)
         )) {
             $p = Join-Path $iconsDir $pair[0]
             if (Test-Path $p) {
@@ -1013,6 +1011,10 @@ function Render-BasicAv([bool]$withSampleText, [string]$outFile) {
                 $im.Dispose()
             }
         }
+        $sfC = [Drawing.StringFormat]::new(); $sfC.Alignment = [Drawing.StringAlignment]::Center; $sfC.LineAlignment = [Drawing.StringAlignment]::Center
+        $fSlp = [Drawing.Font]::new('Segoe UI', 20, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+        $g.DrawString('OFF', $fSlp, $bD, [Drawing.RectangleF]::new(278, 366, 340, 42), $sfC)
+        $fSlp.Dispose(); $sfC.Dispose()
     }
 
     $fL.Dispose(); $bD.Dispose()
@@ -1412,11 +1414,9 @@ function Render-HeaderIcons {
         Save-HeaderSprite 34 26 4 "usb_$k.png" { param($g) Draw-UsbIcon $g 0 0 34 26 $kk }
     }
     Save-HeaderSprite 36 30 7 'wl_unknown.png' { param($g) Draw-WaterLevelIcon $g 0 0 36 30 'unknown' 'neutral' }
-    foreach ($tone in @('neutral', 'blue', 'green', 'yellow', 'red')) {
-        for ($lvl = 0; $lvl -le 3; $lvl++) {
-            $tt = $tone; $ll = [string]$lvl
-            Save-HeaderSprite 36 30 7 "wl_${lvl}_${tone}.png" { param($g) Draw-WaterLevelIcon $g 0 0 36 30 $ll $tt }
-        }
+    for ($lvl = 0; $lvl -le 3; $lvl++) {
+        $ll = [string]$lvl
+        Save-HeaderSprite 36 30 7 "wl_${lvl}_blue.png" { param($g) Draw-WaterLevelIcon $g 0 0 36 30 $ll 'blue' }
     }
     foreach ($tone in @('dim', 'green', 'yellow', 'red')) {
         $tt = $tone
@@ -2449,23 +2449,6 @@ function Render-UiSyncSprites {
     }
     Save-UiSprite 136 38 58 358 372 '#EEF4FA' '#DCE6F2' 'home_wake.png' {
         param($g) Draw-MedButton $g 0 0 134 35 'WAKE UP' 'center' $true 'green'
-    }
-
-    # 8. Basic Settings Auto-Sleep (T1) preset sprites (96x42, 10 sprites)
-    foreach ($sl in @(
-        @('slp_off', 'OFF'),
-        @('slp_15',  '15 min'),
-        @('slp_30',  '30 min'),
-        @('slp_60',  '60 min'),
-        @('slp_120', '120 min')
-    )) {
-        $bn = $sl[0]; $lbl = $sl[1]
-        Save-UiSprite 96 42 334 84 366 '#EEF4FB' '#D7E2EF' "${bn}_0.png" {
-            param($g) Draw-MedButton $g 0 0 94 39 $lbl 'center' $false ''
-        }
-        Save-UiSprite 96 42 334 84 366 '#EEF4FB' '#D7E2EF' "${bn}_1.png" {
-            param($g) Draw-MedButton $g 0 0 94 39 $lbl 'center' $true ''
-        }
     }
 }
 
