@@ -40,6 +40,10 @@ assert.equal(crcRes.valid, true, 'HMI CRC validation failed: ' + JSON.stringify(
 
 const hmi = readHmi(hmiPath);
 assert.equal(hmi.pages.length, 21, 'Expected 21 pages');
+for (const p of hmi.pages) {
+  assert.ok(p.components.length <= 250, `Page ${p.name} exceeds 250 components (${p.components.length})`);
+}
+assert.ok(hmi.pages[0].components.length <= 160, `home should stay well below 250 components, got ${hmi.pages[0].components.length}`);
 assert.deepEqual(
   hmi.pages.map(p => p.name),
   ['home', 'menu', 'network', 'datetime', 'cal_oper', 'cal_sens', 'cal_pid', 'cal_edit', 'rtc_time', 'rtc_date', 'rtc_key', 'info', 'history', 'svc_out', 'svc_sens', 'svc_bus', 'welcome', 'startup', 'disinfect', 'basic_av', 'err_log']
@@ -93,12 +97,14 @@ for (const p of hmi.pages) {
 }
 assert.deepEqual(rtcWriters.sort(), ['rtc_date.save.codesup', 'rtc_time.save.codesup']);
 
-// 2. Build VM from actual compiled HMI definitions
-const globalDefs = hmi.pages[0].components
-  .filter(c => c.attributes.vscope === 1)
-  .map(c => c.attributes.sta === 1
-    ? { kind: 'text', name: c.attributes.objname, txt: c.attributes.txt || '', txt_maxl: c.attributes.txt_maxl || 48 }
-    : { kind: 'number', name: c.attributes.objname, value: (c.attributes.val || 0) | 0 });
+// 2. Build VM from actual compiled HMI definitions across all pages
+const globalDefs = hmi.pages.flatMap(p =>
+  p.components
+    .filter(c => c.attributes.vscope === 1)
+    .map(c => c.attributes.sta === 1
+      ? { page: p.name, kind: 'text', name: c.attributes.objname, txt: c.attributes.txt || '', txt_maxl: c.attributes.txt_maxl || 48 }
+      : { page: p.name, kind: 'number', name: c.attributes.objname, value: (c.attributes.val || 0) | 0 })
+);
 
 const vm = createMachine(globalDefs, {});
 vm.context.recmod = 1;
@@ -593,7 +599,7 @@ assert.equal(vm.context.btnSave.pic, SAVE_BASE + 1, 'btnSave press-down must swa
 vm.tx.length = 0;
 clickHotspot(0, 'btnSave');
 assert.equal(vm.tx.length, 0, 'btnSave must NOT transmit before SP is edited');
-assert.equal(vm.home.cfgResult.val, 4);
+assert.equal(vm.pages.cal_oper.cfgResult.val, 4);
 assert.equal(vm.home.saveFlashKind.val, 2, 'Unconfirmed/error Save must trigger red X flash');
 assert.equal(vm.home.saveFlashSec.val, 2, 'Red X flash duration must be 2 seconds');
 assert.equal(vm.context.btnSave.pic, SAVE_BASE + 5, 'btnSave must show red X sprite on error');
@@ -612,8 +618,8 @@ assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x40, '0371'));
 assert.equal(vm.context.btnSave.pic, SAVE_BASE + 2, 'Pending W40 save must show waiting sprite');
 vm.push(proto.encode(0x40, '0371'));
 runTimer(0, 'tmUart');
-assert.equal(vm.home.cfgPending.val, 0);
-assert.equal(vm.home.cfgResult.val, 1);
+assert.equal(vm.pages.cal_oper.cfgPending.val, 0);
+assert.equal(vm.pages.cal_oper.cfgResult.val, 1);
 assert.equal(vm.home.saveFlashKind.val, 1, 'Confirmed W40 must trigger green tick flash');
 assert.equal(vm.home.saveFlashSec.val, 2, 'Green tick flash duration must be 2 seconds');
 assert.equal(vm.context.btnSave.pic, SAVE_BASE + 3, 'Confirmed W40 must show green tick sprite');
@@ -637,8 +643,8 @@ for (let k = 0; k < 3; k++) {
   vm.context.rtc5 = (vm.context.rtc5 + 1) % 60;
   runTimer(0, 'tmClk');
 }
-assert.equal(vm.home.cfgPending.val, 0);
-assert.equal(vm.home.cfgResult.val, 2, 'No readback for 3s must set cfgResult=2');
+assert.equal(vm.pages.cal_oper.cfgPending.val, 0);
+assert.equal(vm.pages.cal_oper.cfgResult.val, 2, 'No readback for 3s must set cfgResult=2');
 assert.equal(vm.home.saveFlashKind.val, 2, 'W40 timeout must trigger red X flash');
 assert.equal(vm.home.saveFlashSec.val, 2);
 assert.equal(vm.context.btnSave.pic, SAVE_BASE + 5);
@@ -719,8 +725,8 @@ clickHotspot(7, 'send');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x41, '0685'));
 vm.push(proto.encode(0x41, '0685'));
 runTimer(7, 'tmUart');
-assert.equal(vm.home.cfgPending.val, 0);
-assert.equal(vm.home.cfgResult.val, 1);
+assert.equal(vm.pages.cal_oper.cfgPending.val, 0);
+assert.equal(vm.pages.cal_oper.cfgResult.val, 1);
 assert.equal(vm.context.confirmed.txt, '68.5');
 
 bindPage(5);
@@ -739,46 +745,46 @@ assert.equal(findComp(9, 'tap0'), undefined, 'tap0 must be removed from rtc_date
 pressDown(9, 'val0');
 clickHotspot(9, 'val0');
 assert.equal(vm.context.page, 10, 'Tapping val0 directly must open rtc_key');
-assert.equal(vm.home.edSel.val, 0);
+assert.equal(vm.pages.datetime.edSel.val, 0);
 bindPage(9);
 // Date wrap-around (Year 2099<->2000, Month 12<->1, Day 1<->maxDay) + day clamp on month change
-vm.home.edYear.val = 2099; vm.home.edMonth.val = 12; vm.home.edDay.val = 31;
+vm.pages.datetime.edYear.val = 2099; vm.pages.datetime.edMonth.val = 12; vm.pages.datetime.edDay.val = 31;
 clickHotspot(9, 'up1');
-assert.equal(vm.home.edMonth.val, 1, 'Month 12 + 1 must wrap to 1');
+assert.equal(vm.pages.datetime.edMonth.val, 1, 'Month 12 + 1 must wrap to 1');
 clickHotspot(9, 'dn1');
-assert.equal(vm.home.edMonth.val, 12, 'Month 1 - 1 must wrap to 12');
+assert.equal(vm.pages.datetime.edMonth.val, 12, 'Month 1 - 1 must wrap to 12');
 clickHotspot(9, 'up0');
-assert.equal(vm.home.edYear.val, 2000, 'Year 2099 + 1 must wrap to 2000');
+assert.equal(vm.pages.datetime.edYear.val, 2000, 'Year 2099 + 1 must wrap to 2000');
 clickHotspot(9, 'dn0');
-assert.equal(vm.home.edYear.val, 2099, 'Year 2000 - 1 must wrap to 2099');
-vm.home.edYear.val = 2025; vm.home.edMonth.val = 2; vm.home.edDay.val = 28;
+assert.equal(vm.pages.datetime.edYear.val, 2099, 'Year 2000 - 1 must wrap to 2099');
+vm.pages.datetime.edYear.val = 2025; vm.pages.datetime.edMonth.val = 2; vm.pages.datetime.edDay.val = 28;
 clickHotspot(9, 'up2');
-assert.equal(vm.home.edDay.val, 1, 'Feb 28 (non-leap) + 1 must wrap to 1');
+assert.equal(vm.pages.datetime.edDay.val, 1, 'Feb 28 (non-leap) + 1 must wrap to 1');
 clickHotspot(9, 'dn2');
-assert.equal(vm.home.edDay.val, 28, 'Feb 1 (non-leap) - 1 must wrap to 28');
-vm.home.edYear.val = 2024; vm.home.edDay.val = 1;
+assert.equal(vm.pages.datetime.edDay.val, 28, 'Feb 1 (non-leap) - 1 must wrap to 28');
+vm.pages.datetime.edYear.val = 2024; vm.pages.datetime.edDay.val = 1;
 clickHotspot(9, 'dn2');
-assert.equal(vm.home.edDay.val, 29, 'Feb 1 (leap 2024) - 1 must wrap to 29');
-vm.home.edYear.val = 2025; vm.home.edMonth.val = 1; vm.home.edDay.val = 31;
+assert.equal(vm.pages.datetime.edDay.val, 29, 'Feb 1 (leap 2024) - 1 must wrap to 29');
+vm.pages.datetime.edYear.val = 2025; vm.pages.datetime.edMonth.val = 1; vm.pages.datetime.edDay.val = 31;
 clickHotspot(9, 'up1');
-assert.equal(vm.home.edMonth.val, 2);
-assert.equal(vm.home.edDay.val, 28, 'Jan 31 -> Feb must clamp day to 28');
+assert.equal(vm.pages.datetime.edMonth.val, 2);
+assert.equal(vm.pages.datetime.edDay.val, 28, 'Jan 31 -> Feb must clamp day to 28');
 
 // Time wrap-around (Hour 23<->0, Minute 59<->0, Second 59<->0)
 bindPage(8);
-vm.home.edHour.val = 23; vm.home.edMinute.val = 59; vm.home.edSecond.val = 59;
-clickHotspot(8, 'up0'); assert.equal(vm.home.edHour.val, 0, 'Hour 23 + 1 must wrap to 0');
-clickHotspot(8, 'dn0'); assert.equal(vm.home.edHour.val, 23, 'Hour 0 - 1 must wrap to 23');
-clickHotspot(8, 'up1'); assert.equal(vm.home.edMinute.val, 0, 'Minute 59 + 1 must wrap to 0');
-clickHotspot(8, 'dn1'); assert.equal(vm.home.edMinute.val, 59, 'Minute 0 - 1 must wrap to 59');
-clickHotspot(8, 'up2'); assert.equal(vm.home.edSecond.val, 0, 'Second 59 + 1 must wrap to 0');
-clickHotspot(8, 'dn2'); assert.equal(vm.home.edSecond.val, 59, 'Second 0 - 1 must wrap to 59');
+vm.pages.datetime.edHour.val = 23; vm.pages.datetime.edMinute.val = 59; vm.pages.datetime.edSecond.val = 59;
+clickHotspot(8, 'up0'); assert.equal(vm.pages.datetime.edHour.val, 0, 'Hour 23 + 1 must wrap to 0');
+clickHotspot(8, 'dn0'); assert.equal(vm.pages.datetime.edHour.val, 23, 'Hour 0 - 1 must wrap to 23');
+clickHotspot(8, 'up1'); assert.equal(vm.pages.datetime.edMinute.val, 0, 'Minute 59 + 1 must wrap to 0');
+clickHotspot(8, 'dn1'); assert.equal(vm.pages.datetime.edMinute.val, 59, 'Minute 0 - 1 must wrap to 59');
+clickHotspot(8, 'up2'); assert.equal(vm.pages.datetime.edSecond.val, 0, 'Second 59 + 1 must wrap to 0');
+clickHotspot(8, 'dn2'); assert.equal(vm.pages.datetime.edSecond.val, 59, 'Second 0 - 1 must wrap to 59');
 
 bindPage(9);
-vm.home.edYear.val = 2025; vm.home.edMonth.val = 2; vm.home.edDay.val = 29;
+vm.pages.datetime.edYear.val = 2025; vm.pages.datetime.edMonth.val = 2; vm.pages.datetime.edDay.val = 29;
 clickHotspot(9, 'save');
 assert.equal(vm.context.page, 9);
-vm.home.edYear.val = 2024;
+vm.pages.datetime.edYear.val = 2024;
 clickHotspot(9, 'save');
 assert.equal(vm.context.page, 3);
 assert.equal(vm.context.rtc0, 2024);
@@ -1081,12 +1087,12 @@ clickHotspot(13, 'tonDn');
 assert.equal(vm.context.tonVal.txt, '700ms');
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x62, '20500210000700'));
 
-vm.home.svcHPer.val = 500;
-vm.home.svcHTon.val = 500;
+vm.pages.svc_out.svcHPer.val = 500;
+vm.pages.svc_out.svcHTon.val = 500;
 vm.tx.length = 0;
 clickHotspot(13, 'perDn');
-assert.equal(vm.home.svcHPer.val, 400);
-assert.equal(vm.home.svcHTon.val, 400);
+assert.equal(vm.pages.svc_out.svcHPer.val, 400);
+assert.equal(vm.pages.svc_out.svcHTon.val, 400);
 assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x62, '20500040000400'));
 
 vm.tx.length = 0;
@@ -1147,10 +1153,10 @@ assert.equal(findComp(16, 'btnNext'), undefined, 'Skip button (btnNext) must be 
 bindPage(16);
 vm.push(proto.encode(0x5E, '14,100,14079,2304'));
 runTimer(16, 'tmUart');
-assert.equal(vm.home.bootLive.val, 1, 'Welcome W5E must mark bootLive=1');
-assert.equal(vm.home.bootTarget.val, 14, 'Welcome W5E must set bootTarget=14');
-assert.equal(vm.home.bootPass.val, 14079, 'Welcome W5E must store 14-bit pass mask');
-assert.equal(vm.home.bootFail.val, 2304, 'Welcome W5E must store Pump 2+5 fail mask');
+assert.equal(vm.pages.startup.bootLive.val, 1, 'Welcome W5E must mark bootLive=1');
+assert.equal(vm.pages.startup.bootTarget.val, 14, 'Welcome W5E must set bootTarget=14');
+assert.equal(vm.pages.startup.bootPass.val, 14079, 'Welcome W5E must store 14-bit pass mask');
+assert.equal(vm.pages.startup.bootFail.val, 2304, 'Welcome W5E must store Pump 2+5 fail mask');
 for (let t = 0; t < 10; t++) runTimer(16, 'tmWel');
 assert.equal(vm.context.page, 17, 'Welcome splash must advance to startup page 17 after 2.5s');
 
@@ -1203,10 +1209,10 @@ for (let t = 0; t < 6; t++) runTimer(17, 'tmBoot');
 assert.equal(vm.context.page, 0, 'Startup must auto-enter Home (page 0) after clean pass');
 
 // Without MCU W5E (bootLive=0), Startup must stay waiting at 0% and never auto-pass
-vm.home.bootLive.val = 0;
-vm.home.bootTarget.val = 0;
-vm.home.bootPass.val = 0;
-vm.home.bootFail.val = 0;
+vm.pages.startup.bootLive.val = 0;
+vm.pages.startup.bootTarget.val = 0;
+vm.pages.startup.bootPass.val = 0;
+vm.pages.startup.bootFail.val = 0;
 bindPage(17);
 for (let t = 0; t < 25; t++) runTimer(17, 'tmBoot');
 assert.equal(vm.context.page, 17, 'Startup must not auto-exit when MCU W5E is absent');
@@ -1225,7 +1231,7 @@ bindPage(0);
 // Invalid IPv4 must be rejected without overwriting existing valid netLocal
 vm.push(proto.encode(0x1A, '999.168.1.1') + proto.encode(0x1A, '10.0.0.'));
 runTimer(0, 'tmUart');
-assert.equal(vm.home.netLocal.txt, '192.168.1.45', 'Invalid IPv4 must not overwrite netLocal');
+assert.equal(vm.pages.info.netLocal.txt, '192.168.1.45', 'Invalid IPv4 must not overwrite netLocal');
 
 // Edge cases for W51..W5A CSV formatting (negative temp, 2-digit mV frac, NO ACK, RW:WAIT/FAIL, DIS Dn FLT)
 bindPage(14);
@@ -1246,8 +1252,8 @@ runTimer(14, 'tmUart');
 assert.equal(vm.context.pt0.txt, '-0.5 C | 998.0 R | OK', 'Negative sub-zero W51 temp must format as -0.5');
 assert.equal(vm.context.dsVal.txt, '-12.5 C | 12bit | CRC:OK', 'Negative W56 temp must format cleanly');
 assert.equal(vm.context.p130Val.txt, 'ADC:1300 (1050mV / 1.05V)', 'W58 mV fraction < 10 must zero-pad to 1.05V');
-assert.equal(vm.home.svcEep.txt, 'NO ACK | Bus:1/1 | St:20', 'Split W59 NO ACK must reassemble and format hex status');
-assert.equal(vm.home.svcP25.txt, 'DIS Dn L:0/1 IRQ:7 FLT', 'W5A DIS/Dn/FLT edge state must format cleanly');
+assert.equal(vm.pages.svc_out.svcEep.txt, 'NO ACK | Bus:1/1 | St:20', 'Split W59 NO ACK must reassemble and format hex status');
+assert.equal(vm.pages.svc_out.svcP25.txt, 'DIS Dn L:0/1 IRQ:7 FLT', 'W5A DIS/Dn/FLT edge state must format cleanly');
 assert.equal(vm.home.seenMask.val, 1, 'W33 mask must mark seenMask=1');
 assert.equal(vm.home.rxMask.val, 2, 'W33 mask payload 2 must update rxMask=2');
 
@@ -1296,16 +1302,16 @@ runTimer(0, 'tmClk');
 assert.deepEqual(vm.sounds, [{ ch: 1, id: 1, loop: 0 }], 'Timer reaching 00:00 must emit ch1 done chime');
 
 bindPage(17);
-vm.home.bootLive.val = 1;
-vm.home.bootFail.val = 0;
-vm.home.bootTarget.val = 14;
+vm.pages.startup.bootLive.val = 1;
+vm.pages.startup.bootFail.val = 0;
+vm.pages.startup.bootTarget.val = 14;
 vm.context.bootStep.val = 14;
 vm.context.bootDone.val = 0;
 vm.sounds.length = 0;
 runTimer(17, 'tmBoot');
 assert.deepEqual(vm.sounds, [{ ch: 1, id: 1, loop: 0 }], 'Startup POST pass must emit ch1 ready chime');
 
-vm.home.bootFail.val = 1;
+vm.pages.startup.bootFail.val = 1;
 vm.context.bootDone.val = 0;
 vm.sounds.length = 0;
 runTimer(17, 'tmBoot');

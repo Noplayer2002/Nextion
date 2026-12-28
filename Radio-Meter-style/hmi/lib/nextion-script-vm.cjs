@@ -27,14 +27,18 @@ function splitExpression(source){
  return {atoms,operators};
 }
 function createMachine(definitions=[],initial={}){
- const home={};
+ const pages={home:{}};
+ const home=pages.home;
  for(const definition of definitions){
   const name=definition.name;
+  const pageName=definition.page||'home';
   assert.ok(name,'test global definitions need names');
-  if(definition.kind==='number')home[name]=register(definition.value);
+  if(!pages[pageName])pages[pageName]={};
+  const bucket=pages[pageName];
+  if(definition.kind==='number')bucket[name]=register(definition.value);
   else{
    let text=String(definition.txt??'');const max=definition.txt_maxl??255;
-   home[name]=Object.defineProperty({},'txt',{enumerable:true,get:()=>text,set(value){assert.equal(typeof value,'string','text assignment must be a string');text=value.slice(0,max);}});
+   bucket[name]=Object.defineProperty({},'txt',{enumerable:true,get:()=>text,set(value){assert.equal(typeof value,'string','text assignment must be a string');text=value.slice(0,max);}});
   }
  }
  for(let i=0;i<16;i++)if(!home['bc'+i])home['bc'+i]={txt:''};
@@ -44,7 +48,7 @@ function createMachine(definitions=[],initial={}){
   else home[key][typeof value==='string'?'txt':'val']=value;
  }
  const bytes=[],tx=[],sounds=[];let reads=0;
- const context={home,nTemp:register(),nDec:register(),tmpTime:{txt:''},out:{txt:'',pco:0},stDev:{txt:'',pco:0},water:{txt:''},lvl:{pic:0}};
+ const context={...pages,home,nTemp:register(),nDec:register(),tmpTime:{txt:''},out:{txt:'',pco:0},stDev:{txt:'',pco:0},water:{txt:''},lvl:{pic:0}};
  const path=(name)=>{
   const parts=name.trim().split('.');let object=context;
   while(parts.length>1){const part=parts.shift();assert.ok(object[part]!==undefined,'unknown Nextion path '+name);object=object[part];}
@@ -121,7 +125,7 @@ function createMachine(definitions=[],initial={}){
  context.__play=(ch,id,loop)=>{sounds.push({ch,id,loop});};
  context.__circle=()=>{}; // Drawing is outside this event/data harness.
  return {
-  context,home,bytes,tx,sounds,
+  context,home,pages,bytes,tx,sounds,
   push(data){bytes.push(...Buffer.from(data,'latin1'));},
   get reads(){return reads;},
   run(lines){

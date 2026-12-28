@@ -38,8 +38,18 @@ const {
   pageRoot, picture, hotspot, text, timer, variable, buildClock, page
 } = require(path.join(toolsRef, 'hmi-core.cjs'));
 
-const H = n => `home.${n}.val`;
-const HT = n => `home.${n}.txt`;
+function globalOwner(name) {
+  if (name.startsWith('cfg')) return 'cal_oper';
+  if (name.startsWith('svc')) return 'svc_out';
+  if (name.startsWith('boot')) return 'startup';
+  if (name.startsWith('ed')) return 'datetime';
+  if (name.startsWith('hist')) return 'history';
+  if (name.startsWith('net') || name === 'seenNet' || name.startsWith('usb') || name === 'seenUsb') return 'info';
+  if (name.startsWith('rx') && name !== 'rxMask' && name !== 'rxSecond') return 'menu';
+  return 'home';
+}
+const H = n => `${globalOwner(n)}.${n}.val`;
+const HT = n => `${globalOwner(n)}.${n}.txt`;
 const block = (cond, yes, no) => [`if(${cond})`, '{', ...yes, ...(no ? ['}else', '{', ...no, '}'] : ['}'])];
 
 // RGB565 colors
@@ -1697,6 +1707,72 @@ function buildHomeSaveWidget() {
   return w;
 }
 
+// Shared globals partitioned across owning pages via globalOwner() (vscope=1)
+const allGlobalVars = [
+  number('gZoneA', 0, true), number('gZoneB', 0, true),
+  number('gElapA', 0, true), number('gElapB', 0, true),
+  number('gTarget', 370, true),
+  number('gRun', 0, true),
+  number('gRunA', 0, true), number('gRunB', 0, true),
+  number('gHadTimerA', 0, true), number('gHadTimerB', 0, true),
+  number('tempWater', 0, true), number('seenWater', 0, true),
+  number('tempBoard', 0, true), number('seenBoard', 0, true),
+  number('tempZoneAVal', 0, true), number('seenZoneA', 0, true),
+  number('tempZoneBVal', 0, true), number('seenZoneB', 0, true),
+  number('waterLevel', -1, true),
+  number('rxMask', 0, true), number('seenMask', 0, true),
+  number('gEditing', 0, true), number('gState', -1, true), number('errCode', 0, true),
+  number('gSleep', 0, true), // savedDim10 * 10000000 + sleepMin * 10000 + idleSec (0 = OFF)
+  strVar('errHex', '0000', 8, true),
+  number('rxSecond', -1, true),
+  // Network & USB globals -> info (avoids local netMask/netPort collision on network)
+  number('netTcp', 0, true), number('netCloud', 0, true), number('seenNet', 0, true),
+  number('usbNat', 0, true), number('usbCh376', 0, true), number('seenUsb', 0, true),
+  strVar('netLocal', '--', 24, true), strVar('netMask', '--', 24, true),
+  strVar('netServer', '--', 24, true), strVar('netPort', '--', 8, true),
+  // Calibration globals (W40..W4F) -> cal_oper
+  ...Array.from({ length: 16 }, (_, i) => strVar(`cfg${i}`, '--', 16, true)),
+  ...Array.from({ length: 5 }, (_, i) => number(`cfgRaw${i}`, i === 0 ? 370 : 0, true)),
+  ...Array.from({ length: 5 }, (_, i) => number(`cfgKnown${i}`, 0, true)),
+  number('cfgSel', 0, true), number('cfgWhole', 0, true), number('cfgFrac', 0, true),
+  number('cfgNeg', 0, true), number('cfgDot', 0, true), number('cfgFracSet', 0, true),
+  number('cfgFresh', 0, true), number('cfgDirty', 0, true),
+  number('cfgPending', 0, true), number('cfgWant', 0, true), number('cfgAge', 0, true), number('cfgResult', 0, true),
+  number('saveFlashSec', 0, true), number('saveFlashKind', 0, true), number('saveFlashBlk', 0, true),
+  strVar('cfgTx', '', 32, true), strVar('cfgPay', '', 16, true),
+  // Barcode globals (FC01..FC10 -> 16 slots + Operator ID & dumb-target routing) -> home
+  ...Array.from({ length: 16 }, (_, i) => strVar(`bc${i}`, '', 32, true)),
+  strVar('bcOp', '', 32, true),
+  number('bcTarget', 0, true), number('bcIdxA', 0, true), number('bcIdxB', 0, true),
+  // History / Data Logs globals (5 newest runs + 5-bit kind mask: 1=Completed, 0=Stopped) -> history
+  number('histCnt', 0, true),
+  number('histKind', 0, true),
+  ...Array.from({ length: 5 }, (_, i) => strVar(`hist${i}`, '', 64, true)),
+  // Service Mode & Boot POST globals (W50..W5E) -> svc_out / startup
+  ...['svcP1', 'svcP2', 'svcP3', 'svcP4', 'svcP5',
+      'svcFan', 'svcDrn', 'svcLedG', 'svcLedR',
+      'svcHMode', 'svcHDuty', 'svcP130M', 'svcP25A',
+      'bootLive', 'bootTarget', 'bootPass', 'bootFail'].map(n => number(n, 0, true)),
+  number('svcHPer', 1000, true), number('svcHTon', 500, true),
+  ...['svcPt0', 'svcPt1', 'svcPt2', 'svcPt3', 'svcSpi', 'svcDs18',
+      'svcWl', 'svcP130', 'svcEep', 'svcP25', 'svcU1', 'svcU2'].map(n => strVar(n, '--', 32, true)),
+  // RTC editor globals -> datetime
+  number('edYear', 2026, true), number('edMonth', 1, true), number('edDay', 1, true),
+  number('edHour', 0, true), number('edMinute', 0, true), number('edSecond', 0, true),
+  number('edKind', 0, true), number('edSel', 0, true), number('edKey', 0, true), number('edFresh', 1, true),
+  // UART parser globals -> menu
+  strVar('rxNumStr', '', 16, true),
+  ...['rxCount', 'rxLoops', 'rxPending', 'rxLast', 'rxWait', 'rxOk', 'rxFc', 'rxLen', 'rxSize',
+      'rxI', 'rxCh', 'rxHi', 'rxLo', 'rxSum', 'rxKind', 'rxNum', 'rxNeg', 'rxStart',
+      'rxDig', 'rxWork', 'rxPart', 'rxMore', 'rxIpNum', 'rxIpDig', 'rxIpPart'].map(n => number(n, 0, true))
+];
+const globalsByPage = {};
+for (const g of allGlobalVars) {
+  const name = g.attrs.find(a => a.name === 'objname').bytes.toString('ascii').replace(/\0.*$/s, '');
+  const owner = globalOwner(name);
+  (globalsByPage[owner] = globalsByPage[owner] || []).push(g);
+}
+
 const homeComps = [
   pageRoot('home'),
   picture(0),
@@ -1761,62 +1837,7 @@ const homeComps = [
     })
   ),
   // Shared globals stored on home (vscope=1)
-  number('gZoneA', 0, true), number('gZoneB', 0, true),
-  number('gElapA', 0, true), number('gElapB', 0, true),
-  number('gTarget', 370, true),
-  number('gRun', 0, true),
-  number('gRunA', 0, true), number('gRunB', 0, true),
-  number('gHadTimerA', 0, true), number('gHadTimerB', 0, true),
-  number('tempWater', 0, true), number('seenWater', 0, true),
-  number('tempBoard', 0, true), number('seenBoard', 0, true),
-  number('tempZoneAVal', 0, true), number('seenZoneA', 0, true),
-  number('tempZoneBVal', 0, true), number('seenZoneB', 0, true),
-  number('waterLevel', -1, true),
-  number('rxMask', 0, true), number('seenMask', 0, true),
-  number('gEditing', 0, true), number('gState', -1, true), number('errCode', 0, true),
-  number('gSleep', 0, true), // savedDim10 * 10000000 + sleepMin * 10000 + idleSec (0 = OFF)
-  strVar('errHex', '0000', 8, true),
-  number('rxSecond', -1, true),
-  // Network & USB globals
-  number('netTcp', 0, true), number('netCloud', 0, true), number('seenNet', 0, true),
-  number('usbNat', 0, true), number('usbCh376', 0, true), number('seenUsb', 0, true),
-  strVar('netLocal', '--', 24, true), strVar('netMask', '--', 24, true),
-  strVar('netServer', '--', 24, true), strVar('netPort', '--', 8, true),
-  // Calibration globals (W40..W4F)
-  ...Array.from({ length: 16 }, (_, i) => strVar(`cfg${i}`, '--', 16, true)),
-  ...Array.from({ length: 5 }, (_, i) => number(`cfgRaw${i}`, i === 0 ? 370 : 0, true)),
-  ...Array.from({ length: 5 }, (_, i) => number(`cfgKnown${i}`, 0, true)),
-  number('cfgSel', 0, true), number('cfgWhole', 0, true), number('cfgFrac', 0, true),
-  number('cfgNeg', 0, true), number('cfgDot', 0, true), number('cfgFracSet', 0, true),
-  number('cfgFresh', 0, true), number('cfgDirty', 0, true),
-  number('cfgPending', 0, true), number('cfgWant', 0, true), number('cfgAge', 0, true), number('cfgResult', 0, true),
-  number('saveFlashSec', 0, true), number('saveFlashKind', 0, true), number('saveFlashBlk', 0, true),
-  strVar('cfgTx', '', 32, true), strVar('cfgPay', '', 16, true),
-  // Barcode globals (FC01..FC10 -> 16 slots + Operator ID & dumb-target routing)
-  ...Array.from({ length: 16 }, (_, i) => strVar(`bc${i}`, '', 32, true)),
-  strVar('bcOp', '', 32, true),
-  number('bcTarget', 0, true), number('bcIdxA', 0, true), number('bcIdxB', 0, true),
-  // History / Data Logs globals (5 newest runs + 5-bit kind mask: 1=Completed, 0=Stopped)
-  number('histCnt', 0, true),
-  number('histKind', 0, true),
-  ...Array.from({ length: 5 }, (_, i) => strVar(`hist${i}`, '', 64, true)),
-  // Service Mode globals (W50..W5E)
-  ...['svcP1', 'svcP2', 'svcP3', 'svcP4', 'svcP5',
-      'svcFan', 'svcDrn', 'svcLedG', 'svcLedR',
-      'svcHMode', 'svcHDuty', 'svcP130M', 'svcP25A',
-      'bootLive', 'bootTarget', 'bootPass', 'bootFail'].map(n => number(n, 0, true)),
-  number('svcHPer', 1000, true), number('svcHTon', 500, true),
-  ...['svcPt0', 'svcPt1', 'svcPt2', 'svcPt3', 'svcSpi', 'svcDs18',
-      'svcWl', 'svcP130', 'svcEep', 'svcP25', 'svcU1', 'svcU2'].map(n => strVar(n, '--', 32, true)),
-  // RTC editor globals
-  number('edYear', 2026, true), number('edMonth', 1, true), number('edDay', 1, true),
-  number('edHour', 0, true), number('edMinute', 0, true), number('edSecond', 0, true),
-  number('edKind', 0, true), number('edSel', 0, true), number('edKey', 0, true), number('edFresh', 1, true),
-  // UART parser globals
-  strVar('rxNumStr', '', 16, true),
-  ...['rxCount', 'rxLoops', 'rxPending', 'rxLast', 'rxWait', 'rxOk', 'rxFc', 'rxLen', 'rxSize',
-      'rxI', 'rxCh', 'rxHi', 'rxLo', 'rxSum', 'rxKind', 'rxNum', 'rxNeg', 'rxStart',
-      'rxDig', 'rxWork', 'rxPart', 'rxMore', 'rxIpNum', 'rxIpDig', 'rxIpPart'].map(n => number(n, 0, true)),
+  ...(globalsByPage.home || []),
   // Home hotspots (tactile sunken press effects)
   pressHotspot(0, 'barA', 20, 64, 46, 42, [
     `if(bcOpenA.val==0)`, `{`,
@@ -1955,6 +1976,7 @@ const menuComps = [
   pageRoot('menu'),
   picture(1),
   ...sharedChromeComponents(1),
+  ...(globalsByPage.menu || []),
   pressHotspot(1, 'navNet',  22,  114, 240, 143, ['page 2']),
   pressHotspot(1, 'navDate', 280, 114, 240, 143, ['page 3']),
   pressHotspot(1, 'navCal',  538, 114, 240, 143, ['page 4']),
@@ -1994,6 +2016,7 @@ const dtComps = [
   pageRoot('datetime'),
   picture(3),
   ...sharedChromeComponents(3),
+  ...(globalsByPage.datetime || []),
   apply(text('dtTime', 240, 186, 360, 68, '00 : 00 : 00', 3, FONT_48), { pco: COL_DARK, vscope: 0 }),
   apply(text('dtDate', 240, 280, 360, 68, '2026 - 11 - 23', 3, FONT_48), { pco: COL_DARK, vscope: 0 }),
   pressHotspot(3, 'tabAv',  228, 106, 216, 34, ['page 19']),
@@ -2015,6 +2038,7 @@ const calOperComps = [
   pageRoot('cal_oper'),
   picture(4),
   ...sharedChromeComponents(4),
+  ...(globalsByPage.cal_oper || []),
   ...operCoords.map(([x, y], i) => apply(text(`v${i}`, x + 14, y + 44, 178, 48, '--', 4, FONT_32), { pco: COL_DARK, vscope: 0 })),
   apply(text('calStat', 548, 332, 216, 36, 'Tap tile to edit', 4, FONT_18), { pco: COL_DARK, vscope: 0 }),
   pressHotspot(4, 'tabSens', 212, 106, 180, 34, ['page 5']),
@@ -2312,6 +2336,7 @@ const infoComps = [
   pageRoot('info'),
   picture(11),
   ...sharedChromeComponents(11),
+  ...(globalsByPage.info || []),
   apply(text('infBoard', 590, 312, 170, 22, '--', 11, FONT_18), { xcen: 2, pco: COL_DARK, vscope: 0 }),
   pressHotspot(11, 'btnBack', 636, 64, 140, 30, ['page 0']),
   pressHotspot(11, 'btnHome', 12, 438, 112, 34, ['page 0']),
@@ -2374,6 +2399,7 @@ const histComps = [
   pageRoot('history'),
   picture(12),
   ...sharedChromeComponents(12, true),
+  ...(globalsByPage.history || []),
   number('hFlt', 0), number('hIdx', 0), number('hBit', 0), number('hMatch', 0),
   buildHistFilterBtn('fltAll',  22,  82,  0),
   buildHistFilterBtn('fltDone', 112, 114, 1),
@@ -2557,6 +2583,7 @@ const svcOutComps = [
   pageRoot('svc_out'),
   picture(13),
   ...sharedChromeComponents(13),
+  ...(globalsByPage.svc_out || []),
   apply(text('hStat', 424, 176, 334, 20, 'Mode: OFF | Duty: 0%', 13, FONT_18), {
     xcen: 0, pco: COL_DARK, txt_maxl: 48, vscope: 0
   }),
@@ -2856,6 +2883,7 @@ function renderStartupLines() {
 const startupComps = [
   pageRoot('startup'),
   picture(17),
+  ...(globalsByPage.startup || []),
   ...Array.from({ length: 7 }, (_, slot) => {
     const ry = 97 + slot * 36;
     return [
@@ -3256,12 +3284,17 @@ const pageDefs = [
   ['err_log', errLogComps]
 ];
 
-const pages = pageDefs.map(([pageName, comps], idx) => ({
-  name: `${idx}.pa`,
-  pageName,
-  data: page(pageName, comps),
-  components: comps.length
-}));
+const pages = pageDefs.map(([pageName, comps], idx) => {
+  if (comps.length > 250) {
+    throw new Error(`Page ${idx}:${pageName} exceeds Nextion 250-component limit (${comps.length}/250)`);
+  }
+  return {
+    name: `${idx}.pa`,
+    pageName,
+    data: page(pageName, comps),
+    components: comps.length
+  };
+});
 
 const screenAssets = pageDefs.map(([pageName], idx) => ({
   picId: idx,

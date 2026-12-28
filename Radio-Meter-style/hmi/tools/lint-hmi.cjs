@@ -12,11 +12,11 @@ const report = (tag, comp, kind, idx, line, detail = '') => {
   console.log(`[${tag}] ${comp}.${kind}:${idx + 1} -> ${line}${detail ? ' (' + detail + ')' : ''}`);
 };
 
-const homePage = hmi.pages[0];
-const homeGlobals = new Set(
-  homePage.components
-    .filter(c => c.attributes.vscope === 1)
-    .map(c => c.attributes.objname)
+const pageGlobals = new Map(
+  hmi.pages.map(p => [
+    p.name,
+    new Set(p.components.filter(c => c.attributes.vscope === 1).map(c => c.attributes.objname))
+  ])
 );
 
 for (const page of hmi.pages) {
@@ -109,7 +109,8 @@ for (const page of hmi.pages) {
         for (const p of paths) {
           const parts = p.split('.');
           if (parts.length === 3) {
-            if (parts[0] !== 'home' || !homeGlobals.has(parts[1])) {
+            const globals = pageGlobals.get(parts[0]);
+            if (!globals || !globals.has(parts[1])) {
               report('UNKNOWN_GLOBAL', `${page.name}.${c.attributes.objname}`, ev.kind, idx, line, p);
             }
           } else if (!compNames.has(parts[0])) {
