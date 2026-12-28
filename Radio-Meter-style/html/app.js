@@ -23,7 +23,7 @@
     page: 'welcome', // 'welcome' | 'startup' | 'home' | 'menu' | 'network' | 'datetime' | 'calib' | 'info' | 'history' | 'service' | 'disinfect'
     basicTab: 'dt',
     dimPct: 100,
-    volPct: 75,
+    volPct: 100,
     disRun: 0, disElap: 0, disGoal: 900,
     welTick: 0,
     bootLive: false, bootTarget: 14, bootStep: 0, bootPass: 0x3FFF, bootFail: 0, bootHold: 0, bootUserScroll: false,
@@ -339,7 +339,7 @@
       const phase = state.runPhase[idx];
       btn.classList.remove('is-running', 'is-done', 'is-locked');
       if (phase === 'paused') {
-        const allowCont = (state.fsmCode === '0000' || state.fsmCode === '0002') && tempOk;
+        const allowCont = (state.fsmCode === '0000' || state.fsmCode === '0002' || state.fsmCode === '0006') && tempOk;
         btn.hidden = true;
         if (pauseStack) pauseStack.hidden = false;
         if (doneBtn) doneBtn.disabled = false;
@@ -356,7 +356,7 @@
         } else if (phase === 'done') {
           btn.disabled = false;
           btn.classList.add('is-done');
-        } else if ((state.fsmCode === '0000' || state.fsmCode === '0002') && tempOk) {
+        } else if ((state.fsmCode === '0000' || state.fsmCode === '0002' || state.fsmCode === '0006') && tempOk) {
           btn.disabled = false;
         } else {
           btn.disabled = true;
@@ -368,7 +368,10 @@
     // Header, Icons & Footer
     renderHeaderIcons(waterFresh, levelFresh, netFresh, usbFresh);
     const alertBadge = $('logs-alert-badge');
-    if (alertBadge) alertBadge.hidden = state.fsmCode !== '0003';
+    const errRaw = parseInt(state.errorCode, 16) || 0;
+    if (alertBadge) {
+      alertBadge.hidden = !(state.fsmCode === '0003' || state.fsmCode === '0006' || (errRaw & 0x7FFF) !== 0);
+    }
 
     $('info-board-temp').textContent = boardFresh ? `${(state.boardTenths / 10).toFixed(1)} C` : '--';
 
@@ -622,6 +625,43 @@
     }
   }
 
+  function decodeErrorMask(hexStr) {
+    const raw = (parseInt(hexStr || '0', 16) || 0) & 0xFFFF;
+    const isError = ((raw & 0x4C00) !== 0)
+      || ((raw & 0x0180) === 0x0180)
+      || ((raw & 0x0060) === 0x0060)
+      || ((raw & 0x0003) === 0x0003);
+    const isWarning = !isError && ((raw & 0x7FFF) !== 0);
+    const tags = [];
+    if (raw & 0x0400) tags.push('WL (Low water)');
+    if (raw & 0x0800) tags.push('Trip (P2.5/Overtemp)');
+    if (raw & 0x4000) tags.push('ADC (P1.30)');
+    const tPair = raw & 0x0003;
+    if (tPair === 3) tags.push('T1+T2 (Bath sensors)');
+    else if (tPair === 1) tags.push('T1 (Bath main)');
+    else if (tPair === 2) tags.push('T2 (Bath ref)');
+    const pA = (raw >> 5) & 0x03;
+    if (pA === 3) tags.push('P1+P2 (Zone A pumps)');
+    else if (pA === 1) tags.push('P1 (Zone A)');
+    else if (pA === 2) tags.push('P2 (Zone A)');
+    const pB = (raw >> 7) & 0x03;
+    if (pB === 3) tags.push('P3+P4 (Zone B pumps)');
+    else if (pB === 1) tags.push('P3 (Zone B)');
+    else if (pB === 2) tags.push('P4 (Zone B)');
+    if (raw & 0x0200) tags.push('P5 (Circ pump)');
+    if (raw & 0x0004) tags.push('T3 (Zone A sensor)');
+    if (raw & 0x0008) tags.push('T4 (Zone B sensor)');
+    if (raw & 0x0010) tags.push('T5 (DS18B20 board)');
+    if (raw & 0x1000) tags.push('Eeprom (24C256)');
+    if (raw & 0x2000) tags.push('ESP32 (UART2)');
+    return {
+      raw,
+      hex: raw.toString(16).toUpperCase().padStart(4, '0'),
+      severity: isError ? 'error' : (isWarning ? 'warning' : 'normal'),
+      tags
+    };
+  }
+
   function renderHistory() {
     const head = $('hist-head');
     const note = $('hist-foot-note');
@@ -632,28 +672,26 @@
         head.classList.add('is-err');
         head.innerHTML = '<span>TIME</span><span>CODE</span><span>DESCRIPTION</span>';
       }
-      if (note) note.textContent = 'System error log (live fault view; full persistence planned).';
-      const activeErr = state.fsmCode === '0003' || state.errorCode !== '0000';
-      if (!activeErr) {
-        $('hist-count').textContent = '0 errors';
-        wrap.innerHTML = '<div class="hist-empty">No errors recorded.</div>';
+      if (note) note.textContent = 'System error & warning bitmask log (W32 16-bit live view).';
+      const dec = decodeErrorMask(state.errorCode);
+      const isFsmErr = state.fsmCode === '0003';
+      const isFsmWarn = state.fsmCode === '0006';
+      const active = isFsmErr || isFsmWarn || dec.severity !== 'normal';
+      if (!active) {
+        $('hist-count').textContent = '0 faults';
+        wrap.innerHTML = '<div class="hist-empty">No errors or warnings recorded.</div>';
         return;
       }
-      const descMap = {
-        E001: 'PT1000 temperature sensor fault',
-        E002: 'DS18B20 board sensor fault',
-        E003: 'Over-temperature alarm',
-        E004: 'Low water level / dry boil',
-        E005: 'Communication / safety guard fault'
-      };
+      const isErr = isFsmErr || dec.severity === 'error';
       const d = new Date(Date.now() + state.rtcOffsetMs);
       const pad = n => String(n).padStart(2, '0');
       const time = `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-      const code = state.errorCode !== '0000' ? state.errorCode : 'ERR';
-      $('hist-count').textContent = '1 error';
+      const code = dec.raw !== 0 ? dec.hex : (isErr ? 'ERR' : 'WARN');
+      const desc = dec.tags.length > 0 ? dec.tags.join(', ') : (isErr ? 'System error state' : 'System warning state');
+      $('hist-count').textContent = isErr ? 'ERROR' : 'WARNING';
       const row = document.createElement('div');
       row.className = 'hist-row is-err';
-      row.innerHTML = `<span>${time}</span><span class="res-err">${code}</span><span>${descMap[code] || 'System error state'}</span>`;
+      row.innerHTML = `<span>${time}</span><span class="${isErr ? 'res-err' : 'res-warn'}">${code}</span><span>${desc}</span>`;
       wrap.appendChild(row);
       return;
     }
@@ -752,7 +790,8 @@
       '0002': ['ready', 'RUNNING'],
       '0003': ['error', 'ERROR'],
       '0004': ['ready', 'READY'],
-      '0005': ['warming', 'WARM UP']
+      '0005': ['warming', 'WARM UP'],
+      '0006': ['warming', 'WARNING']
     };
     const [st, label] = map[code] || ['error', 'ERROR'];
     $('status-led').dataset.state = st;
@@ -795,7 +834,7 @@
     } else if (fc === 0x30 && /^[0-2]{2}$/.test(payload)) {
       state.usbNat = Number(payload[0]); state.usbCh376 = Number(payload[1]); state.seenUsb = true;
       $('uart-log').textContent = `RX W30: USB Native=${state.usbNat}, CH376=${state.usbCh376}`;
-    } else if (fc === 0x31 && /^000[0-5]$/.test(payload)) {
+    } else if (fc === 0x31 && /^000[0-6]$/.test(payload)) {
       applyFsm(payload); $('uart-log').textContent = `RX W31: FSM = ${payload}`;
     } else if (fc === 0x32 && /^[0-9A-Fa-f]{4}$/.test(payload)) {
       state.errorCode = payload.toUpperCase();
@@ -1330,7 +1369,7 @@
   $('btn-dim-dn').addEventListener('click', () => { state.dimPct = Math.max(10, state.dimPct - 10); renderBasicAv(); });
   $('btn-dim-up').addEventListener('click', () => { state.dimPct = Math.min(100, state.dimPct + 10); renderBasicAv(); });
   if ($('dim-slider')) $('dim-slider').addEventListener('input', e => { state.dimPct = Number(e.target.value); renderBasicAv(); });
-  $('btn-vol-mute').addEventListener('click', () => { state.volPct = state.volPct > 0 ? 0 : 75; renderBasicAv(); });
+  $('btn-vol-mute').addEventListener('click', () => { state.volPct = state.volPct > 0 ? 0 : 100; renderBasicAv(); });
   $('btn-vol-dn').addEventListener('click', () => { state.volPct = Math.max(0, state.volPct - 10); renderBasicAv(); });
   $('btn-vol-up').addEventListener('click', () => { state.volPct = Math.min(100, state.volPct + 10); renderBasicAv(); });
   if ($('vol-slider')) $('vol-slider').addEventListener('input', e => { state.volPct = Number(e.target.value); renderBasicAv(); });

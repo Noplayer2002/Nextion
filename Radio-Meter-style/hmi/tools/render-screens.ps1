@@ -978,7 +978,7 @@ function Render-BasicAv([bool]$withSampleText, [string]$outFile) {
         $iconsDir = Join-Path $assetsDir 'icons'
         foreach ($pair in @(
             @('av_bar_10.png', 278, 203),
-            @('av_bar_8.png',  278, 341),
+            @('av_bar_10.png', 278, 341),
             @('av_mute_off.png', 138, 336)
         )) {
             $p = Join-Path $iconsDir $pair[0]

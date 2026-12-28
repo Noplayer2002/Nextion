@@ -67,7 +67,7 @@ const COL_OP_MUTED = 48764;     // #B8CDE6 muted placeholder label
 const AUDIO_TOUCH = 'play 0,0,0';
 const AUDIO_READY = 'play 1,1,0';
 const AUDIO_ALARM = 'play 1,2,0';
-const DEFAULT_VOLUME = 75;
+const DEFAULT_VOLUME = 100;
 
 // Font IDs in manifest (after 0.zi, 3.zi, 4.zi): 5->SegoeUI18.. Wait: build order maps IDs 3..8!
 // Wait: existing manifest order: 0.zi(0), 3.zi(1), 4.zi(2), 5.zi(3=18px), 6.zi(4=24px), 7.zi(5=32px), 8.zi(6=72px), 9.zi(7=88px), 10.zi(8=48px)
@@ -187,7 +187,8 @@ function ledColorPicLines() {
     `stLed.pic=${LED_BASE + 3}`,
     `if(${H('gState')}==0||${H('gState')}==2)`, `{`, `stLed.pic=${LED_BASE + 1}`, `}`,
     `if(${H('gState')}==4)`, `{`, `stLed.pic=${LED_BASE + 1}`, `}`,
-    `if(${H('gState')}==1||${H('gState')}==5)`, `{`, `stLed.pic=${LED_BASE + 2}`, `}`
+    `if(${H('gState')}==1||${H('gState')}==5)`, `{`, `stLed.pic=${LED_BASE + 2}`, `}`,
+    `if(${H('gState')}==6)`, `{`, `stLed.pic=${LED_BASE + 2}`, `}`
   ];
 }
 
@@ -198,9 +199,11 @@ function renderHeaderLines(isLogsPage = false) {
     `if(${H('gState')}==1)`, `{`, `stDev.txt="INITIALIZING"`, `}`,
     `if(${H('gState')}==2)`, `{`, `stDev.txt="RUNNING"`, `}`,
     `if(${H('gState')}==5)`, `{`, `stDev.txt="WARM UP"`, `}`,
+    `if(${H('gState')}==6)`, `{`, `stDev.txt="WARNING"`, `}`,
     ...ledColorPicLines(),
     `btnLogs.pic=${isLogsPage ? LOGS_BASE + 2 : LOGS_BASE}`,
-    `if(${H('gState')}==3)`, `{`, `btnLogs.pic=${isLogsPage ? LOGS_BASE + 3 : LOGS_BASE + 1}`, `}`,
+    `if(${H('gState')}==3||${H('gState')}==6)`, `{`, `btnLogs.pic=${isLogsPage ? LOGS_BASE + 3 : LOGS_BASE + 1}`, `}`,
+    `if(${H('errCode')}>0)`, `{`, `btnLogs.pic=${isLogsPage ? LOGS_BASE + 3 : LOGS_BASE + 1}`, `}`,
     // Wi-Fi sprite & footer Cloud label (W20 persisted once received -> Waiting when unseen)
     `wifi.pic=${WIFI_BASE}`,
     `fNet.txt="Cloud: Waiting"`,
@@ -270,6 +273,7 @@ function renderZonePlayLines(btnName, doneName, contName, runVar) {
     `vis ${contName},1`,
     `nTmp.val=0`,
     `if(${H('gState')}==0||${H('gState')}==2)`, `{`, `nTmp.val=1`, `}`,
+    `if(${H('gState')}==6)`, `{`, `nTmp.val=1`, `}`,
     `if(${H('seenWater')}==1&&${H('tempWater')}<=350)`, `{`, `nTmp.val=0`, `}`,
     `if(nTmp.val==1)`, `{`,
     `tsw ${contName},1`,
@@ -293,6 +297,7 @@ function renderZonePlayLines(btnName, doneName, contName, runVar) {
     `if(${H(runVar)}==0)`, `{`,
     `nTmp.val=0`,
     `if(${H('gState')}==0||${H('gState')}==2)`, `{`, `nTmp.val=1`, `}`,
+    `if(${H('gState')}==6)`, `{`, `nTmp.val=1`, `}`,
     `if(${H('seenWater')}==1&&${H('tempWater')}<=350)`, `{`, `nTmp.val=0`, `}`,
     `if(nTmp.val==1)`, `{`,
     `tsw ${btnName},1`,
@@ -879,7 +884,7 @@ function buildUartParserLines(pageRenderLines) {
     // rxKind == 4: W31 & W32
     `${H('rxWork')}=0`,
     `if(${H('rxKind')}==4&&${H('rxFc')}==49)`, `{`,
-    `if(${H('rxNum')}<=5)`, `{`, `${H('rxWork')}=1`, `}`,
+    `if(${H('rxNum')}<=6)`, `{`, `${H('rxWork')}=1`, `}`,
     `}`,
     ...`if(${H('rxWork')}==1)
     {
@@ -1588,6 +1593,7 @@ function buildZonePlayWidget(btnName, x, y, zoneId, runVar, otherRunVar, timerVa
     `}else`, `{`,
     `nTmp.val=0`,
     `if(${H('gState')}==0||${H('gState')}==2)`, `{`, `nTmp.val=1`, `}`,
+    `if(${H('gState')}==6)`, `{`, `nTmp.val=1`, `}`,
     `if(${H('seenWater')}==1&&${H('tempWater')}<=350)`, `{`, `nTmp.val=0`, `}`,
     `if(nTmp.val==1)`, `{`,
     ...txFixed(0x67, `${zoneId}1`),
@@ -1635,6 +1641,7 @@ function buildZoneContinueWidget(btnName, x, y, zoneId, runVar, timerVar, hadTim
     `if(${H(runVar)}==3)`, `{`,
     `nTmp.val=0`,
     `if(${H('gState')}==0||${H('gState')}==2)`, `{`, `nTmp.val=1`, `}`,
+    `if(${H('gState')}==6)`, `{`, `nTmp.val=1`, `}`,
     `if(${H('seenWater')}==1&&${H('tempWater')}<=350)`, `{`, `nTmp.val=0`, `}`,
     `if(nTmp.val==1)`, `{`,
     ...txFixed(0x67, `${zoneId}1`),
@@ -3010,7 +3017,7 @@ const basicAvComps = [
   picture(19),
   ...sharedChromeComponents(19),
   apply(picture(AV_BAR_BASE + 10), { objname: 'dimBar', x: 278, y: 203, w: 340, h: 36, endx: 617, endy: 238, vscope: 0 }),
-  apply(picture(AV_BAR_BASE + 8),  { objname: 'volBar', x: 278, y: 341, w: 340, h: 36, endx: 617, endy: 376, vscope: 0 }),
+  apply(picture(AV_BAR_BASE + 10), { objname: 'volBar', x: 278, y: 341, w: 340, h: 36, endx: 617, endy: 376, vscope: 0 }),
   volMuteBtn,
   ...buildSliderSegments('dS', 203, 'dim', renderBasicAvLines),
   ...buildSliderSegments('vS', 341, 'volume', renderBasicAvLines),
@@ -3050,13 +3057,32 @@ function renderErrLogLines() {
     ...[0, 1, 2, 3, 4].flatMap(i => [
       `eTime${i}.txt=""`, `eCode${i}.txt=""`, `eDesc${i}.txt=""`
     ]),
-    `eCount.txt="0 errors"`,
+    `eCount.txt="0 faults"`,
     `eCount.pco=${COL_DARK}`,
-    `eDesc0.txt="No errors recorded."`,
+    `eDesc0.txt="No errors or warnings recorded."`,
     `eDesc0.pco=${COL_SUB}`,
-    `if(${H('gState')}==3||${H('errCode')}>0)`, `{`,
-    `eCount.txt="1 error"`,
+    `nMin.val=0`,
+    `if(${H('gState')}==3||${H('gState')}==6)`, `{`, `nMin.val=1`, `}`,
+    `if(${H('errCode')}>0)`, `{`, `nMin.val=1`, `}`,
+    `if(nMin.val==1)`, `{`,
+    // Determine severity: nMin.val=1 -> ERROR, nMin.val=0 -> WARNING
+    `nMin.val=0`,
+    `if(${H('gState')}==3)`, `{`, `nMin.val=1`, `}`,
+    `nTmp.val=${H('errCode')}/16384`, `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `nMin.val=1`, `}`, // ADC
+    `nTmp.val=${H('errCode')}/2048`,  `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `nMin.val=1`, `}`, // Trip
+    `nTmp.val=${H('errCode')}/1024`,  `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `nMin.val=1`, `}`, // WL
+    `nTmp.val=${H('errCode')}%4`,                            `if(nTmp.val==3)`, `{`, `nMin.val=1`, `}`, // T1+T2
+    `nTmp.val=${H('errCode')}/32`,    `nTmp.val=nTmp.val%4`, `if(nTmp.val==3)`, `{`, `nMin.val=1`, `}`, // P1+P2
+    `nTmp.val=${H('errCode')}/128`,   `nTmp.val=nTmp.val%4`, `if(nTmp.val==3)`, `{`, `nMin.val=1`, `}`, // P3+P4
+    `if(nMin.val==1)`, `{`,
+    `eCount.txt="ERROR"`,
     `eCount.pco=${COL_RED}`,
+    `eCode0.pco=${COL_RED}`,
+    `}else`, `{`,
+    `eCount.txt="WARNING"`,
+    `eCount.pco=${COL_YELLOW}`,
+    `eCode0.pco=${COL_YELLOW}`,
+    `}`,
     ...pad2To('rtc2', 'eTime0', true),
     `eTime0.txt+="/"`,
     ...pad2To('rtc1', 'eTime0', false),
@@ -3065,14 +3091,35 @@ function renderErrLogLines() {
     `eTime0.txt+=":"`,
     ...pad2To('rtc4', 'eTime0', false),
     `eCode0.txt=${HT('errHex')}`,
-    `if(${H('errCode')}==0)`, `{`, `eCode0.txt="ERR"`, `}`,
-    `eDesc0.txt="System error state"`,
+    `if(${H('errCode')}==0)`, `{`,
+    `if(nMin.val==1)`, `{`, `eCode0.txt="ERR"`, `}else`, `{`, `eCode0.txt="WARN"`, `}`,
+    `}`,
+    `eDesc0.txt=""`,
     `eDesc0.pco=${COL_DARK}`,
-    `if(${H('errCode')}==57345)`, `{`, `eDesc0.txt="PT1000 temperature sensor fault"`, `}`,
-    `if(${H('errCode')}==57346)`, `{`, `eDesc0.txt="DS18B20 board sensor fault"`, `}`,
-    `if(${H('errCode')}==57347)`, `{`, `eDesc0.txt="Over-temperature alarm"`, `}`,
-    `if(${H('errCode')}==57348)`, `{`, `eDesc0.txt="Low water level / dry boil"`, `}`,
-    `if(${H('errCode')}==57349)`, `{`, `eDesc0.txt="Communication / safety guard fault"`, `}`,
+    `nTmp.val=${H('errCode')}/1024`,  `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `eDesc0.txt+="WL "`, `}`,
+    `nTmp.val=${H('errCode')}/2048`,  `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `eDesc0.txt+="Trip "`, `}`,
+    `nTmp.val=${H('errCode')}/16384`, `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `eDesc0.txt+="ADC "`, `}`,
+    `nTmp.val=${H('errCode')}%4`,
+    `if(nTmp.val==3)`, `{`, `eDesc0.txt+="T1+T2 "`, `}`,
+    `if(nTmp.val==1)`, `{`, `eDesc0.txt+="T1 "`, `}`,
+    `if(nTmp.val==2)`, `{`, `eDesc0.txt+="T2 "`, `}`,
+    `nTmp.val=${H('errCode')}/32`, `nTmp.val=nTmp.val%4`,
+    `if(nTmp.val==3)`, `{`, `eDesc0.txt+="P1+P2 "`, `}`,
+    `if(nTmp.val==1)`, `{`, `eDesc0.txt+="P1 "`, `}`,
+    `if(nTmp.val==2)`, `{`, `eDesc0.txt+="P2 "`, `}`,
+    `nTmp.val=${H('errCode')}/128`, `nTmp.val=nTmp.val%4`,
+    `if(nTmp.val==3)`, `{`, `eDesc0.txt+="P3+P4 "`, `}`,
+    `if(nTmp.val==1)`, `{`, `eDesc0.txt+="P3 "`, `}`,
+    `if(nTmp.val==2)`, `{`, `eDesc0.txt+="P4 "`, `}`,
+    `nTmp.val=${H('errCode')}/512`,  `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `eDesc0.txt+="P5 "`, `}`,
+    `nTmp.val=${H('errCode')}/4`,    `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `eDesc0.txt+="T3 "`, `}`,
+    `nTmp.val=${H('errCode')}/8`,    `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `eDesc0.txt+="T4 "`, `}`,
+    `nTmp.val=${H('errCode')}/16`,   `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `eDesc0.txt+="T5 "`, `}`,
+    `nTmp.val=${H('errCode')}/4096`, `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `eDesc0.txt+="Eep "`, `}`,
+    `nTmp.val=${H('errCode')}/8192`, `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `eDesc0.txt+="ESP32 "`, `}`,
+    `if(${H('errCode')}==0)`, `{`,
+    `if(nMin.val==1)`, `{`, `eDesc0.txt="System error state"`, `}else`, `{`, `eDesc0.txt="System warning state"`, `}`,
+    `}`,
     `}`
   ];
 }
@@ -3081,19 +3128,19 @@ const errLogComps = [
   pageRoot('err_log'),
   picture(20),
   ...sharedChromeComponents(20, true),
-  apply(text('eCount', 610, 110, 168, 22, '0 errors', 20, FONT_18), { xcen: 2, pco: COL_DARK, vscope: 0 }),
+  apply(text('eCount', 610, 110, 168, 22, '0 faults', 20, FONT_18), { xcen: 2, pco: COL_DARK, vscope: 0 }),
   ...Array.from({ length: 5 }, (_, i) => [
     apply(text(`eTime${i}`, 38,  185 + i * 36, 136, 24, '', 20, FONT_18), { xcen: 0, txt_maxl: 18, pco: COL_DARK, vscope: 0 }),
     apply(text(`eCode${i}`, 186, 185 + i * 36, 94,  24, '', 20, FONT_18), { xcen: 1, txt_maxl: 8,  pco: COL_RED,  vscope: 0 }),
-    apply(text(`eDesc${i}`, 294, 185 + i * 36, 464, 24, '', 20, FONT_18), { xcen: 0, txt_maxl: 52, pco: COL_DARK, vscope: 0 })
+    apply(text(`eDesc${i}`, 294, 185 + i * 36, 464, 24, '', 20, FONT_18), { xcen: 0, txt_maxl: 64, pco: COL_DARK, vscope: 0 })
   ]).flat(),
   pressHotspot(20, 'tabAll',  22,  106, 82,  30, ['sys0=0', 'page 12']),
   pressHotspot(20, 'tabDone', 112, 106, 114, 30, ['sys0=1', 'page 12']),
   pressHotspot(20, 'tabStop', 234, 106, 100, 30, ['sys0=2', 'page 12']),
   pressHotspot(20, 'btnClr',  664, 380, 114, 34, [
     ...[0, 1, 2, 3, 4].flatMap(i => [`eTime${i}.txt=""`, `eCode${i}.txt=""`, `eDesc${i}.txt=""`]),
-    `eCount.txt="0 errors"`, `eCount.pco=${COL_DARK}`,
-    `eDesc0.txt="No errors recorded."`, `eDesc0.pco=${COL_SUB}`
+    `eCount.txt="0 faults"`, `eCount.pco=${COL_DARK}`,
+    `eDesc0.txt="No errors or warnings recorded."`, `eDesc0.pco=${COL_SUB}`
   ]),
   pressHotspot(20, 'btnBack', 636, 64, 140, 30, ['page 0']),
   pressHotspot(20, 'btnHome', 12, 438, 112, 34, ['page 0']),

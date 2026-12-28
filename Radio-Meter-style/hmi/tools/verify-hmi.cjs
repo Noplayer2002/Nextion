@@ -51,10 +51,10 @@ for (let pg = 0; pg <= 6; pg++) {
   );
 }
 
-// 1. Audit Program.s (volume=75, NEVER write rtc0..rtc6) and all events for unsafe RTC writes
+// 1. Audit Program.s (volume=100, NEVER write rtc0..rtc6) and all events for unsafe RTC writes
 const programTxt = hmi.program.toString('latin1');
 assert.equal(/\brtc[0-6]\s*=/.test(programTxt), false, 'Program.s must NEVER write rtc0..rtc6');
-assert.equal(/\bvolume=75\b/.test(programTxt), true, 'Program.s must set default volume=75');
+assert.equal(/\bvolume=100\b/.test(programTxt), true, 'Program.s must set default volume=100');
 const rawEntries = crc.parseDirectory(raw).filter(e => !e.deleted);
 for (const wavName of ['0.wav', '1.wav', '2.wav']) {
   const wavEntry = rawEntries.find(e => e.name === wavName);
@@ -103,7 +103,7 @@ const vm = createMachine(globalDefs, {});
 vm.context.recmod = 1;
 vm.context.sys0 = 0;
 vm.context.dim = 100;
-vm.context.volume = 75;
+vm.context.volume = 100;
 vm.context.rtc0 = 2026; vm.context.rtc1 = 11; vm.context.rtc2 = 23;
 vm.context.rtc3 = 16; vm.context.rtc4 = 55; vm.context.rtc5 = 0;
 
@@ -832,13 +832,41 @@ assert.equal(vm.context.page, 20, 'tabErr must open err_log (page 20)');
 bindPage(20);
 vm.push(proto.encode(0x32, '0000'));
 runTimer(20, 'tmUart');
-assert.equal(vm.context.eCount.txt, '0 errors');
-vm.push(proto.encode(0x31, '0003') + proto.encode(0x32, 'E003'));
+assert.equal(vm.context.eCount.txt, '0 faults');
+// Fatal bitmask 0400 (WL) + STATE_ERROR
+vm.push(proto.encode(0x31, '0003') + proto.encode(0x32, '0400'));
 runTimer(20, 'tmUart');
 assert.equal(vm.context.btnLogs.pic, LOGS_BASE + 3, 'Error state on Data logs page must show active alert badge (!)');
-assert.equal(vm.context.eCount.txt, '1 error');
-assert.equal(vm.context.eCode0.txt, 'E003');
-assert.match(vm.context.eDesc0.txt, /Over-temperature/);
+assert.equal(vm.context.eCount.txt, 'ERROR');
+assert.equal(vm.context.eCode0.txt, '0400');
+assert.match(vm.context.eDesc0.txt, /WL/);
+// Redundant pair both set (0003 = T1+T2) -> ERROR
+vm.push(proto.encode(0x32, '0003'));
+runTimer(20, 'tmUart');
+assert.equal(vm.context.eCount.txt, 'ERROR');
+assert.equal(vm.context.eCode0.txt, '0003');
+assert.match(vm.context.eDesc0.txt, /T1\+T2/);
+// Warning state (W31=0006) + non-fatal mask 2010 (ESP32 + T5)
+vm.push(proto.encode(0x31, '0006') + proto.encode(0x32, '2010'));
+runTimer(20, 'tmUart');
+assert.equal(vm.context.stDev.txt, 'WARNING', 'Header status for W31=0006 must be WARNING');
+assert.equal(vm.context.stLed.pic, LED_BASE + 2, 'Warning (W31=0006) must show yellow/amber status LED');
+assert.equal(vm.context.btnLogs.pic, LOGS_BASE + 3, 'Warning state must show active alert badge (!)');
+assert.equal(vm.context.eCount.txt, 'WARNING');
+assert.equal(vm.context.eCode0.txt, '2010');
+assert.match(vm.context.eDesc0.txt, /T5/);
+assert.match(vm.context.eDesc0.txt, /ESP32/);
+// Verify WARNING allows Start on home when bath temp > 35.0C
+clickHotspot(20, 'btnHome');
+bindPage(0);
+vm.push(proto.encode(0x12, '370'));
+runTimer(0, 'tmUart');
+assert.equal(vm.context.stDev.txt, 'WARNING');
+assert.equal(vm.context.btnPlayA.touchEnabled, true, 'btnPlayA must unlock in WARNING (W31=0006) when temp > 35.0C');
+clickHotspot(0, 'btnLogs');
+bindPage(12);
+clickHotspot(12, 'tabErr');
+bindPage(20);
 clickHotspot(20, 'tabDone');
 assert.equal(vm.context.page, 12);
 bindPage(12);
@@ -882,7 +910,7 @@ bindPage(19);
 assert.equal(findComp(19, 'dimVal'), undefined, 'dimVal % label must be removed');
 assert.equal(findComp(19, 'volVal'), undefined, 'volVal % label must be removed');
 assert.equal(vm.context.dimBar.pic, AV_BAR_BASE + 10);
-assert.equal(vm.context.volBar.pic, AV_BAR_BASE + 8);
+assert.equal(vm.context.volBar.pic, AV_BAR_BASE + 10);
 assert.equal(vm.context.volMute.pic, AV_MUTE_BASE);
 clickHotspot(19, 'dimDn');
 assert.equal(vm.context.dim, 90);
@@ -901,8 +929,8 @@ assert.equal(vm.context.volume, 0);
 assert.equal(vm.context.volBar.pic, AV_BAR_BASE);
 assert.equal(vm.context.volMute.pic, AV_MUTE_BASE + 1);
 clickHotspot(19, 'volMute');
-assert.equal(vm.context.volume, 75);
-assert.equal(vm.context.volBar.pic, AV_BAR_BASE + 8);
+assert.equal(vm.context.volume, 100);
+assert.equal(vm.context.volBar.pic, AV_BAR_BASE + 10);
 assert.equal(vm.context.volMute.pic, AV_MUTE_BASE);
 clickHotspot(19, 'vS4');
 assert.equal(vm.context.volume, 40);

@@ -1,43 +1,49 @@
-# Máy Rã Đông — `Radio-Meter-style` (`ver4.1.2.1` · 18 Pages · Dual-Zone + Service Mode + Boot POST)
+# Máy Rã Đông — `Radio-Meter-style` (`ver4.1.2.1` · 21 Pages · Dual-Zone + Service Mode + Boot POST + Error Log)
 
-Dự án `Radio-Meter-style` (`NX8048P050_011`, `800×480`) sử dụng giao diện y tế Radiometer, giao thức `Test1 ASCII + LRC` (`115200 8N1`, `recmod=1`, `:W{FC:02X}{LEN:02X}{PAYLOAD}{LRC:02X}\r\n`), làm việc trực tiếp với **firmware LPC1758 hợp nhất** tại [`../../May_ra_dong-LPC1758`](../../May_ra_dong-LPC1758/README.md). Toàn bộ thư viện dựng `.HMI` (`hmi/lib/`), font (`hmi/fonts/`) và audio (`hmi/assets/audio/`) đều tự chứa trong thư mục này.
+Dự án `Radio-Meter-style` (`NX8048P050_011`, `800×480`) sử dụng giao diện y tế Radiometer, giao thức `Test1 ASCII + LRC` (`115200 8N1`, `recmod=1`, `:W{FC:02X}{LEN:02X}{PAYLOAD}{LRC:02X}\r\n`), làm việc trực tiếp với **firmware LPC1758 module hóa** tại [`../../May_ra_dong-LPC1758`](../../May_ra_dong-LPC1758/README.md). Toàn bộ thư viện dựng `.HMI` (`hmi/lib/`), font (`hmi/fonts/`) và audio (`hmi/assets/audio/`) đều tự chứa trong thư mục này.
 
 ---
 
 ## Điểm nổi bật (`ver4.1.2.1`)
 
-- **18 trang (`0.pa` – `17.pa`, `home` `247/250` components, `52` sprites):** Đã có cặp trang khởi động **`16:welcome`** và **`17:startup`** (Boot POST 14 bước rút gọn, có thanh cuộn).
+- **21 trang (`0.pa` – `20.pa`, `home` `248/250` components, `133` ảnh gồm `21` screens + `112` sprites):** Bổ sung **Menu 2×3** (thêm `11:info`, `18:disinfect`), **Basic Setting** (`3:datetime` + `19:basic_av` thanh trượt 3D Brightness/Volume không chữ `%`), và **Error Log** (`20:err_log`).
 - **`home` bố cục 3 cột đối xứng + Pause ngang + Đếm xuôi:**
   - Zone A / Zone B độc lập (`W67`, `W17`/`W18`); khi `Pause` hiển thị cặp nút `Done` và `Continue` (`112×112`) nằm ngang trái–phải.
-  - Cột giữa sắp xếp `PV (C)` → `« Save »` (nháy tick xanh / X đỏ `2s` theo Readback LPC) → `SP (C)`.
+  - Cột giữa sắp xếp `Set (°C)` → `« Save »` (nháy tick xanh / X đỏ `2s` theo Readback LPC) → `Temp (°C)`.
   - Timer đếm xuôi từ `00:00` (`TIME` / `TARGET MM:SS` / `ELAPSED`), không cho giảm Target `<= elapsed` khi đang chạy.
 - **3 mục Barcode (*dumb barcode*) & Nút thẻ nhân viên Operator:** Overlay 8 túi Zone A / Zone B bật/tắt bằng chạm (không tự ẩn). Footer có nút **thẻ nhân viên Operator ID** (`btnOp`); khi chọn mục nào, khung barcode 32 byte kế tiếp (`FC 01..10` hoặc `16`) ghi vào mục đó (`W16` ghi thẳng vào Operator khi không chọn).
-- **Đồng bộ giao diện & RTC:** Header FSM chữ in hoa (`READY`, `INITIALIZING`, `RUNNING`, `ERROR`, `WARM UP`), biểu tượng Wi-Fi tròn đầy 3 cung `100°` (cả header và ô `Network` trong Menu), xóa mọi gợi ý mã `Wxx` khỏi màn hình vận hành, trình chỉnh ngày/giờ RTC có wrap-around (`12 ↔ 1`, `23 ↔ 0`, `59 ↔ 0`, năm nhuận).
-- **Âm thanh Box Speaker (`generate-audio.cjs`):** 3 file WAV 22050 Hz mono 16-bit (`0.wav` bấm nút, `1.wav` hoàn tất/sẵn sàng, `2.wav` cảnh báo), mức âm lượng mặc định `volume=75`.
-- **Thanh header 4 icon đồng bộ:** Bình mực nước (`W1E` + màu nhiệt độ `W12`), `USB 1` (Flash) & `USB 2` (Scanner) (`W30`), `Wi-Fi / Cloud` (`W20`), và nút **`Data logs`** mở `12:history`.
+- **Đồng bộ giao diện 3D, Error/Warning & RTC:**
+  - Header FSM chữ in hoa (`READY`, `INITIALIZING`, `RUNNING`, `ERROR`, `WARM UP`; đặc tả giao thức bổ sung **`WARNING`** cho `W31 = 0006` và giải mã **Bitmask 16-bit `W32`** trên `20:err_log` — xem [`../../SYSTEM_PROTOCOL.md`](../../SYSTEM_PROTOCOL.md) Mục 3.4).
+  - Các nút tab Data Logs (`12:history`, `20:err_log`), toggle & preset Service Mode (`13:svc_out`, `14:svc_sens`, `15:svc_bus`) và thanh trượt `19:basic_av` đều dùng sprite 3D đồng bộ giữa `.HMI` và HTML Studio.
+  - Biểu tượng Wi-Fi tròn đầy 3 cung `100°`, trình chỉnh ngày/giờ RTC có wrap-around (`12 ↔ 1`, `23 ↔ 0`, `59 ↔ 0`, năm nhuận).
+- **Âm thanh Box Speaker (`generate-audio.cjs`):** 3 file WAV 22050 Hz mono 16-bit (`0.wav` bấm nút, `1.wav` hoàn tất/sẵn sàng, `2.wav` cảnh báo), mức âm lượng mặc định **`volume=100`**.
+- **Thanh header 4 icon đồng bộ:** Bình mực nước (`W1E` + màu nhiệt độ `W12`), `USB 1` (Flash) & `USB 2` (Scanner) (`W30`), `Wi-Fi / Cloud` (`W20`), và nút **`Data logs`** (có dấu **`!`** khi gặp lỗi/cảnh báo) mở `12:history`.
 
 ---
 
-## Cấu trúc 18 trang (`0.pa` – `17.pa`)
+## Cấu trúc 21 trang (`0.pa` – `20.pa`)
 
 | Page | Tên trang | Vai trò & Mã giao thức chính |
 | :-: | :--- | :--- |
-| `0` | **`home`** | Màn hình chính 3 cột Zone A / PV+`« Save »`+SP / Zone B, Pause `Done`/`Continue` ngang, đếm xuôi từ `00:00`, toggle barcode 2 Zone & nút thẻ nhân viên Operator (`FC 01..10`, `W16`) |
-| `1` | **`menu`** | System Menu 2×2 (**Network**, **Date & Time**, **Calibration**, **Service**) |
+| `0` | **`home`** | Màn hình chính 3 cột Zone A / `Set`+`« Save »`+`Temp` / Zone B, Pause `Done`/`Continue` ngang, đếm xuôi từ `00:00`, toggle barcode 2 Zone & nút thẻ nhân viên Operator (`FC 01..10`, `W16`) |
+| `1` | **`menu`** | System Menu 2×3 (**Network**, **Basic Setting**, **Calibration**, **Service**, **Information**, **Disinfection**) |
 | `2` | **`network`** | Wi-Fi IP/Mask (`W1A`, `W1B`), TCP Server (`W1C`, `W1D`), Cloud/TCP status (`W20`) |
-| `3` | **`datetime`** | Đồng hồ RTC `HH:MM:SS` / `YYYY-MM-DD`, chạm để chỉnh |
+| `3` | **`datetime`** | Tab Date & Time trong Basic Setting: đồng hồ RTC `HH:MM:SS` / `YYYY-MM-DD`, chạm để chỉnh |
 | `4` | **`cal_oper`** | Tab `Operating` (`W40..W44`, cho phép chỉnh 2 chiều tới LPC) |
 | `5` | **`cal_sens`** | Tab `Sensors 1-4` (`W45..W4C`, chỉ đọc từ ESP32/LPC) |
 | `6` | **`cal_pid`** | Tab `PID` (`W4D..W4F`, chỉ đọc từ ESP32/LPC) |
 | `7` | **`cal_edit`** | Bàn phím số chỉnh `W40..W44` kèm chờ Readback Echo `3 giây` |
 | `8–10` | **`rtc_time` / `rtc_date` / `rtc_key`** | Chỉnh giờ/ngày RTC an toàn (kiểm tra năm nhuận, chỉ ghi `rtc0..5` khi bấm `Save RTC`) |
-| `11` | **`info`** | System Information (hiển thị nhiệt độ bo mạch `W11`; lưu ý nút `i` trên `home` đã được gỡ từ bố cục `ver4.x`) |
-| `12` | **`history`** | Data Logs (tự lưu tối đa 5 phiên gần nhất trên HMI khi `W31` chuyển từ `Running`), mở từ header `Data logs` |
+| `11` | **`info`** | System Information (hiển thị nhiệt độ bo mạch `W11`, phiên bản thiết bị), truy cập từ Menu 2×3 |
+| `12` | **`history`** | Data Logs (tab 3D `All`/`Completed`/`Stopped`, lưu tối đa 5 phiên gần nhất trên HMI), mở từ header `Data logs` |
 | `13` | **`svc_out`** | Service Tab 1 — Outputs & Heater PWM (`W50`, `W5D` ↔ `W60..W62`: 5 bơm, Heater PWM/Dual `T`/`Ton`, Fan, Drain, LEDs, `STOP ALL`) |
 | `14` | **`svc_sens`** | Service Tab 2 — Sensors & Analog (`W51..W58`: 4× PT1000, SPI0/DRDY, DS18B20, 3 phao nước, ADC0 `P1.30`) |
 | `15` | **`svc_bus`** | Service Tab 3 — Bus, IRQ & UART (`W59..W5C` ↔ `W64..W66`: EEPROM 24C256, `P2.5 EINT3`, UART1/UART2 stats + Ping ESP32) |
-| `16` | **`welcome`** | Trang splash khởi động mặc định trong `Program.s`, tự chuyển sang `startup` |
+| `16` | **`welcome`** | Trang splash khởi động tối giản mặc định trong `Program.s` (`volume=100`), tự chuyển sang `startup` |
 | `17` | **`startup`** | Màn hình Boot POST 14 bước (`W5E` `step,pct,pass14,fail14`, có cuộn xem chi tiết từng mục) |
+| `18` | **`disinfect`** | Giao diện chế độ khử khuẩn (`Disinfection Mode`, gắn với tham số `W41` `sp_t_hot`) |
+| `19` | **`basic_av`** | Tab Display & Audio trong Basic Setting: thanh trượt 3D chỉnh độ sáng (`dim`), âm lượng (`volume`) và nút `Mute` |
+| `20` | **`err_log`** | Nhật ký Error & Warning (thời gian, mã `W32`, mô tả) — đồng bộ bộ lọc với `12:history`, chuẩn bị giải mã Bitmask 16-bit (`Opt..T1`) & trạng thái `WARNING` (`W31 = 0006`) |
 
 ---
 

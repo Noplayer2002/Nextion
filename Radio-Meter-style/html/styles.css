@@ -657,6 +657,7 @@ body {
   grid-template-columns: 145px 95px 1fr;
 }
 .hist-row .res-err { color: #c92a2a; }
+.hist-row .res-warn { color: #b4690e; font-weight: 700; }
 .hist-foot {
   display: flex; justify-content: space-between; align-items: center;
   font-size: 12px; font-weight: 600; color: #243d61;

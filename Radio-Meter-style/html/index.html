@@ -426,7 +426,7 @@
                   <span class="av-label">🔊 Audio</span>
                   <button type="button" class="med-btn av-aux-btn" id="btn-vol-mute">Mute</button>
                   <button type="button" class="med-btn av-step-btn" id="btn-vol-dn">−</button>
-                  <input type="range" class="av-slider" id="vol-slider" min="0" max="100" step="10" value="75" aria-label="Speaker volume">
+                  <input type="range" class="av-slider" id="vol-slider" min="0" max="100" step="10" value="100" aria-label="Speaker volume">
                   <button type="button" class="med-btn av-step-btn" id="btn-vol-up">+</button>
                   <button type="button" class="med-btn is-primary av-aux-btn-r" id="btn-vol-test">Test</button>
                 </div>
@@ -891,11 +891,16 @@
               <button type="button" class="preset-btn" data-rx=":W31040002B2">W31 Running</button>
               <button type="button" class="preset-btn" data-rx=":W31040003B1">W31 Error</button>
               <button type="button" class="preset-btn" data-rx=":W31040005AF">W31 Warming</button>
+              <button type="button" class="preset-btn" data-rx=":W31040006AE">W31 Warning</button>
               <button type="button" class="preset-btn" data-rx=":W1203371F9">W12 Bể 37.1°C</button>
               <button type="button" class="preset-btn" data-rx=":W1403368F1">W14 Zone A 36.8°C</button>
               <button type="button" class="preset-btn" data-rx=":W1503372F5">W15 Zone B 37.2°C</button>
               <button type="button" class="preset-btn" data-rx=":W1103425FA">W11 Board 42.5°C</button>
-              <button type="button" class="preset-btn" data-rx=":W3204E0039B">W32 Err E003</button>
+              <button type="button" class="preset-btn" data-rx=":W32040000B3">W32 Clear</button>
+              <button type="button" class="preset-btn" data-rx=":W32040001B2">W32 Warn T1</button>
+              <button type="button" class="preset-btn" data-rx=":W32042010B0">W32 Warn ESP+T5</button>
+              <button type="button" class="preset-btn" data-rx=":W32040400AF">W32 Err WL</button>
+              <button type="button" class="preset-btn" data-rx=":W32040003B0">W32 Err T1+T2</button>
               <button type="button" class="preset-btn" data-rx=":W1E020326">W1E Water Lv3</button>
               <button type="button" class="preset-btn" data-rx=":W3301342">W33 Mask 3</button>
               <button type="button" class="preset-btn" data-rx=":W1A0C192.168.1.4524">W1A IP 192.168.1.45</button>
