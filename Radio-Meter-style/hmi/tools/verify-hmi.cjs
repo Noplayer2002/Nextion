@@ -222,8 +222,10 @@ vm.push([
   proto.encode(0x43, '0420'),
   proto.encode(0x44, '0350'),
   proto.encode(0x45, '0001'),
-  proto.encode(0x46, '1002'),
-  proto.encode(0x4D, '0125'),
+  proto.encode(0x46, '10025'),
+  proto.encode(0x4D, '0050'),
+  proto.encode(0x4E, '39605'),
+  proto.encode(0x4F, '0000'),
   proto.encode(0x01, 'BAG-A01'.padEnd(32, ' ')),
   proto.encode(0x09, 'BAG-B09'.padEnd(32, ' '))
 ].join(''));
@@ -288,10 +290,10 @@ assert.equal(vm.context.capA.txt, 'TIME');
 assert.equal(vm.context.tmA.txt, '01:00');
 assert.equal(vm.context.tmA.visible, true);
 vm.tx.length = 0;
-clickHotspot(0, 'btnPlayA'); // Start Zone A -> transmits W67 A1 (Pump 1+2 ON) + W17, resets count-up to 00:00
+clickHotspot(0, 'btnPlayA'); // Start Zone A -> transmits W67 A1 + W17 A<14B>, resets count-up to 00:00
 assert.equal(
   Buffer.from(vm.tx).toString('latin1'),
-  proto.encode(0x67, 'A1') + proto.encode(0x17, '20261123165500')
+  proto.encode(0x67, 'A1') + proto.encode(0x17, 'A20261123165500')
 );
 assert.equal(vm.home.gRunA.val, 1);
 assert.equal(vm.home.gElapA.val, 0, 'Start Zone A must reset elapsed count-up to 0');
@@ -322,10 +324,10 @@ assert.equal(vm.context.btnPlayB.pic, PLAY_BASE, 'Idle Zone B must keep Play Rea
 
 vm.home.gZoneB.val = 2; // 2s target on Zone B
 vm.tx.length = 0;
-clickHotspot(0, 'btnPlayB'); // Start Zone B independently -> transmits W67 B1 (Pump 3+4 ON) + W17
+clickHotspot(0, 'btnPlayB'); // Start Zone B independently -> transmits W67 B1 + W17 B<14B>
 assert.equal(
   Buffer.from(vm.tx).toString('latin1'),
-  proto.encode(0x67, 'B1') + proto.encode(0x17, '20261123165500')
+  proto.encode(0x67, 'B1') + proto.encode(0x17, 'B20261123165500')
 );
 assert.equal(vm.home.gRunB.val, 1);
 assert.equal(vm.home.gElapB.val, 0);
@@ -389,8 +391,8 @@ assert.equal(vm.home.gRunA.val, 3);
 pressDown(0, 'btnDoneA');
 assert.equal(vm.context.btnDoneA.pic, PLAY_BASE + 6, 'btnDoneA press-down must swap to sunken Done sprite');
 vm.tx.length = 0;
-clickHotspot(0, 'btnDoneA'); // Done on Zone A while Zone B still running -> no W18, resets timer & elapsed to 00:00
-assert.equal(vm.tx.length, 0, 'Done on Zone A must NOT send W18 while Zone B is running');
+clickHotspot(0, 'btnDoneA'); // Done on Zone A while Zone B still running -> immediately sends W18 A<14B>S
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x18, 'A20261123165554S'));
 assert.equal(vm.home.gRunA.val, 0);
 assert.equal(vm.home.gZoneA.val, 0, 'Done on Zone A must reset target to 0');
 assert.equal(vm.home.gElapA.val, 0, 'Done on Zone A must reset elapsed to 0');
@@ -413,8 +415,8 @@ assert.equal(vm.home.gRunB.val, 2, 'Zone B reaching target must enter Done state
 assert.equal(vm.context.btnPlayB.pic, PLAY_BASE + 4);
 assert.ok(vm.sounds.some(s => s.ch === 1 && s.id === 1), 'Zone B reaching target must emit ch1 done chime');
 vm.tx.length = 0;
-clickHotspot(0, 'btnPlayB'); // Done on last running zone -> transmits W18 and resets target & elapsed to 00:00
-assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x18, '20261123165555'));
+clickHotspot(0, 'btnPlayB'); // Done on Zone B after reaching target -> transmits W18 B<14B>D
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x18, 'B20261123165555D'));
 assert.equal(vm.home.gRunB.val, 0);
 assert.equal(vm.home.gZoneB.val, 0);
 assert.equal(vm.home.gElapB.val, 0);
@@ -499,59 +501,69 @@ vm.push(proto.encode(0x01, ' '.repeat(32)));
 runTimer(0, 'tmUart');
 assert.equal(vm.context.bagsA.txt, '0/8', 'Clearing FC01 with 32 spaces must update Zone A count');
 
-// Test Operator ID card & 3-target dumb barcode routing (Zone A / Zone B / Operator)
+// Test Operator ID card & W68 Barcode FSM signaling + exact FC01..10/W16 routing
 assert.equal(vm.home.bcTarget.val, 0, 'Initial bcTarget must be 0 (disarmed)');
 assert.equal(vm.context.opTxt.txt, 'Operator: --', 'Initial opTxt must show placeholder');
-clickHotspot(0, 'btnOp'); // Arm Operator target (3)
+vm.tx.length = 0;
+clickHotspot(0, 'btnOp'); // Arm Operator target (3) -> sends W68=3
 assert.equal(vm.home.bcTarget.val, 3);
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x68, '3'));
 assert.equal(vm.context.opTxt.txt, 'SCAN OPERATOR...');
-vm.push(proto.encode(0x01, 'NV-00482'.padEnd(32, ' '))); // FC01 routed to Operator when armed
+vm.push(proto.encode(0x16, 'NV-00482'.padEnd(32, ' '))); // W16 updates Operator and disarms
 runTimer(0, 'tmUart');
 assert.equal(vm.home.bcOp.txt, 'NV-00482');
-assert.equal(vm.home.bc0.txt, '', 'FC01 routed to Operator must NOT overwrite Zone A slot 0');
-assert.equal(vm.home.bcTarget.val, 0, 'Operator scan must auto-disarm bcTarget');
+assert.equal(vm.home.bc0.txt, '', 'W16 must NOT overwrite Zone A slot 0');
+assert.equal(vm.home.bcTarget.val, 0, 'W16 Operator scan must auto-disarm bcTarget');
 assert.equal(vm.context.opTxt.txt, 'OP: NV-00482');
-clickHotspot(0, 'btnOp'); // Toggle arm ON
+vm.tx.length = 0;
+clickHotspot(0, 'btnOp'); // Toggle arm ON -> W68=3
 assert.equal(vm.home.bcTarget.val, 3);
-clickHotspot(0, 'btnOp'); // Toggle arm OFF
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x68, '3'));
+vm.tx.length = 0;
+clickHotspot(0, 'btnOp'); // Toggle arm OFF -> W68=0
 assert.equal(vm.home.bcTarget.val, 0);
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x68, '0'));
 assert.equal(vm.context.opTxt.txt, 'OP: NV-00482');
 
-// Arm Zone A -> send FC09 (Zone B's FC) -> must land in Zone A next slot
-const prevIdxA = vm.home.bcIdxA.val;
+// Arm Zone A -> sends W68=1; exact FC09 goes to Zone B slot 8 (no dumb-overwrite across zones)
+vm.tx.length = 0;
 clickHotspot(0, 'barA');
 assert.equal(vm.home.bcTarget.val, 1);
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x68, '1'));
 assert.equal(vm.context.bcAHdr.txt, 'ZONE A - SCAN READY');
-vm.push(proto.encode(0x09, 'DUMB-TO-A'.padEnd(32, ' ')));
+vm.push(proto.encode(0x09, 'EXACT-B09'.padEnd(32, ' ')));
 runTimer(0, 'tmUart');
-assert.equal(vm.home['bc' + prevIdxA].txt, 'DUMB-TO-A', 'Armed Zone A must capture incoming FC09');
-assert.equal(vm.home.bcIdxA.val, (prevIdxA + 1) % 8, 'bcIdxA must advance');
-assert.equal(vm.home.bc8.txt, 'BAG-B09', 'Armed Zone A must NOT overwrite Zone B slot 8');
-clickHotspot(0, 'barA'); // Close Zone A -> disarm
+assert.equal(vm.home.bc8.txt, 'EXACT-B09', 'FC09 must always route to Zone B slot 0');
+assert.equal(vm.home.bc0.txt, '', 'FC09 must NOT overwrite Zone A slot 0');
+vm.tx.length = 0;
+clickHotspot(0, 'barA'); // Close Zone A -> disarm + W68=0
 assert.equal(vm.home.bcTarget.val, 0);
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x68, '0'));
 
-// Arm Zone B -> send FC01 (Zone A's FC) -> must land in Zone B next slot
-const prevIdxB = vm.home.bcIdxB.val;
+// Arm Zone B -> sends W68=2; exact FC01 goes to Zone A slot 0
+vm.tx.length = 0;
 clickHotspot(0, 'barB');
 assert.equal(vm.home.bcTarget.val, 2);
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x68, '2'));
 assert.equal(vm.context.bcBHdr.txt, 'ZONE B - SCAN READY');
-vm.push(proto.encode(0x01, 'DUMB-TO-B'.padEnd(32, ' ')));
+vm.push(proto.encode(0x01, 'EXACT-A01'.padEnd(32, ' ')));
 runTimer(0, 'tmUart');
-assert.equal(vm.home['bc' + (8 + prevIdxB)].txt, 'DUMB-TO-B', 'Armed Zone B must capture incoming FC01');
-assert.equal(vm.home.bcIdxB.val, (prevIdxB + 1) % 8, 'bcIdxB must advance');
-clickHotspot(0, 'barB'); // Close Zone B -> disarm
+assert.equal(vm.home.bc0.txt, 'EXACT-A01', 'FC01 must always route to Zone A slot 0');
+vm.tx.length = 0;
+clickHotspot(0, 'barB'); // Close Zone B -> disarm + W68=0
 assert.equal(vm.home.bcTarget.val, 0);
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x68, '0'));
 
-// Disarmed FC16 (0x16) future-proof direct Operator update
+// Disarmed FC16 (0x16) direct Operator update
 vm.push(proto.encode(0x16, 'OP-DIRECT'.padEnd(32, ' ')));
 runTimer(0, 'tmUart');
 assert.equal(vm.home.bcOp.txt, 'OP-DIRECT');
 assert.equal(vm.context.opTxt.txt, 'OP: OP-DIRECT');
 
-// Reset Zone A/B slots used by dumb barcode test back to empty for following tests
-vm.push(proto.encode(0x01 + prevIdxA, ' '.repeat(32)));
+// Reset Zone A/B slots used by test back to empty
+vm.push(proto.encode(0x01, ' '.repeat(32)));
 runTimer(0, 'tmUart');
-vm.push(proto.encode(0x09 + prevIdxB, ' '.repeat(32)));
+vm.push(proto.encode(0x09, ' '.repeat(32)));
 runTimer(0, 'tmUart');
 
 // Single-zone Pause + W31=0000 (Standby) + Toggle Barcode overlay while Paused -> Done W18 & timer reset
@@ -582,8 +594,8 @@ assert.equal(vm.context.btnContA.visible, true, 'Closing barcode overlay while P
 assert.equal(vm.context.btnPlayA.visible, false, 'Closing barcode overlay while Paused must keep btnPlayA hidden');
 
 vm.tx.length = 0;
-clickHotspot(0, 'btnDoneA'); // Done on last paused zone -> transmits W18 and resets gZoneA=0
-assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x18, '20261123165555'));
+clickHotspot(0, 'btnDoneA'); // Done on paused Zone A -> transmits W18 A<14B>S and resets gZoneA=0
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x18, 'A20261123165555S'));
 assert.equal(vm.home.gRunA.val, 0);
 assert.equal(vm.home.gRun.val, 0);
 assert.equal(vm.home.gZoneA.val, 0);
@@ -731,9 +743,11 @@ assert.equal(vm.context.confirmed.txt, '68.5');
 
 bindPage(5);
 assert.equal(vm.context.s1Off.txt, '0.1');
-assert.equal(vm.context.s1R.txt, '100.2');
+assert.equal(vm.context.s1R.txt, '1002.5');
 bindPage(6);
-assert.equal(vm.context.pidKp.txt, '12.5');
+assert.equal(vm.context.pidKp.txt, '0.50');
+assert.equal(vm.context.pidTi.txt, '3960.5');
+assert.equal(vm.context.pidTd.txt, '0.0');
 
 // Test RTC editor + val0 tap to keypad (no overlapping tap0..tap2) + leap-year validation
 bindPage(3);
@@ -798,7 +812,7 @@ assert.equal(vm.context.btnPlayA.pic, PLAY_BASE + 4);
 assert.equal(vm.context.btnPlayA.touchEnabled, true, 'Done must stay clickable on READY');
 vm.tx.length = 0;
 clickHotspot(0, 'btnPlayA');
-assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x18, '20240229165515'));
+assert.equal(Buffer.from(vm.tx).toString('latin1'), proto.encode(0x18, 'A20240229165515D'));
 assert.equal(vm.home.gRun.val, 0);
 assert.equal(vm.context.btnPlayA.pic, PLAY_BASE);
 assert.equal(vm.context.btnPlayA.touchEnabled, true, 'After Done on W31==0000 (READY), Play is unlocked');
@@ -849,36 +863,62 @@ assert.equal(vm.context.fltAll.pic, DL_TAB_BASE + 1);
 assert.equal(vm.context.hCount.txt, '4 records');
 vm.push(proto.encode(0x31, '0000'));
 runTimer(12, 'tmUart');
-// Test Error Log tab (page 20) + sys0 filter jump back to Completed
+// Test Error Log tab (page 20): session-persistent list with timestamps, dedup on repeat W32, & Clear logs
 clickHotspot(12, 'tabErr');
 assert.equal(vm.context.page, 20, 'tabErr must open err_log (page 20)');
 bindPage(20);
+// Earlier page 0 test already received W32=E003 -> preserved in session list until Clear
+assert.equal(vm.pages.err_log.elCnt.val, 1, 'Earlier W32=E003 must persist in session error log');
+assert.equal(vm.context.eCount.txt, '1 fault');
+assert.equal(vm.context.eCode0.txt, 'E003');
+// Clear session error list & clear active W32
+clickHotspot(20, 'btnClr');
 vm.push(proto.encode(0x32, '0000'));
 runTimer(20, 'tmUart');
+assert.equal(vm.pages.err_log.elCnt.val, 0);
 assert.equal(vm.context.eCount.txt, '0 faults');
-// Fatal bitmask 0400 (WL) + STATE_ERROR
+assert.match(vm.context.eDesc0.txt, /No errors or warnings/);
+// 1. Fatal bitmask 0400 (WL) + STATE_ERROR at 16:55:10
+vm.context.rtc3 = 16; vm.context.rtc4 = 55; vm.context.rtc5 = 10;
 vm.push(proto.encode(0x31, '0003') + proto.encode(0x32, '0400'));
 runTimer(20, 'tmUart');
 assert.equal(vm.context.btnLogs.pic, LOGS_BASE + 3, 'Error state on Data logs page must show active alert badge (!)');
-assert.equal(vm.context.eCount.txt, 'ERROR');
+assert.equal(vm.context.eCount.txt, '1 fault');
+assert.equal(vm.context.eTime0.txt, '29/02 16:55:10');
 assert.equal(vm.context.eCode0.txt, '0400');
 assert.match(vm.context.eDesc0.txt, /WL/);
-// Redundant pair both set (0003 = T1+T2) -> ERROR
+// Repeating the SAME W32=0400 at 16:55:15 must NOT add a duplicate row or overwrite original timestamp
+vm.context.rtc5 = 15;
+vm.push(proto.encode(0x32, '0400'));
+runTimer(20, 'tmUart');
+assert.equal(vm.pages.err_log.elCnt.val, 1, 'Duplicate W32 resend must NOT append duplicate log row');
+assert.equal(vm.context.eTime0.txt, '29/02 16:55:10', 'Original fault timestamp must stay preserved');
+// 2. Redundant pair both set (0003 = T1+T2) at 16:55:20 -> prepended to row 0, pushing 0400 to row 1
+vm.context.rtc5 = 20;
 vm.push(proto.encode(0x32, '0003'));
 runTimer(20, 'tmUart');
-assert.equal(vm.context.eCount.txt, 'ERROR');
+assert.equal(vm.pages.err_log.elCnt.val, 2);
+assert.equal(vm.context.eCount.txt, '2 faults');
+assert.equal(vm.context.eTime0.txt, '29/02 16:55:20');
 assert.equal(vm.context.eCode0.txt, '0003');
 assert.match(vm.context.eDesc0.txt, /T1\+T2/);
-// Warning state (W31=0006) + non-fatal mask 2010 (ESP32 + T5)
+assert.equal(vm.context.eCode1.txt, '0400');
+assert.equal(vm.context.eTime1.txt, '29/02 16:55:10');
+// 3. Warning state (W31=0006) + non-fatal mask 2010 (ESP32 + T5) at 16:55:30 -> row 0 (amber), pushing 0003->1, 0400->2
+vm.context.rtc5 = 30;
 vm.push(proto.encode(0x31, '0006') + proto.encode(0x32, '2010'));
 runTimer(20, 'tmUart');
 assert.equal(vm.context.stDev.txt, 'WARNING', 'Header status for W31=0006 must be WARNING');
 assert.equal(vm.context.stLed.pic, LED_BASE + 2, 'Warning (W31=0006) must show yellow/amber status LED');
 assert.equal(vm.context.btnLogs.pic, LOGS_BASE + 3, 'Warning state must show active alert badge (!)');
-assert.equal(vm.context.eCount.txt, 'WARNING');
+assert.equal(vm.pages.err_log.elCnt.val, 3);
+assert.equal(vm.context.eCount.txt, '3 faults');
+assert.equal(vm.context.eTime0.txt, '29/02 16:55:30');
 assert.equal(vm.context.eCode0.txt, '2010');
 assert.match(vm.context.eDesc0.txt, /T5/);
 assert.match(vm.context.eDesc0.txt, /ESP32/);
+assert.equal(vm.context.eCode1.txt, '0003');
+assert.equal(vm.context.eCode2.txt, '0400');
 // Verify WARNING allows Start on home when bath temp > 35.0C
 clickHotspot(20, 'btnHome');
 bindPage(0);
@@ -890,6 +930,18 @@ clickHotspot(0, 'btnLogs');
 bindPage(12);
 clickHotspot(12, 'tabErr');
 bindPage(20);
+// Clearing active fault on LPC (W31=0000 + W32=0000) clears (!) badge but PRESERVES all 3 session entries!
+vm.push(proto.encode(0x31, '0000') + proto.encode(0x32, '0000'));
+runTimer(20, 'tmUart');
+assert.equal(vm.context.btnLogs.pic, LOGS_BASE + 2, 'Clearing active fault must remove alert badge (!)');
+assert.equal(vm.pages.err_log.elCnt.val, 3, 'Session error log must persist after fault clears');
+assert.equal(vm.context.eCount.txt, '3 faults');
+assert.equal(vm.context.eCode0.txt, '2010');
+assert.equal(vm.context.eCode1.txt, '0003');
+assert.equal(vm.context.eCode2.txt, '0400');
+clickHotspot(20, 'btnClr');
+assert.equal(vm.pages.err_log.elCnt.val, 0, 'btnClr must wipe session error log');
+assert.equal(vm.context.eCount.txt, '0 faults');
 clickHotspot(20, 'tabDone');
 assert.equal(vm.context.page, 12);
 bindPage(12);
@@ -897,8 +949,6 @@ assert.equal(vm.context.hFlt.val, 1, 'err_log tabDone must jump into Completed f
 assert.equal(vm.context.fltDone.pic, DL_TAB_BASE + 3);
 assert.equal(vm.context.hCount.txt, '3 records');
 clickHotspot(12, 'fltAll');
-vm.push(proto.encode(0x31, '0000') + proto.encode(0x32, '0000'));
-runTimer(12, 'tmUart');
 assert.equal(vm.context.btnLogs.pic, LOGS_BASE + 2, 'Clearing ERROR must remove active alert badge (!)');
 clickHotspot(12, 'btnClr');
 assert.equal(vm.context.hCount.txt, '0 records');

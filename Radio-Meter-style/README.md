@@ -1,4 +1,4 @@
-# Máy Rã Đông — `Radio-Meter-style` (`ver4.1.2.1` · 21 Pages · Dual-Zone + Service Mode + Boot POST + Error Log)
+# Máy Rã Đông — `Radio-Meter-style` (`ver4.1.2.1` · 22 Pages · Dual-Zone + Standby Sleep + Service Mode + Boot POST + Error Log)
 
 Dự án `Radio-Meter-style` (`NX8048P050_011`, `800×480`) sử dụng giao diện y tế Radiometer, giao thức `Test1 ASCII + LRC` (`115200 8N1`, `recmod=1`, `:W{FC:02X}{LEN:02X}{PAYLOAD}{LRC:02X}\r\n`), làm việc trực tiếp với **firmware LPC1758 module hóa** tại [`../../May_ra_dong-LPC1758`](../../May_ra_dong-LPC1758/README.md). Toàn bộ thư viện dựng `.HMI` (`hmi/lib/`), font (`hmi/fonts/`) và audio (`hmi/assets/audio/`) đều tự chứa trong thư mục này.
 
@@ -6,26 +6,26 @@ Dự án `Radio-Meter-style` (`NX8048P050_011`, `800×480`) sử dụng giao di�
 
 ## Điểm nổi bật (`ver4.1.2.1`)
 
-- **21 trang (`0.pa` – `20.pa`, `home` `248/250` components, `133` ảnh gồm `21` screens + `112` sprites):** Bổ sung **Menu 2×3** (thêm `11:info`, `18:disinfect`), **Basic Setting** (`3:datetime` + `19:basic_av` thanh trượt 3D Brightness/Volume không chữ `%`), và **Error Log** (`20:err_log`).
+- **22 trang (`0.pa` – `21.pa`, `home` `125/250` components, `120` ảnh gồm `22` screens + `98` sprites):** Biến toàn cục `vscope=1` được phân bổ về các trang sở hữu qua `globalOwner()`. Bổ sung **Menu 2×3** (`11:info`, `18:disinfect`), **Basic Setting** (`3:datetime` + `19:basic_av` thanh trượt 3D Brightness/Volume không chữ `%` + `AUTO-SLEEP STANDBY (T1)`), **Session Error Log** (`20:err_log`, `66/250`), và **Standby Sleep Screen** (`21:standby`, `15/250`).
 - **`home` bố cục 3 cột đối xứng + Pause ngang + Đếm xuôi:**
-  - Zone A / Zone B độc lập (`W67`, `W17`/`W18`); khi `Pause` hiển thị cặp nút `Done` và `Continue` (`112×112`) nằm ngang trái–phải.
-  - Cột giữa sắp xếp `Set (°C)` → `« Save »` (nháy tick xanh / X đỏ `2s` theo Readback LPC) → `Temp (°C)`.
+  - Zone A / Zone B độc lập hoàn toàn (`W67`, Nextion chủ động gửi mốc thời gian thực `W17` `15B` `[A|B]<14B>` set điểm 0 trên LPC và `W18` `16B` `[A|B]<14B>[D|S]` gửi ngay cho từng Zone kể cả khi Zone còn lại đang chạy hoặc bấm `STOP ALL`); khi `Pause` hiển thị cặp nút `Done` và `Continue` (`112×112`) nằm ngang trái–phải.
+  - Cột giữa sắp xếp `Set (°C)` → `« Save »` (nháy tick xanh / X đỏ `2s` theo Readback LPC) → `Temp (°C)` → `STOP ALL` / `WAKE UP` (`W60=0000`/`0002`).
   - Timer đếm xuôi từ `00:00` (`TIME` / `TARGET MM:SS` / `ELAPSED`), không cho giảm Target `<= elapsed` khi đang chạy.
-- **3 mục Barcode (*dumb barcode*) & Nút thẻ nhân viên Operator:** Overlay 8 túi Zone A / Zone B bật/tắt bằng chạm (không tự ẩn). Footer có nút **thẻ nhân viên Operator ID** (`btnOp`); khi chọn mục nào, khung barcode 32 byte kế tiếp (`FC 01..10` hoặc `16`) ghi vào mục đó (`W16` ghi thẳng vào Operator khi không chọn).
+- **3 mục Barcode phối hợp ESP32 Barcode FSM (`W68`) & Nút thẻ nhân viên Operator (`W16`):** Chạm `barA`, `barB` (overlay toggle không tự ẩn) hoặc `btnOp` gửi `:W68` (`1`/`2`/`3`/`0`); rời `home` gửi `:W68` `'0'`. Nhận chính xác từng slot `FC 01..08` (Zone A), `FC 09..10` (Zone B) và `W16` (Operator, tự tắt highlight `btnOp`).
 - **Đồng bộ giao diện 3D, Error/Warning & RTC:**
-  - Header FSM chữ in hoa (`READY`, `INITIALIZING`, `RUNNING`, `ERROR`, `WARM UP`; đặc tả giao thức bổ sung **`WARNING`** cho `W31 = 0006` và giải mã **Bitmask 16-bit `W32`** trên `20:err_log` — xem [`../../SYSTEM_PROTOCOL.md`](../../SYSTEM_PROTOCOL.md) Mục 3.4).
+  - Header FSM chữ in hoa (`READY`, `INITIALIZING`, `RUNNING`, `ERROR`, `STANDBY`, `WARM UP`, `WARNING`); `20:err_log` giải mã **Bitmask 16-bit `W32`** theo danh sách 5 sự kiện mới nhất trong phiên (mốc `DD/MM HH:MM:SS`, chống trùng lặp khi `W32` lặp lại, giữ đến khi tắt nguồn hoặc `Clear logs`).
   - Các nút tab Data Logs (`12:history`, `20:err_log`), toggle & preset Service Mode (`13:svc_out`, `14:svc_sens`, `15:svc_bus`) và thanh trượt `19:basic_av` đều dùng sprite 3D đồng bộ giữa `.HMI` và HTML Studio.
   - Biểu tượng Wi-Fi tròn đầy 3 cung `100°`, trình chỉnh ngày/giờ RTC có wrap-around (`12 ↔ 1`, `23 ↔ 0`, `59 ↔ 0`, năm nhuận).
 - **Âm thanh Box Speaker (`generate-audio.cjs`):** 3 file WAV 22050 Hz mono 16-bit (`0.wav` bấm nút, `1.wav` hoàn tất/sẵn sàng, `2.wav` cảnh báo), mức âm lượng mặc định **`volume=100`**.
-- **Thanh header 4 icon đồng bộ:** Bình mực nước (`W1E` + màu nhiệt độ `W12`), `USB 1` (Flash) & `USB 2` (Scanner) (`W30`), `Wi-Fi / Cloud` (`W20`), và nút **`Data logs`** (có dấu **`!`** khi gặp lỗi/cảnh báo) mở `12:history`.
+- **Thanh header 4 icon đồng bộ:** Bình mực nước (`W1E`, chỉ hiển thị màu xanh dương), `USB 1` (Flash) & `USB 2` (Scanner) (`W30`), `Wi-Fi / Cloud` (`W20`), và nút **`Data logs`** (có dấu **`!`** khi gặp lỗi/cảnh báo) mở `12:history`.
 
 ---
 
-## Cấu trúc 21 trang (`0.pa` – `20.pa`)
+## Cấu trúc 22 trang (`0.pa` – `21.pa`)
 
 | Page | Tên trang | Vai trò & Mã giao thức chính |
 | :-: | :--- | :--- |
-| `0` | **`home`** | Màn hình chính 3 cột Zone A / `Set`+`« Save »`+`Temp` / Zone B, Pause `Done`/`Continue` ngang, đếm xuôi từ `00:00`, toggle barcode 2 Zone & nút thẻ nhân viên Operator (`FC 01..10`, `W16`) |
+| `0` | **`home`** | Màn hình chính 3 cột Zone A / `Set`+`« Save »`+`Temp`+`STOP ALL`/`WAKE UP` / Zone B, `W1E` xanh dương, Pause `Done`/`Continue` ngang, đếm xuôi từ `00:00`, toggle barcode 2 Zone & nút thẻ nhân viên Operator (`FC 01..10`, `W16`), `125/250` components |
 | `1` | **`menu`** | System Menu 2×3 (**Network**, **Basic Setting**, **Calibration**, **Service**, **Information**, **Disinfection**) |
 | `2` | **`network`** | Wi-Fi IP/Mask (`W1A`, `W1B`), TCP Server (`W1C`, `W1D`), Cloud/TCP status (`W20`) |
 | `3` | **`datetime`** | Tab Date & Time trong Basic Setting: đồng hồ RTC `HH:MM:SS` / `YYYY-MM-DD`, chạm để chỉnh |
@@ -42,8 +42,9 @@ Dự án `Radio-Meter-style` (`NX8048P050_011`, `800×480`) sử dụng giao di�
 | `16` | **`welcome`** | Trang splash khởi động tối giản mặc định trong `Program.s` (`volume=100`), tự chuyển sang `startup` |
 | `17` | **`startup`** | Màn hình Boot POST 14 bước (`W5E` `step,pct,pass14,fail14`, có cuộn xem chi tiết từng mục) |
 | `18` | **`disinfect`** | Giao diện chế độ khử khuẩn (`Disinfection Mode`, gắn với tham số `W41` `sp_t_hot`) |
-| `19` | **`basic_av`** | Tab Display & Audio trong Basic Setting: thanh trượt 3D chỉnh độ sáng (`dim`), âm lượng (`volume`) và nút `Mute` |
-| `20` | **`err_log`** | Nhật ký Error & Warning (thời gian, mã `W32`, mô tả) — đồng bộ bộ lọc với `12:history`, chuẩn bị giải mã Bitmask 16-bit (`Opt..T1`) & trạng thái `WARNING` (`W31 = 0006`) |
+| `19` | **`basic_av`** | Tab Display & Audio trong Basic Setting: thanh trượt 3D chỉnh độ sáng (`dim`), âm lượng (`volume`), nút `Mute`, và **`AUTO-SLEEP STANDBY (T1)`** (`- xxx +`, `OFF / 5..120 min`) |
+| `20` | **`err_log`** | Nhật ký Error & Warning phiên làm việc (`66/250` components): danh sách 5 sự kiện mới nhất kèm `DD/MM HH:MM:SS`, mã `W32`, giải mã Bitmask 16-bit (`Opt..T1`) & màu Đỏ/Vàng, giữ đến khi tắt nguồn hoặc `Clear logs` |
+| `21` | **`standby`** | Màn hình ngủ tối toàn màn hình (`15/250` components, `dim=15`, nút `WAKE UP` mờ ở giữa; chạm bất kỳ đâu để wake về `0:home` và gửi `:W6004000283`) |
 
 ---
 
@@ -61,8 +62,7 @@ node .\hmi\tools\lint-hmi.cjs .\hmi\build\may_ra_dong_v2.HMI
 node .\hmi\tools\verify-hmi.cjs .\hmi\build\may_ra_dong_v2.HMI
 ```
 
-## Tài liệu giao thức & Kế hoạch Release
+## Tài liệu giao thức
 
 - Firmware điều khiển LPC1758 hợp nhất: [`../../May_ra_dong-LPC1758/README.md`](../../May_ra_dong-LPC1758/README.md)
 - Đặc tả giao thức toàn hệ thống (5 project): [`../../SYSTEM_PROTOCOL.md`](../../SYSTEM_PROTOCOL.md)
-- Kế hoạch tính năng, fix xung đột & Release `v1.0.0-GA`: [`../../RELEASE_PLAN.md`](../../RELEASE_PLAN.md)

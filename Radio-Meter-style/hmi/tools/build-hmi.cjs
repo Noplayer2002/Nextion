@@ -44,6 +44,7 @@ function globalOwner(name) {
   if (name.startsWith('boot')) return 'startup';
   if (name.startsWith('ed')) return 'datetime';
   if (name.startsWith('hist')) return 'history';
+  if (name.startsWith('el')) return 'err_log';
   if (name.startsWith('net') || name === 'seenNet' || name.startsWith('usb') || name === 'seenUsb') return 'info';
   if (name.startsWith('rx') && name !== 'rxMask' && name !== 'rxSecond') return 'menu';
   return 'home';
@@ -485,7 +486,10 @@ function renderHomeDisplaysLines() {
   ];
 }
 
-function buildBatchTimestampTxLines(fcHex, fcDec) {
+function buildBatchTimestampTxLines(fcHex, fcDec, prefixChar = '', suffixChar = '') {
+  const payLen = 14 + prefixChar.length + suffixChar.length;
+  const lenHex = payLen.toString(16).toUpperCase().padStart(2, '0');
+  const extraSum = (prefixChar ? prefixChar.charCodeAt(0) : 0) + (suffixChar ? suffixChar.charCodeAt(0) : 0);
   const hexMap = (src) => [
     `nSec.val=${src}`,
     ...Array.from({ length: 16 }, (_, i) => [
@@ -493,7 +497,7 @@ function buildBatchTimestampTxLines(fcHex, fcDec) {
     ]).flat()
   ];
   return [
-    `${HT('cfgTx')}=":W${fcHex}0E"`,
+    `${HT('cfgTx')}=":W${fcHex}${lenHex}${prefixChar}"`,
     `if(rtc0<1000)`, `{`, `${HT('cfgTx')}+="0"`, `}`,
     `if(rtc0<100)`, `{`, `${HT('cfgTx')}+="0"`, `}`,
     `if(rtc0<10)`, `{`, `${HT('cfgTx')}+="0"`, `}`,
@@ -504,7 +508,8 @@ function buildBatchTimestampTxLines(fcHex, fcDec) {
       `cov ${attr},tmpTime.txt,0`,
       `${HT('cfgTx')}+=tmpTime.txt`
     ]),
-    `nMin.val=${87 + fcDec + 14 + 14 * 48}`,
+    ...(suffixChar ? [`${HT('cfgTx')}+="${suffixChar}"`] : []),
+    `nMin.val=${87 + fcDec + payLen + extraSum + 14 * 48}`,
     ...[1, 10, 100, 1000].flatMap(d => [
       `nSec.val=rtc0/${d}`,
       `nSec.val=nSec.val%10`,
@@ -581,7 +586,7 @@ function buildSaveCalibLines(isHomeW40 = false) {
       `if(${H('gEditing')}==1)`, `{`,
       `${H('cfgSel')}=0`,
       `nTmp.val=${H('gTarget')}`,
-      `if(nTmp.val>=-999&&nTmp.val<=9999)`, `{`,
+      `if(nTmp.val>=300&&nTmp.val<=450)`, `{`,
       `${H('gEditing')}=0`,
       `${H('saveFlashSec')}=0`, `${H('saveFlashKind')}=0`, `${H('saveFlashBlk')}=0`,
       ...encodeAndSend,
@@ -672,6 +677,20 @@ function buildUartParserLines(pageRenderLines) {
     `${HT(targetTxt)}+=${HT('rxNumStr')}`,
     `${HT(targetTxt)}+="."`,
     `${H('rxPart')}=${H('rxWork')}%10`,
+    `cov ${H('rxPart')},${HT('rxNumStr')},0`,
+    `${HT(targetTxt)}+=${HT('rxNumStr')}`
+  ];
+
+  const formatRxNumHundredthsTo = (targetTxt) => [
+    `${HT(targetTxt)}=""`,
+    `${H('rxWork')}=${H('rxNum')}`,
+    `if(${H('rxWork')}<0)`, `{`, `${HT(targetTxt)}="-"`, `${H('rxWork')}=0-${H('rxWork')}`, `}`,
+    `${H('rxPart')}=${H('rxWork')}/100`,
+    `cov ${H('rxPart')},${HT('rxNumStr')},0`,
+    `${HT(targetTxt)}+=${HT('rxNumStr')}`,
+    `${HT(targetTxt)}+="."`,
+    `${H('rxPart')}=${H('rxWork')}%100`,
+    `if(${H('rxPart')}<10)`, `{`, `${HT(targetTxt)}+="0"`, `}`,
     `cov ${H('rxPart')},${HT('rxNumStr')},0`,
     `${HT(targetTxt)}+=${HT('rxNumStr')}`
   ];
@@ -852,9 +871,11 @@ function buildUartParserLines(pageRenderLines) {
     `if(${H('rxFc')}==51&&${H('rxLen')}==1)`, `{`,
     `if(${H('rxNum')}>=0&&${H('rxNum')}<=3)`, `{`, `${H('rxMask')}=${H('rxNum')}`, `${H('seenMask')}=1`, `}`,
     `}`,
+    `${H('rxDig')}=0`,
+    `if(${H('rxLen')}>=4&&${H('rxLen')}<=5)`, `{`, `${H('rxDig')}=1`, `}`,
     ...Array.from({ length: 16 }, (_, i) => [
-      `if(${H('rxFc')}==${64 + i}&&${H('rxLen')}==4)`, `{`,
-      ...formatRxNumTo(`cfg${i}`),
+      `if(${H('rxFc')}==${64 + i}&&${H('rxDig')}==1)`, `{`,
+      ...(i === 13 ? formatRxNumHundredthsTo('cfg13') : formatRxNumTo(`cfg${i}`)),
       ...(i < 5 ? [
         `${H('cfgRaw' + i)}=${H('rxNum')}`,
         `${H('cfgKnown' + i)}=1`,
@@ -1035,38 +1056,41 @@ function buildUartParserLines(pageRenderLines) {
     ${H('gState')}=${H('rxNum')}
     }`.split('\n').map(l => l.trim()).filter(Boolean),
     `if(${H('rxKind')}==4&&${H('rxFc')}==50)`, `{`,
-    `${H('errCode')}=${H('rxNum')}`,
     `${HT('errHex')}=""`,
     ...appendHexByteTo(HT('errHex'), `${H('rxNum')}/256`),
     ...appendHexByteTo(HT('errHex'), `${H('rxNum')}%256`),
+    `if(${H('rxNum')}!=${H('errCode')}&&${H('rxNum')}>0)`, `{`,
+    ...[4, 3, 2, 1].flatMap(k => [
+      `${H('elM' + k)}=${H('elM' + (k - 1))}`,
+      `${HT('elT' + k)}=${HT('elT' + (k - 1))}`,
+      `${HT('elC' + k)}=${HT('elC' + (k - 1))}`
+    ]),
+    `${H('elM0')}=${H('rxNum')}`,
+    `${HT('elC0')}=${HT('errHex')}`,
+    `${HT('elT0')}=""`,
+    `if(rtc2<10)`, `{`, `${HT('elT0')}+="0"`, `}`,
+    `cov rtc2,tmpTime.txt,0`, `${HT('elT0')}+=tmpTime.txt`, `${HT('elT0')}+="/"`,
+    `if(rtc1<10)`, `{`, `${HT('elT0')}+="0"`, `}`,
+    `cov rtc1,tmpTime.txt,0`, `${HT('elT0')}+=tmpTime.txt`, `${HT('elT0')}+=" "`,
+    `if(rtc3<10)`, `{`, `${HT('elT0')}+="0"`, `}`,
+    `cov rtc3,tmpTime.txt,0`, `${HT('elT0')}+=tmpTime.txt`, `${HT('elT0')}+=":"`,
+    `if(rtc4<10)`, `{`, `${HT('elT0')}+="0"`, `}`,
+    `cov rtc4,tmpTime.txt,0`, `${HT('elT0')}+=tmpTime.txt`, `${HT('elT0')}+=":"`,
+    `if(rtc5<10)`, `{`, `${HT('elT0')}+="0"`, `}`,
+    `cov rtc5,tmpTime.txt,0`, `${HT('elT0')}+=tmpTime.txt`,
+    `if(${H('elCnt')}<5)`, `{`, `${H('elCnt')}++`, `}`,
     `}`,
-    // rxKind == 5: FC01..FC10 (& optional W16) barcodes with dumb-target routing
+    `${H('errCode')}=${H('rxNum')}`,
+    `}`,
+    // rxKind == 5: FC01..FC08 (Zone A), FC09..FC10 (Zone B), W16 (Operator) exact slot routing
     `if(${H('rxKind')}==5)`, `{`,
-    `${H('rxWork')}=${H('bcTarget')}`,
-    `if(${H('rxWork')}==0)`, `{`,
     ...Array.from({ length: 16 }, (_, i) => [
       `if(${H('rxFc')}==${i + 1})`, `{`,
       `${HT('bc' + i)}=tmpPay.txt`,
       `${H(i < 8 ? 'bcIdxA' : 'bcIdxB')}=${(i % 8 + 1) % 8}`,
       `}`
     ]).flat(),
-    `if(${H('rxFc')}==22)`, `{`, `${HT('bcOp')}=tmpPay.txt`, `}`,
-    `}`,
-    `if(${H('rxWork')}==1)`, `{`,
-    ...Array.from({ length: 8 }, (_, i) => [
-      `if(${H('bcIdxA')}==${i})`, `{`, `${HT('bc' + i)}=tmpPay.txt`, `}`
-    ]).flat(),
-    `${H('bcIdxA')}++`,
-    `if(${H('bcIdxA')}>=8)`, `{`, `${H('bcIdxA')}=0`, `}`,
-    `}`,
-    `if(${H('rxWork')}==2)`, `{`,
-    ...Array.from({ length: 8 }, (_, i) => [
-      `if(${H('bcIdxB')}==${i})`, `{`, `${HT('bc' + (8 + i))}=tmpPay.txt`, `}`
-    ]).flat(),
-    `${H('bcIdxB')}++`,
-    `if(${H('bcIdxB')}>=8)`, `{`, `${H('bcIdxB')}=0`, `}`,
-    `}`,
-    `if(${H('rxWork')}==3)`, `{`,
+    `if(${H('rxFc')}==22)`, `{`,
     `${HT('bcOp')}=tmpPay.txt`,
     `${H('bcTarget')}=0`,
     `}`,
@@ -1285,6 +1309,14 @@ function buildUartParserLines(pageRenderLines) {
   ];
 }
 
+function uartScratchComponents() {
+  return [
+    number('nTmp', 0), number('nMin', 0), number('nSec', 0),
+    number('rxF0', 0), number('rxF1', 0), number('rxF2', 0), number('rxF3', 0), number('rxF4', 0), number('rxF5', 0),
+    strVar('tmpTime', '', 32), strVar('tmpPay', '', 64), strVar('tmpCh', ' ', 4)
+  ];
+}
+
 function sharedChromeComponents(picId, isLogsPage = false) {
   const logsBtn = apply(picture(isLogsPage ? LOGS_BASE + 2 : LOGS_BASE), {
     objname: 'btnLogs', x: 464, y: 6, w: 118, h: 32, endx: 581, endy: 37, vscope: 0
@@ -1301,9 +1333,8 @@ function sharedChromeComponents(picId, isLogsPage = false) {
     apply(picture(WIFI_BASE), { objname: 'wifi', x: 752, y: 9, w: 32, h: 26, endx: 783, endy: 34, vscope: 0 }),
     apply(text('fNet', 430, 444, 162, 22, 'Cloud: Waiting', picId, FONT_18), { xcen: 2, pco: COL_WHITE, vscope: 0 }),
     apply(text('clk', 600, 442, 188, 26, '23/11/2026 16:55', picId, FONT_18), { xcen: 2, pco: COL_WHITE, vscope: 0 }),
-    number('vLed', 0), number('nTmp', 0), number('nMin', 0), number('nSec', 0),
-    number('rxF0', 0), number('rxF1', 0), number('rxF2', 0), number('rxF3', 0), number('rxF4', 0), number('rxF5', 0),
-    strVar('tmpTime', '', 32), strVar('tmpPay', '', 64), strVar('tmpCh', ' ', 4)
+    number('vLed', 0),
+    ...uartScratchComponents()
   ];
 }
 
@@ -1634,9 +1665,7 @@ function buildZonePlayWidget(btnName, x, y, zoneId, runVar, otherRunVar, timerVa
     `${H(timerVar)}=0`,
     `${H(elapVar)}=0`,
     `${H(hadTimerVar)}=0`,
-    `if(${H(otherRunVar)}!=1&&${H(otherRunVar)}!=3)`, `{`,
-    ...buildBatchTimestampTxLines('18', 24),
-    `}`,
+    ...buildBatchTimestampTxLines('18', 24, zoneId, 'D'),
     `}else`, `{`,
     `nTmp.val=0`,
     `if(${H('gState')}==0||${H('gState')}==2)`, `{`, `nTmp.val=1`, `}`,
@@ -1644,7 +1673,7 @@ function buildZonePlayWidget(btnName, x, y, zoneId, runVar, otherRunVar, timerVa
     `if(${H('seenWater')}==1&&${H('tempWater')}<=350)`, `{`, `nTmp.val=0`, `}`,
     `if(nTmp.val==1)`, `{`,
     ...txFixed(0x67, `${zoneId}1`),
-    ...buildBatchTimestampTxLines('17', 23),
+    ...buildBatchTimestampTxLines('17', 23, zoneId),
     `${H(runVar)}=1`,
     `${H(elapVar)}=0`,
     `${H(hadTimerVar)}=0`,
@@ -1658,7 +1687,7 @@ function buildZonePlayWidget(btnName, x, y, zoneId, runVar, otherRunVar, timerVa
   return w;
 }
 
-function buildZoneDoneWidget(btnName, x, y, runVar, otherRunVar, timerVar, elapVar, hadTimerVar) {
+function buildZoneDoneWidget(btnName, x, y, zoneId, runVar, otherRunVar, timerVar, elapVar, hadTimerVar) {
   const w = apply(picture(PLAY_BASE + 5), {
     objname: btnName, x, y, w: 112, h: 112, endx: x + 111, endy: y + 111, vscope: 0
   });
@@ -1669,9 +1698,7 @@ function buildZoneDoneWidget(btnName, x, y, runVar, otherRunVar, timerVar, elapV
     `${H(timerVar)}=0`,
     `${H(elapVar)}=0`,
     `${H(hadTimerVar)}=0`,
-    `if(${H(otherRunVar)}!=1&&${H(otherRunVar)}!=3)`, `{`,
-    ...buildBatchTimestampTxLines('18', 24),
-    `}`,
+    ...buildBatchTimestampTxLines('18', 24, zoneId, 'S'),
     `}`,
     ...syncGlobalRunLines(),
     ...renderHomeDisplaysLines()
@@ -1753,6 +1780,11 @@ const allGlobalVars = [
   number('histCnt', 0, true),
   number('histKind', 0, true),
   ...Array.from({ length: 5 }, (_, i) => strVar(`hist${i}`, '', 64, true)),
+  // Session Error Log globals (5 newest W32 faults kept until power-off or Clear) -> err_log
+  number('elCnt', 0, true),
+  ...Array.from({ length: 5 }, (_, i) => number(`elM${i}`, 0, true)),
+  ...Array.from({ length: 5 }, (_, i) => strVar(`elT${i}`, '', 18, true)),
+  ...Array.from({ length: 5 }, (_, i) => strVar(`elC${i}`, '', 8, true)),
   // Service Mode & Boot POST globals (W50..W5E) -> svc_out / startup
   ...['svcP1', 'svcP2', 'svcP3', 'svcP4', 'svcP5',
       'svcFan', 'svcDrn', 'svcLedG', 'svcLedR',
@@ -1776,6 +1808,77 @@ for (const g of allGlobalVars) {
   const name = g.attrs.find(a => a.name === 'objname').bytes.toString('ascii').replace(/\0.*$/s, '');
   const owner = globalOwner(name);
   (globalsByPage[owner] = globalsByPage[owner] || []).push(g);
+}
+
+function buildZoneBarcodeHotspot(zone, x, picX, targetId) {
+  const openVar = `bcOpen${zone}.val`;
+  return pressHotspot(0, `bar${zone}`, x, 64, 46, 42, [
+    `if(${openVar}==0)`, `{`,
+    `${openVar}=1`,
+    `${H('bcTarget')}=${targetId}`,
+    ...txFixed(0x68, String(targetId)),
+    ...setZoneBarcodeVisibleLines(zone, true),
+    ...renderHomeDisplaysLines(),
+    `}else`, `{`,
+    `${openVar}=0`,
+    `if(${H('bcTarget')}==${targetId})`, `{`,
+    `${H('bcTarget')}=0`,
+    ...txFixed(0x68, '0'),
+    `}`,
+    `picq ${picX},114,282,296,0`,
+    ...setZoneBarcodeVisibleLines(zone, false),
+    ...renderHomeDisplaysLines(),
+    `}`
+  ]);
+}
+
+function buildZoneTimeStepHotspots(zone, dnX, upX) {
+  const runVar = `gRun${zone}`, zoneVar = `gZone${zone}`, elapVar = `gElap${zone}`;
+  const openVar = `bcOpen${zone}.val`, tmTxt = `tm${zone}`, capTxt = `cap${zone}`;
+  return [
+    pressHotspot(0, `dn${zone}`, dnX, 324, 52, 52, [
+      `if(${H(runVar)}!=2)`, `{`,
+      `if(${H(runVar)}==0)`, `{`,
+      `if(${H(zoneVar)}>=60)`, `{`, `${H(zoneVar)}-=60`, `}else`, `{`, `${H(zoneVar)}=0`, `}`,
+      `}else`, `{`,
+      `if(${H(zoneVar)}>0)`, `{`,
+      `nTmp.val=${H(zoneVar)}-60`,
+      `if(nTmp.val>${H(elapVar)})`, `{`, `${H(zoneVar)}=nTmp.val`, `}`,
+      `}`,
+      `}`,
+      `if(${openVar}==0)`, `{`, ...renderZoneTimeWellLines(runVar, zoneVar, elapVar, tmTxt, capTxt), `}`,
+      `}`
+    ], 'circle'),
+    pressHotspot(0, `up${zone}`, upX, 324, 52, 52, [
+      `if(${H(runVar)}!=2)`, `{`,
+      `if(${H(runVar)}!=0&&${H(zoneVar)}<=${H(elapVar)})`, `{`,
+      `nTmp.val=${H(elapVar)}/60`,
+      `nTmp.val+=1`,
+      `nTmp.val*=60`,
+      `if(nTmp.val>5940)`, `{`, `nTmp.val=5940`, `}`,
+      `${H(zoneVar)}=nTmp.val`,
+      `}else`, `{`,
+      `if(${H(zoneVar)}<5940)`, `{`, `${H(zoneVar)}+=60`, `}`,
+      `}`,
+      `if(${openVar}==0)`, `{`, ...renderZoneTimeWellLines(runVar, zoneVar, elapVar, tmTxt, capTxt), `}`,
+      `}`
+    ], 'circle')
+  ];
+}
+
+function buildHomeSpStepHotspot(name, x, isUp) {
+  return pressHotspot(0, name, x, 180, 36, 44, [
+    `if(${H('cfgPending')}==0)`, `{`,
+    `if(${H('gEditing')}==0&&${H('cfgKnown0')}==1)`, `{`, `${H('gTarget')}=${H('cfgRaw0')}`, `}`,
+    `${H('gEditing')}=1`,
+    isUp
+      ? [`if(${H('gTarget')}<450)`, `{`, `${H('gTarget')}++`, `}`]
+      : [`if(${H('gTarget')}>300)`, `{`, `${H('gTarget')}--`, `}`],
+    `${H('cfgResult')}=0`,
+    `${H('saveFlashSec')}=0`, `${H('saveFlashKind')}=0`, `${H('saveFlashBlk')}=0`,
+    ...renderHomeDisplaysLines(),
+    `}`
+  ].flat());
 }
 
 const homeComps = [
@@ -1802,6 +1905,12 @@ const homeComps = [
       `if(${H('gState')}==4)`, `{`,
       ...txFixed(0x60, '0002'),
       `}else`, `{`,
+      `if(${H('gRunA')}>=1&&${H('gRunA')}<=3)`, `{`,
+      ...buildBatchTimestampTxLines('18', 24, 'A', 'S'),
+      `}`,
+      `if(${H('gRunB')}>=1&&${H('gRunB')}<=3)`, `{`,
+      ...buildBatchTimestampTxLines('18', 24, 'B', 'S'),
+      `}`,
       ...txFixed(0x60, '0000'),
       `${H('gRunA')}=0`, `${H('gRunB')}=0`,
       `${H('gHadTimerA')}=0`, `${H('gHadTimerB')}=0`,
@@ -1816,9 +1925,9 @@ const homeComps = [
   }),
   buildZonePlayWidget('btnPlayA', 93, 139, 'A', 'gRunA', 'gRunB', 'gZoneA', 'gElapA', 'gHadTimerA'),
   buildZonePlayWidget('btnPlayB', 571, 139, 'B', 'gRunB', 'gRunA', 'gZoneB', 'gElapB', 'gHadTimerB'),
-  buildZoneDoneWidget('btnDoneA', 38, 151, 'gRunA', 'gRunB', 'gZoneA', 'gElapA', 'gHadTimerA'),
+  buildZoneDoneWidget('btnDoneA', 38, 151, 'A', 'gRunA', 'gRunB', 'gZoneA', 'gElapA', 'gHadTimerA'),
   buildZoneContinueWidget('btnContA', 172, 151, 'A', 'gRunA', 'gZoneA', 'gHadTimerA'),
-  buildZoneDoneWidget('btnDoneB', 516, 151, 'gRunB', 'gRunA', 'gZoneB', 'gElapB', 'gHadTimerB'),
+  buildZoneDoneWidget('btnDoneB', 516, 151, 'B', 'gRunB', 'gRunA', 'gZoneB', 'gElapB', 'gHadTimerB'),
   buildZoneContinueWidget('btnContB', 650, 151, 'B', 'gRunB', 'gZoneB', 'gHadTimerB'),
   // Inline toggleable barcode overlay widgets inside Zone A (20..302) and Zone B (498..780)
   apply(text('bcAHdr', 20, 116, 282, 26, 'ZONE A - BAGS', 0, FONT_18), {
@@ -1844,114 +1953,22 @@ const homeComps = [
   // Shared globals stored on home (vscope=1)
   ...(globalsByPage.home || []),
   // Home hotspots (tactile sunken press effects)
-  pressHotspot(0, 'barA', 20, 64, 46, 42, [
-    `if(bcOpenA.val==0)`, `{`,
-    `bcOpenA.val=1`,
-    `${H('bcTarget')}=1`,
-    ...setZoneBarcodeVisibleLines('A', true),
-    ...renderHomeDisplaysLines(),
-    `}else`, `{`,
-    `bcOpenA.val=0`,
-    `if(${H('bcTarget')}==1)`, `{`, `${H('bcTarget')}=0`, `}`,
-    `picq 20,114,282,296,0`,
-    ...setZoneBarcodeVisibleLines('A', false),
-    ...renderHomeDisplaysLines(),
-    `}`
-  ]),
-  pressHotspot(0, 'barB', 734, 64, 46, 42, [
-    `if(bcOpenB.val==0)`, `{`,
-    `bcOpenB.val=1`,
-    `${H('bcTarget')}=2`,
-    ...setZoneBarcodeVisibleLines('B', true),
-    ...renderHomeDisplaysLines(),
-    `}else`, `{`,
-    `bcOpenB.val=0`,
-    `if(${H('bcTarget')}==2)`, `{`, `${H('bcTarget')}=0`, `}`,
-    `picq 498,114,282,296,0`,
-    ...setZoneBarcodeVisibleLines('B', false),
-    ...renderHomeDisplaysLines(),
-    `}`
-  ]),
-  pressHotspot(0, 'dnA', 22, 324, 52, 52, [
-    `if(${H('gRunA')}!=2)`, `{`,
-    `if(${H('gRunA')}==0)`, `{`,
-    `if(${H('gZoneA')}>=60)`, `{`, `${H('gZoneA')}-=60`, `}else`, `{`, `${H('gZoneA')}=0`, `}`,
-    `}else`, `{`,
-    `if(${H('gZoneA')}>0)`, `{`,
-    `nTmp.val=${H('gZoneA')}-60`,
-    `if(nTmp.val>${H('gElapA')})`, `{`, `${H('gZoneA')}=nTmp.val`, `}`,
-    `}`,
-    `}`,
-    `if(bcOpenA.val==0)`, `{`, ...renderZoneTimeWellLines('gRunA', 'gZoneA', 'gElapA', 'tmA', 'capA'), `}`,
-    `}`
-  ], 'circle'),
-  pressHotspot(0, 'upA', 248, 324, 52, 52, [
-    `if(${H('gRunA')}!=2)`, `{`,
-    `if(${H('gRunA')}!=0&&${H('gZoneA')}<=${H('gElapA')})`, `{`,
-    `nTmp.val=${H('gElapA')}/60`,
-    `nTmp.val+=1`,
-    `nTmp.val*=60`,
-    `if(nTmp.val>5940)`, `{`, `nTmp.val=5940`, `}`,
-    `${H('gZoneA')}=nTmp.val`,
-    `}else`, `{`,
-    `if(${H('gZoneA')}<5940)`, `{`, `${H('gZoneA')}+=60`, `}`,
-    `}`,
-    `if(bcOpenA.val==0)`, `{`, ...renderZoneTimeWellLines('gRunA', 'gZoneA', 'gElapA', 'tmA', 'capA'), `}`,
-    `}`
-  ], 'circle'),
-  pressHotspot(0, 'dnB', 500, 324, 52, 52, [
-    `if(${H('gRunB')}!=2)`, `{`,
-    `if(${H('gRunB')}==0)`, `{`,
-    `if(${H('gZoneB')}>=60)`, `{`, `${H('gZoneB')}-=60`, `}else`, `{`, `${H('gZoneB')}=0`, `}`,
-    `}else`, `{`,
-    `if(${H('gZoneB')}>0)`, `{`,
-    `nTmp.val=${H('gZoneB')}-60`,
-    `if(nTmp.val>${H('gElapB')})`, `{`, `${H('gZoneB')}=nTmp.val`, `}`,
-    `}`,
-    `}`,
-    `if(bcOpenB.val==0)`, `{`, ...renderZoneTimeWellLines('gRunB', 'gZoneB', 'gElapB', 'tmB', 'capB'), `}`,
-    `}`
-  ], 'circle'),
-  pressHotspot(0, 'upB', 726, 324, 52, 52, [
-    `if(${H('gRunB')}!=2)`, `{`,
-    `if(${H('gRunB')}!=0&&${H('gZoneB')}<=${H('gElapB')})`, `{`,
-    `nTmp.val=${H('gElapB')}/60`,
-    `nTmp.val+=1`,
-    `nTmp.val*=60`,
-    `if(nTmp.val>5940)`, `{`, `nTmp.val=5940`, `}`,
-    `${H('gZoneB')}=nTmp.val`,
-    `}else`, `{`,
-    `if(${H('gZoneB')}<5940)`, `{`, `${H('gZoneB')}+=60`, `}`,
-    `}`,
-    `if(bcOpenB.val==0)`, `{`, ...renderZoneTimeWellLines('gRunB', 'gZoneB', 'gElapB', 'tmB', 'capB'), `}`,
-    `}`
-  ], 'circle'),
-  pressHotspot(0, 'tmpDn', 328, 180, 36, 44, [
-    `if(${H('cfgPending')}==0)`, `{`,
-    `if(${H('gEditing')}==0&&${H('cfgKnown0')}==1)`, `{`, `${H('gTarget')}=${H('cfgRaw0')}`, `}`,
-    `${H('gEditing')}=1`,
-    `if(${H('gTarget')}>-999)`, `{`, `${H('gTarget')}--`, `}`,
-    `${H('cfgResult')}=0`,
-    `${H('saveFlashSec')}=0`, `${H('saveFlashKind')}=0`, `${H('saveFlashBlk')}=0`,
-    ...renderHomeDisplaysLines(),
-    `}`
-  ]),
-  pressHotspot(0, 'tmpUp', 436, 180, 36, 44, [
-    `if(${H('cfgPending')}==0)`, `{`,
-    `if(${H('gEditing')}==0&&${H('cfgKnown0')}==1)`, `{`, `${H('gTarget')}=${H('cfgRaw0')}`, `}`,
-    `${H('gEditing')}=1`,
-    `if(${H('gTarget')}<9999)`, `{`, `${H('gTarget')}++`, `}`,
-    `${H('cfgResult')}=0`,
-    `${H('saveFlashSec')}=0`, `${H('saveFlashKind')}=0`, `${H('saveFlashBlk')}=0`,
-    ...renderHomeDisplaysLines(),
-    `}`
-  ]),
+  buildZoneBarcodeHotspot('A', 20, 20, 1),
+  buildZoneBarcodeHotspot('B', 734, 498, 2),
+  ...buildZoneTimeStepHotspots('A', 22, 248),
+  ...buildZoneTimeStepHotspots('B', 500, 726),
+  buildHomeSpStepHotspot('tmpDn', 328, false),
+  buildHomeSpStepHotspot('tmpUp', 436, true),
   buildHomeSaveWidget(),
   pressHotspot(0, 'btnOp', 136, 438, 282, 34, [
-    `if(${H('bcTarget')}==3)`, `{`, `${H('bcTarget')}=0`, `}else`, `{`, `${H('bcTarget')}=3`, `}`,
+    `if(${H('bcTarget')}==3)`, `{`, `${H('bcTarget')}=0`, ...txFixed(0x68, '0'), `}else`, `{`, `${H('bcTarget')}=3`, ...txFixed(0x68, '3'), `}`,
     ...renderHomeDisplaysLines()
   ], 'frame'),
-  pressHotspot(0, 'btnMenu', 12, 438, 112, 34, [...resetIdleLines(), 'page 1']),
+  pressHotspot(0, 'btnMenu', 12, 438, 112, 34, [
+    ...resetIdleLines(),
+    `if(${H('bcTarget')}!=0)`, `{`, `${H('bcTarget')}=0`, ...txFixed(0x68, '0'), `}`,
+    'page 1'
+  ]),
   buildLedTimer([
     `if(${H('saveFlashSec')}>0)`, `{`,
     `if(${H('saveFlashBlk')}==0)`, `{`, `${H('saveFlashBlk')}=1`, `}else`, `{`, `${H('saveFlashBlk')}=0`, `}`,
@@ -1970,6 +1987,7 @@ event(homeComps[0], 'codesloadend', [
   'bcOpenA.val=0',
   'bcOpenB.val=0',
   `${H('bcTarget')}=0`,
+  ...txFixed(0x68, '0'),
   ...setZoneBarcodeVisibleLines('A', false),
   ...setZoneBarcodeVisibleLines('B', false),
   ...clockLines,
@@ -2748,9 +2766,7 @@ const welcomeComps = [
   pageRoot('welcome'),
   picture(16),
   number('welTick', 0),
-  number('nTmp', 0), number('nMin', 0), number('nSec', 0),
-  number('rxF0', 0), number('rxF1', 0), number('rxF2', 0), number('rxF3', 0), number('rxF4', 0), number('rxF5', 0),
-  strVar('tmpTime', '', 32), strVar('tmpPay', '', 64), strVar('tmpCh', ' ', 4),
+  ...uartScratchComponents(),
   timer('tmWel', 250, [
     `welTick.val++`,
     `if(welTick.val>=10)`, `{`, `page 17`, `}`
@@ -2925,9 +2941,7 @@ const startupComps = [
   pressHotspot(17, 'btnSkip', 656, 404, 112, 58, ['page 0']),
   number('bootStep', 0), number('bootTick', 0), number('bootPctV', 0), number('bootDone', 0),
   number('scrollTop', 0), number('userScroll', 0), number('nItem', 0), number('nBit', 1),
-  number('nTmp', 0), number('nMin', 0), number('nSec', 0),
-  number('rxF0', 0), number('rxF1', 0), number('rxF2', 0), number('rxF3', 0), number('rxF4', 0), number('rxF5', 0),
-  strVar('tmpTime', '', 32), strVar('tmpPay', '', 64), strVar('tmpCh', ' ', 4),
+  ...uartScratchComponents(),
   timer('tmBoot', 200, [
     `bootTick.val++`,
     `if(${H('bootLive')}==1)`, `{`,
@@ -3164,75 +3178,74 @@ const basicAvComps = [
 event(basicAvComps[0], 'codesloadend', ['recmod=1', ...clockLines, ...renderBasicAvLines()]);
 
 // ==================== PAGE 20: DATA LOGS — ERROR LOG (pic = 20) ====================
+function decodeMaskSeverityLines(maskExpr) {
+  return [
+    `nMin.val=0`,
+    `nTmp.val=${maskExpr}/16384`, `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `nMin.val=1`, `}`, // ADC
+    `nTmp.val=${maskExpr}/2048`,  `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `nMin.val=1`, `}`, // Trip
+    `nTmp.val=${maskExpr}/1024`,  `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `nMin.val=1`, `}`, // WL
+    `nTmp.val=${maskExpr}%4`,                            `if(nTmp.val==3)`, `{`, `nMin.val=1`, `}`, // T1+T2
+    `nTmp.val=${maskExpr}/32`,    `nTmp.val=nTmp.val%4`, `if(nTmp.val==3)`, `{`, `nMin.val=1`, `}`, // P1+P2
+    `nTmp.val=${maskExpr}/128`,   `nTmp.val=nTmp.val%4`, `if(nTmp.val==3)`, `{`, `nMin.val=1`, `}`  // P3+P4
+  ];
+}
+
+function decodeMaskDescLines(maskExpr, descObj) {
+  return [
+    `${descObj}.txt=""`,
+    `nTmp.val=${maskExpr}/1024`,  `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `${descObj}.txt+="WL "`, `}`,
+    `nTmp.val=${maskExpr}/2048`,  `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `${descObj}.txt+="Trip "`, `}`,
+    `nTmp.val=${maskExpr}/16384`, `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `${descObj}.txt+="ADC "`, `}`,
+    `nTmp.val=${maskExpr}%4`,
+    `if(nTmp.val==3)`, `{`, `${descObj}.txt+="T1+T2 "`, `}`,
+    `if(nTmp.val==1)`, `{`, `${descObj}.txt+="T1 "`, `}`,
+    `if(nTmp.val==2)`, `{`, `${descObj}.txt+="T2 "`, `}`,
+    `nTmp.val=${maskExpr}/32`, `nTmp.val=nTmp.val%4`,
+    `if(nTmp.val==3)`, `{`, `${descObj}.txt+="P1+P2 "`, `}`,
+    `if(nTmp.val==1)`, `{`, `${descObj}.txt+="P1 "`, `}`,
+    `if(nTmp.val==2)`, `{`, `${descObj}.txt+="P2 "`, `}`,
+    `nTmp.val=${maskExpr}/128`, `nTmp.val=nTmp.val%4`,
+    `if(nTmp.val==3)`, `{`, `${descObj}.txt+="P3+P4 "`, `}`,
+    `if(nTmp.val==1)`, `{`, `${descObj}.txt+="P3 "`, `}`,
+    `if(nTmp.val==2)`, `{`, `${descObj}.txt+="P4 "`, `}`,
+    `nTmp.val=${maskExpr}/512`,  `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `${descObj}.txt+="P5 "`, `}`,
+    `nTmp.val=${maskExpr}/4`,    `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `${descObj}.txt+="T3 "`, `}`,
+    `nTmp.val=${maskExpr}/8`,    `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `${descObj}.txt+="T4 "`, `}`,
+    `nTmp.val=${maskExpr}/16`,   `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `${descObj}.txt+="T5 "`, `}`,
+    `nTmp.val=${maskExpr}/4096`, `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `${descObj}.txt+="Eep "`, `}`,
+    `nTmp.val=${maskExpr}/8192`, `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `${descObj}.txt+="ESP32 "`, `}`
+  ];
+}
+
 function renderErrLogLines() {
   return [
     ...renderHeaderLines(true),
     ...[0, 1, 2, 3, 4].flatMap(i => [
       `eTime${i}.txt=""`, `eCode${i}.txt=""`, `eDesc${i}.txt=""`
     ]),
+    `if(${H('elCnt')}==0)`, `{`,
     `eCount.txt="0 faults"`,
     `eCount.pco=${COL_DARK}`,
     `eDesc0.txt="No errors or warnings recorded."`,
     `eDesc0.pco=${COL_SUB}`,
-    `nMin.val=0`,
-    `if(${H('gState')}==3||${H('gState')}==6)`, `{`, `nMin.val=1`, `}`,
-    `if(${H('errCode')}>0)`, `{`, `nMin.val=1`, `}`,
-    `if(nMin.val==1)`, `{`,
-    // Determine severity: nMin.val=1 -> ERROR, nMin.val=0 -> WARNING
-    `nMin.val=0`,
-    `if(${H('gState')}==3)`, `{`, `nMin.val=1`, `}`,
-    `nTmp.val=${H('errCode')}/16384`, `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `nMin.val=1`, `}`, // ADC
-    `nTmp.val=${H('errCode')}/2048`,  `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `nMin.val=1`, `}`, // Trip
-    `nTmp.val=${H('errCode')}/1024`,  `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `nMin.val=1`, `}`, // WL
-    `nTmp.val=${H('errCode')}%4`,                            `if(nTmp.val==3)`, `{`, `nMin.val=1`, `}`, // T1+T2
-    `nTmp.val=${H('errCode')}/32`,    `nTmp.val=nTmp.val%4`, `if(nTmp.val==3)`, `{`, `nMin.val=1`, `}`, // P1+P2
-    `nTmp.val=${H('errCode')}/128`,   `nTmp.val=nTmp.val%4`, `if(nTmp.val==3)`, `{`, `nMin.val=1`, `}`, // P3+P4
-    `if(nMin.val==1)`, `{`,
-    `eCount.txt="ERROR"`,
-    `eCount.pco=${COL_RED}`,
-    `eCode0.pco=${COL_RED}`,
     `}else`, `{`,
-    `eCount.txt="WARNING"`,
-    `eCount.pco=${COL_YELLOW}`,
-    `eCode0.pco=${COL_YELLOW}`,
-    `}`,
-    ...pad2To('rtc2', 'eTime0', true),
-    `eTime0.txt+="/"`,
-    ...pad2To('rtc1', 'eTime0', false),
-    `eTime0.txt+=" "`,
-    ...pad2To('rtc3', 'eTime0', false),
-    `eTime0.txt+=":"`,
-    ...pad2To('rtc4', 'eTime0', false),
-    `eCode0.txt=${HT('errHex')}`,
-    `if(${H('errCode')}==0)`, `{`,
-    `if(nMin.val==1)`, `{`, `eCode0.txt="ERR"`, `}else`, `{`, `eCode0.txt="WARN"`, `}`,
-    `}`,
-    `eDesc0.txt=""`,
-    `eDesc0.pco=${COL_DARK}`,
-    `nTmp.val=${H('errCode')}/1024`,  `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `eDesc0.txt+="WL "`, `}`,
-    `nTmp.val=${H('errCode')}/2048`,  `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `eDesc0.txt+="Trip "`, `}`,
-    `nTmp.val=${H('errCode')}/16384`, `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `eDesc0.txt+="ADC "`, `}`,
-    `nTmp.val=${H('errCode')}%4`,
-    `if(nTmp.val==3)`, `{`, `eDesc0.txt+="T1+T2 "`, `}`,
-    `if(nTmp.val==1)`, `{`, `eDesc0.txt+="T1 "`, `}`,
-    `if(nTmp.val==2)`, `{`, `eDesc0.txt+="T2 "`, `}`,
-    `nTmp.val=${H('errCode')}/32`, `nTmp.val=nTmp.val%4`,
-    `if(nTmp.val==3)`, `{`, `eDesc0.txt+="P1+P2 "`, `}`,
-    `if(nTmp.val==1)`, `{`, `eDesc0.txt+="P1 "`, `}`,
-    `if(nTmp.val==2)`, `{`, `eDesc0.txt+="P2 "`, `}`,
-    `nTmp.val=${H('errCode')}/128`, `nTmp.val=nTmp.val%4`,
-    `if(nTmp.val==3)`, `{`, `eDesc0.txt+="P3+P4 "`, `}`,
-    `if(nTmp.val==1)`, `{`, `eDesc0.txt+="P3 "`, `}`,
-    `if(nTmp.val==2)`, `{`, `eDesc0.txt+="P4 "`, `}`,
-    `nTmp.val=${H('errCode')}/512`,  `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `eDesc0.txt+="P5 "`, `}`,
-    `nTmp.val=${H('errCode')}/4`,    `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `eDesc0.txt+="T3 "`, `}`,
-    `nTmp.val=${H('errCode')}/8`,    `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `eDesc0.txt+="T4 "`, `}`,
-    `nTmp.val=${H('errCode')}/16`,   `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `eDesc0.txt+="T5 "`, `}`,
-    `nTmp.val=${H('errCode')}/4096`, `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `eDesc0.txt+="Eep "`, `}`,
-    `nTmp.val=${H('errCode')}/8192`, `nTmp.val=nTmp.val%2`, `if(nTmp.val==1)`, `{`, `eDesc0.txt+="ESP32 "`, `}`,
-    `if(${H('errCode')}==0)`, `{`,
-    `if(nMin.val==1)`, `{`, `eDesc0.txt="System error state"`, `}else`, `{`, `eDesc0.txt="System warning state"`, `}`,
-    `}`,
+    `cov ${H('elCnt')},tmpTime.txt,0`,
+    `eCount.txt=tmpTime.txt`,
+    `if(${H('elCnt')}==1)`, `{`, `eCount.txt+=" fault"`, `}else`, `{`, `eCount.txt+=" faults"`, `}`,
+    `eCount.pco=${COL_DARK}`,
+    `if(${H('gState')}==6||${H('errCode')}>0)`, `{`, `eCount.pco=${COL_YELLOW}`, `}`,
+    ...decodeMaskSeverityLines(H('errCode')),
+    `if(${H('gState')}==3||nMin.val==1)`, `{`, `eCount.pco=${COL_RED}`, `}`,
+    ...[0, 1, 2, 3, 4].flatMap(i => [
+      `if(${H('elCnt')}>${i})`, `{`,
+      `eTime${i}.txt=${HT('elT' + i)}`,
+      `eCode${i}.txt=${HT('elC' + i)}`,
+      `eDesc${i}.pco=${COL_DARK}`,
+      ...decodeMaskSeverityLines(H('elM' + i)),
+      `if(nMin.val==1)`, `{`, `eCode${i}.pco=${COL_RED}`, `}else`, `{`, `eCode${i}.pco=${COL_YELLOW}`, `}`,
+      ...decodeMaskDescLines(H('elM' + i), `eDesc${i}`),
+      `}`
+    ]),
     `}`
   ];
 }
@@ -3241,6 +3254,7 @@ const errLogComps = [
   pageRoot('err_log'),
   picture(20),
   ...sharedChromeComponents(20, true),
+  ...(globalsByPage.err_log || []),
   apply(text('eCount', 610, 110, 168, 22, '0 faults', 20, FONT_18), { xcen: 2, pco: COL_DARK, vscope: 0 }),
   ...Array.from({ length: 5 }, (_, i) => [
     apply(text(`eTime${i}`, 38,  185 + i * 36, 136, 24, '', 20, FONT_18), { xcen: 0, txt_maxl: 18, pco: COL_DARK, vscope: 0 }),
@@ -3251,9 +3265,11 @@ const errLogComps = [
   pressHotspot(20, 'tabDone', 112, 106, 114, 30, ['sys0=1', 'page 12']),
   pressHotspot(20, 'tabStop', 234, 106, 100, 30, ['sys0=2', 'page 12']),
   pressHotspot(20, 'btnClr',  664, 380, 114, 34, [
-    ...[0, 1, 2, 3, 4].flatMap(i => [`eTime${i}.txt=""`, `eCode${i}.txt=""`, `eDesc${i}.txt=""`]),
-    `eCount.txt="0 faults"`, `eCount.pco=${COL_DARK}`,
-    `eDesc0.txt="No errors or warnings recorded."`, `eDesc0.pco=${COL_SUB}`
+    `${H('elCnt')}=0`,
+    ...[0, 1, 2, 3, 4].flatMap(i => [
+      `${H('elM' + i)}=0`, `${HT('elT' + i)}=""`, `${HT('elC' + i)}=""`
+    ]),
+    ...renderErrLogLines()
   ]),
   pressHotspot(20, 'btnBack', 636, 64, 140, 30, ['page 0']),
   pressHotspot(20, 'btnHome', 12, 438, 112, 34, ['page 0']),
@@ -3277,9 +3293,7 @@ const standbyComps = [
     ]);
     return bgWake;
   })(),
-  number('nTmp', 0), number('nMin', 0), number('nSec', 0),
-  number('rxF0', 0), number('rxF1', 0), number('rxF2', 0), number('rxF3', 0), number('rxF4', 0), number('rxF5', 0),
-  strVar('tmpTime', '', 32), strVar('tmpPay', '', 64), strVar('tmpCh', ' ', 4),
+  ...uartScratchComponents(),
   timer('tmUart', 50, buildUartParserLines([
     `if(${H('gSleep')}<10000000)`, `{`, `page 0`, `}`
   ]))

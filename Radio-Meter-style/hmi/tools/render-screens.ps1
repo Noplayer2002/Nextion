@@ -1528,7 +1528,7 @@ function Render-ErrLog([bool]$withSampleText, [string]$outFile) {
         $g.DrawLine($linePen, 286, $ry + 2, 286, $ry + 28)
     }
 
-    $g.DrawString('System error log (live fault view; full persistence planned).', $fN, $bM, 24, 390)
+    $g.DrawString('Session error & warning log (kept until power-off or Clear).', $fN, $bM, 24, 390)
     Draw-MedButton $g 664 380 114 34 'Clear logs' 'center'
 
     if ($withSampleText) {

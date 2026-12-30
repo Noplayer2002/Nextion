@@ -73,6 +73,7 @@
     runPhase: ['idle', 'idle'],
     hadTimer: [false, false],
     history: [],
+    errHistory: [],
     histFilter: 'all',
     // RTC offset (ms added to Date.now(); modified only when user explicitly clicks Save RTC)
     rtcOffsetMs: 0,
@@ -95,9 +96,11 @@
     return `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
   }
 
-  function sendBatchTimestamp(fc) {
-    const frame = encodeTest1Frame(fc, formatRtcTimestamp14());
-    $('uart-log').textContent = `TX -> LPC: ${frame}\\r\\n (${fc === 0x17 ? 'W17 Batch Start' : 'W18 Batch Done'})`;
+  function sendBatchTimestamp(fc, prefix = '', suffix = '') {
+    const payload = `${prefix}${formatRtcTimestamp14()}${suffix}`;
+    const frame = encodeTest1Frame(fc, payload);
+    const label = fc === 0x17 ? 'W17 Zone Start' : 'W18 Zone End';
+    $('uart-log').textContent = `TX -> LPC: ${frame}\\r\\n (${label})`;
   }
 
   function decodeAndVerifyFrame(raw) {
@@ -161,7 +164,10 @@
     }
     const opBtn = $('btn-footer-op');
     if (opBtn) opBtn.hidden = name !== 'home';
-    if (name !== 'home') state.bcTarget = 0;
+    if (name !== 'home' && state.bcTarget !== 0) {
+      state.bcTarget = 0;
+      sendServiceCmd(0x68, '0', 'Barcode FSM -> IDLE');
+    }
     const logsBtn = $('btn-data-logs');
     if (logsBtn) logsBtn.classList.toggle('is-active', name === 'history');
     const primBtn = $('btn-footer-primary');
@@ -194,8 +200,6 @@
       el.querySelector('.t-sec').textContent = String(shown % 60).padStart(2, '0');
       const isSel = idx === state.selectedZone;
       el.classList.toggle('is-selected', isSel);
-      el.querySelector('.t-min').classList.toggle('is-part-active', isSel && state.selectedPart === 'min');
-      el.querySelector('.t-sec').classList.toggle('is-part-active', isSel && state.selectedPart === 'sec');
 
       const capEl = $(`time-cap-${idx}`);
       if (capEl) {
@@ -699,27 +703,19 @@
         head.classList.add('is-err');
         head.innerHTML = '<span>TIME</span><span>CODE</span><span>DESCRIPTION</span>';
       }
-      if (note) note.textContent = 'System error & warning bitmask log (W32 16-bit live view).';
-      const dec = decodeErrorMask(state.errorCode);
-      const isFsmErr = state.fsmCode === '0003';
-      const isFsmWarn = state.fsmCode === '0006';
-      const active = isFsmErr || isFsmWarn || dec.severity !== 'normal';
-      if (!active) {
-        $('hist-count').textContent = '0 faults';
+      if (note) note.textContent = 'Session error & warning log (kept until power-off or Clear).';
+      const list = state.errHistory;
+      $('hist-count').textContent = `${list.length} ${list.length === 1 ? 'fault' : 'faults'}`;
+      if (!list.length) {
         wrap.innerHTML = '<div class="hist-empty">No errors or warnings recorded.</div>';
         return;
       }
-      const isErr = isFsmErr || dec.severity === 'error';
-      const d = new Date(Date.now() + state.rtcOffsetMs);
-      const pad = n => String(n).padStart(2, '0');
-      const time = `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-      const code = dec.raw !== 0 ? dec.hex : (isErr ? 'ERR' : 'WARN');
-      const desc = dec.tags.length > 0 ? dec.tags.join(', ') : (isErr ? 'System error state' : 'System warning state');
-      $('hist-count').textContent = isErr ? 'ERROR' : 'WARNING';
-      const row = document.createElement('div');
-      row.className = 'hist-row is-err';
-      row.innerHTML = `<span>${time}</span><span class="${isErr ? 'res-err' : 'res-warn'}">${code}</span><span>${desc}</span>`;
-      wrap.appendChild(row);
+      list.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'hist-row is-err';
+        row.innerHTML = `<span>${item.time}</span><span class="${item.isErr ? 'res-err' : 'res-warn'}">${item.code}</span><span>${item.desc}</span>`;
+        wrap.appendChild(row);
+      });
       return;
     }
     if (head) {
@@ -867,14 +863,30 @@
     } else if (fc === 0x31 && /^000[0-6]$/.test(payload)) {
       applyFsm(payload); $('uart-log').textContent = `RX W31: FSM = ${payload}`;
     } else if (fc === 0x32 && /^[0-9A-Fa-f]{4}$/.test(payload)) {
-      state.errorCode = payload.toUpperCase();
+      const nextCode = payload.toUpperCase();
+      const nextRaw = (parseInt(nextCode, 16) || 0) & 0xFFFF;
+      if (nextCode !== state.errorCode && nextRaw > 0) {
+        const dec = decodeErrorMask(nextCode);
+        const d = new Date(Date.now() + state.rtcOffsetMs);
+        const pad = n => String(n).padStart(2, '0');
+        const time = `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+        state.errHistory.unshift({
+          time,
+          code: dec.hex,
+          desc: dec.tags.length > 0 ? dec.tags.join(', ') : 'Unknown fault',
+          isErr: dec.severity === 'error'
+        });
+        if (state.errHistory.length > 20) state.errHistory.length = 20;
+      }
+      state.errorCode = nextCode;
       $('uart-log').textContent = `RX W32: Mã lỗi phần cứng = ${state.errorCode}`;
     } else if (fc === 0x33 && /^[0-3]$/.test(payload)) {
       state.sensorMask = Number(payload); $('uart-log').textContent = `RX W33: Sensor mask = ${state.sensorMask}`;
-    } else if (fc >= 0x40 && fc <= 0x4F && /^(?:\d{4}|-\d{3})$/.test(payload)) {
+    } else if (fc >= 0x40 && fc <= 0x4F && /^(?:\d{4,5}|-\d{3,4})$/.test(payload)) {
       const idx = fc - 0x40;
       const val = parseInt(payload, 10);
-      state.calibText[idx] = (val / 10).toFixed(1);
+      const formatted = idx === 13 ? (val / 100).toFixed(2) : (val / 10).toFixed(1);
+      state.calibText[idx] = formatted;
       if (idx < 5) {
         state.calibRaw[idx] = val;
         if (idx === 0 && !state.editingTarget) state.editTargetTenths = val;
@@ -883,26 +895,13 @@
           if (idx === 0) triggerSaveFlash('ok', true);
         }
       }
-      $('uart-log').textContent = `RX W${fc.toString(16).toUpperCase()}: ${(val / 10).toFixed(1)}`;
+      $('uart-log').textContent = `RX W${fc.toString(16).toUpperCase()}: ${formatted}`;
     } else if (((fc >= 0x01 && fc <= 0x10) || fc === 0x16) && payload.length === 32) {
       const text = payload.replace(/ +$/, '');
       const fcHex = fc.toString(16).toUpperCase().padStart(2, '0');
-      if (state.bcTarget === 3) {
+      if (fc === 0x16) {
         state.bcOperator = text;
         state.bcTarget = 0;
-        $('uart-log').textContent = `RX FC${fcHex} -> OPERATOR: "${text || '(Cleared)'}"`;
-      } else if (state.bcTarget === 1) {
-        const slot = state.bcIdx[0];
-        state.barcodes[slot] = text;
-        state.bcIdx[0] = (slot + 1) % 8;
-        $('uart-log').textContent = `RX FC${fcHex} -> ZONE A [${String(slot + 1).padStart(2, '0')}]: "${text || '(Cleared)'}"`;
-      } else if (state.bcTarget === 2) {
-        const slot = state.bcIdx[1];
-        state.barcodes[8 + slot] = text;
-        state.bcIdx[1] = (slot + 1) % 8;
-        $('uart-log').textContent = `RX FC${fcHex} -> ZONE B [${String(9 + slot).padStart(2, '0')}]: "${text || '(Cleared)'}"`;
-      } else if (fc === 0x16) {
-        state.bcOperator = text;
         $('uart-log').textContent = `RX FC16 -> OPERATOR: "${text || '(Cleared)'}"`;
       } else {
         state.barcodes[fc - 1] = text;
@@ -1152,7 +1151,7 @@
     state.editingTarget = true;
     state.cfgResult = 0;
     clearSaveFlash(true);
-    state.editTargetTenths = Math.max(-999, Math.min(9999, state.editTargetTenths + delta));
+    state.editTargetTenths = Math.max(300, Math.min(450, state.editTargetTenths + delta));
     renderAll();
   }
   $('temp-up').addEventListener('click', () => adjustTarget(1));
@@ -1169,7 +1168,7 @@
   });
 
   function canStartZone() {
-    return (state.fsmCode === '0000' || state.fsmCode === '0002') &&
+    return (state.fsmCode === '0000' || state.fsmCode === '0002' || state.fsmCode === '0006') &&
       (state.waterTenths === null || state.waterTenths > 350);
   }
 
@@ -1203,8 +1202,7 @@
         state.elapsed[idx] = 0;
         state.hadTimer[idx] = false;
         syncZonePumpsAndFsm();
-        if (state.runPhase[other] !== 'running' && state.runPhase[other] !== 'paused') sendBatchTimestamp(0x18);
-        else $('uart-log').textContent = `Zone ${zid} Done (Zone ${other === 0 ? 'A' : 'B'} vẫn đang chạy/tạm dừng).`;
+        sendBatchTimestamp(0x18, zid, 'D');
         renderTimers();
       } else if (canStartZone()) {
         state.runPhase[idx] = 'running';
@@ -1212,7 +1210,7 @@
         state.hadTimer[idx] = state.timers[idx] > 0;
         syncZonePumpsAndFsm();
         sendServiceCmd(0x67, `${zid}1`, `Zone ${zid} Start (Pumps ${idx === 0 ? '1+2' : '3+4'}+5 ON)`);
-        sendBatchTimestamp(0x17);
+        sendBatchTimestamp(0x17, zid);
         renderTimers();
       }
       renderAll();
@@ -1225,8 +1223,7 @@
       state.elapsed[idx] = 0;
       state.hadTimer[idx] = false;
       syncZonePumpsAndFsm();
-      if (state.runPhase[other] !== 'running' && state.runPhase[other] !== 'paused') sendBatchTimestamp(0x18);
-      else $('uart-log').textContent = `Zone ${zid} Done & Reset 00:00 (Zone ${other === 0 ? 'A' : 'B'} vẫn đang chạy/tạm dừng).`;
+      sendBatchTimestamp(0x18, zid, 'S');
       renderTimers();
       renderAll();
     });
@@ -1369,8 +1366,13 @@
     $(`bar-${tag}`).addEventListener('click', () => {
       const opening = !state.bcOpen[idx];
       state.bcOpen[idx] = opening;
-      if (opening) state.bcTarget = idx + 1;
-      else if (state.bcTarget === idx + 1) state.bcTarget = 0;
+      if (opening) {
+        state.bcTarget = idx + 1;
+        sendServiceCmd(0x68, String(idx + 1), `Barcode FSM -> Zone ${tag.toUpperCase()}`);
+      } else if (state.bcTarget === idx + 1) {
+        state.bcTarget = 0;
+        sendServiceCmd(0x68, '0', 'Barcode FSM -> IDLE');
+      }
       renderZoneBarcodeOverlays();
     });
   });
@@ -1379,11 +1381,13 @@
   if (opFooterBtn) {
     opFooterBtn.addEventListener('click', () => {
       state.bcTarget = state.bcTarget === 3 ? 0 : 3;
+      sendServiceCmd(0x68, String(state.bcTarget), state.bcTarget === 3 ? 'Barcode FSM -> Operator' : 'Barcode FSM -> IDLE');
       renderZoneBarcodeOverlays();
     });
   }
   $('btn-hist-clear').addEventListener('click', () => {
-    if (state.histFilter !== 'error') state.history = [];
+    if (state.histFilter === 'error') state.errHistory = [];
+    else state.history = [];
     renderHistory();
   });
 
@@ -1429,6 +1433,8 @@
       if (state.fsmCode === '0004') {
         sendServiceCmd(0x60, '0002', 'WAKE UP (exit STANDBY)');
       } else {
+        if (state.runPhase[0] !== 'idle') sendBatchTimestamp(0x18, 'A', 'S');
+        if (state.runPhase[1] !== 'idle') sendBatchTimestamp(0x18, 'B', 'S');
         state.runPhase = ['idle', 'idle'];
         state.hadTimer = [false, false];
         sendServiceCmd(0x60, '0000', 'STOP ALL (enter STANDBY)');
